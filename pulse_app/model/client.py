@@ -25,7 +25,7 @@ class Client(models.Model):
     
     # New Region Relation
     region = models.ForeignKey(
-        "pulse_app.Region",  # Assuming the model name is Region
+        "pulse_app.Region",  
         db_index=True,
         on_delete=models.PROTECT, # Protect prevents deleting regions with active clients
         db_column='region_id',
@@ -70,7 +70,7 @@ class Client(models.Model):
 
     class Meta:
         db_table = "clients"
-        # Optional: Add ordering to see newest clients first
+        
         ordering = ['-created_at']
 
     def __str__(self):

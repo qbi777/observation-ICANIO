@@ -9,7 +9,6 @@ class Designation(models.Model):
         editable=False
     )
 
-    # Name: Updated max_length to 200 as per your new requirements
     name = models.CharField(
         max_length=200, 
         help_text="Designation name (e.g., SDE-1, QA)"

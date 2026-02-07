@@ -55,7 +55,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True
     )
     designation = models.ForeignKey(
-        "pulse_app.Designation", # Added new designation reference
+        "pulse_app.Designation", 
         on_delete=models.PROTECT,
         db_column='designation_id',
         related_name="users",
@@ -76,8 +76,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True, help_text="Active / Inactive")
     is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
-    is_firstlogin = models.BooleanField(default=True) # Renamed from first_login
-    is_deleted = models.BooleanField(default=False) # Added soft delete
+    is_firstlogin = models.BooleanField(default=True) 
+    is_deleted = models.BooleanField(default=False) 
 
     # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)

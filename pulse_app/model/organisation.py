@@ -16,13 +16,13 @@ class Organisation(models.Model):
     )
     contact_email = models.EmailField(
         max_length=255, 
-        unique=True  # Added UNIQUE constraint as per requirement
+        unique=True  
     )
     
     # Relationships
     region = models.ForeignKey(
         "pulse_app.Region",
-        on_delete=models.PROTECT, # Prevents deleting a region if orgs are linked to it
+        on_delete=models.PROTECT, 
         db_column='region_id',
         related_name="organisations"
     )

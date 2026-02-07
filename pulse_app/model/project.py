@@ -34,13 +34,13 @@ class Project(models.Model):
         related_name="projects"
     )
     project_type = models.ForeignKey(
-        "pulse_app.ProjectType",  # Refers to Master table (TM / FIXED)
+        "pulse_app.ProjectType",  
         on_delete=models.PROTECT,
         db_column='project_type_id',
         related_name="projects"
     )
     project_status = models.ForeignKey(
-        "pulse_app.ProjectStatus",  # Refers to Master table (Ongoing / Completed)
+        "pulse_app.ProjectStatus",  
         on_delete=models.PROTECT,
         db_column='project_status_id',
         related_name="projects"
