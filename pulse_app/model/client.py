@@ -2,18 +2,33 @@ import uuid
 from django.db import models
 
 class Client(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Primary Key
+    id = models.UUIDField(
+        primary_key=True, 
+        default=uuid.uuid4, 
+        editable=False
+    )
 
-    name = models.CharField(max_length=200)
-    industry = models.CharField(max_length=100)
+    # Basic Info
+    name = models.CharField(max_length=200, help_text="Client legal name")
+    industry = models.CharField(max_length=100, help_text="e.g., IT, Finance")
     contact_email = models.EmailField(max_length=255)
-    region = models.CharField(max_length=100)
+    locality = models.CharField(max_length=200, help_text="City / Address")
 
-
+    # Foreign Keys
     organization = models.ForeignKey(
         "pulse_app.Organisation",
         on_delete=models.CASCADE,
         db_column='organization_id',
+        related_name="clients"
+    )
+    
+    # New Region Relation
+    region = models.ForeignKey(
+        "pulse_app.Region",  
+        db_index=True,
+        on_delete=models.PROTECT, # Protect prevents deleting regions with active clients
+        db_column='region_id',
         related_name="clients"
     )
 
@@ -22,15 +37,20 @@ class Client(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        db_column='managed_by_id',
-        related_name="managed_clients"
+        db_column='managed_by',
+        related_name="managed_clients",
+        help_text="Delivery Manager"
     )
 
+    # Status / Flags
     is_active = models.BooleanField(default=True)
+    is_deleted = models.BooleanField(default=False)
 
+    # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Audit Users
     created_by = models.ForeignKey(
         "pulse_app.User",
         on_delete=models.SET_NULL,
@@ -50,6 +70,8 @@ class Client(models.Model):
 
     class Meta:
         db_table = "clients"
+        
+        ordering = ['-created_at']
 
     def __str__(self):
         return self.name

@@ -7,3 +7,4 @@ class PulseAppConfig(AppConfig):
 
     def ready(self):
         import pulse_app.signals  # Import signals when app is ready
+    #    pass

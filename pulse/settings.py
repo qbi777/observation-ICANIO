@@ -21,16 +21,15 @@ import os
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-hz=7_5+kyuleoq_f5=80cx4els1@cd6t$$5+8kw0dm6lipob8y'
+SECRET_KEY = os.getenv("DB_SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 
 
 # Application definition
@@ -80,7 +79,6 @@ WSGI_APPLICATION = 'pulse.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-# Database - added 05/02/2026 - 8:47am 🙌
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",

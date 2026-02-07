@@ -6,79 +6,98 @@ from django.contrib.auth.models import (
     BaseUserManager
 )
 
-
 # ---------- USER MANAGER ----------
 
 class UserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
         if not email:
             raise ValueError("Email is required")
-
         email = self.normalize_email(email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
         return user
 
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        return self.create_user(email, password, **extra_fields)
 
 # ---------- USER MODEL ----------
 
 class User(AbstractBaseUser, PermissionsMixin):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Primary Key
+    id = models.UUIDField(
+        primary_key=True, 
+        default=uuid.uuid4, 
+        editable=False
+    )
 
-    name = models.CharField(max_length=200)
-
+    # Basic Info
+    name = models.CharField(max_length=200, help_text="User full name")
     email = models.EmailField(max_length=255, unique=True)
 
+    # Relationships
     organization = models.ForeignKey(
         "pulse_app.Organisation",
         on_delete=models.CASCADE,
+        db_column='organization_id',
         related_name="users",
         null=True,
         blank=True
     )
-
     role = models.ForeignKey(
         "pulse_app.Role",
         on_delete=models.PROTECT,
+        db_column='role_id',
+        related_name="users",
         null=True,
-        blank=True,
-        related_name="users"
+        blank=True
     )
-
-    reporting_allowed = models.BooleanField(default=False)
-
+    designation = models.ForeignKey(
+        "pulse_app.Designation", 
+        on_delete=models.PROTECT,
+        db_column='designation_id',
+        related_name="users",
+        null=True,
+        blank=True
+    )
     reporting_to = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
+        db_column='reporting_to',
         null=True,
         blank=True,
-        related_name="reportees"
+        related_name="reportees",
+        help_text="Manager / DM"
     )
 
-    # REQUIRED BY DJANGO ADMIN
-    is_active = models.BooleanField(default=True)
-    is_staff = models.BooleanField(default=False)   # admin site access
+    # Status & Flags
+    is_active = models.BooleanField(default=True, help_text="Active / Inactive")
+    is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
+    is_firstlogin = models.BooleanField(default=True) 
+    is_deleted = models.BooleanField(default=False) 
 
-    first_login = models.BooleanField(default=True)
-
+    # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Audit Users
     created_by = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        db_column='created_by_id',
         related_name="user_created"
     )
-
     updated_by = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        db_column='updated_by_id',
         related_name="user_updated"
     )
 
