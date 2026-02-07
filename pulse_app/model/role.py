@@ -2,20 +2,40 @@ import uuid
 from django.db import models
 
 class Role(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    # Primary Key
+    id = models.UUIDField(
+        primary_key=True, 
+        default=uuid.uuid4, 
+        editable=False
+    )
 
-    name = models.CharField(max_length=200)
+    # Basic Info
+    name = models.CharField(
+        max_length=200, 
+        help_text="Role name (e.g., Admin, Employee)"
+    )
 
-    is_active = models.BooleanField(default=True)
+    # Status & Soft Delete
+    is_active = models.BooleanField(
+        default=True, 
+        help_text="Enable / Disable"
+    )
+    is_deleted = models.BooleanField(
+        default=False, 
+        help_text="Soft delete flag"
+    )
 
+    # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Audit Users
     created_by = models.ForeignKey(
         "pulse_app.User",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        db_column='created_by_id',
         related_name="roles_created"
     )
     updated_by = models.ForeignKey(
@@ -23,11 +43,14 @@ class Role(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        db_column='updated_by_id',
         related_name="roles_updated"
     )
 
     class Meta:
         db_table = "roles"
+        verbose_name = "Role"
+        verbose_name_plural = "Roles"
 
     def __str__(self):
-        return f"{self.name}"
+        return self.name
