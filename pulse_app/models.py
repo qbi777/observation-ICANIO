@@ -14,16 +14,26 @@ from .model.project_scores import ProjectScore
 from .model.project_status import ProjectStatus
 from .model.project_types import ProjectType
 
+from .model.personal_profile import PersonalProfile
+from .model.educational_profile import EducationalProfile
+from .model.skill_profile import SkillProfile
+from .model.experience_profile import ExperienceProfile
+from .model.intern_designation_role import InternDesignationRole
 # Use __all__ to explicitly export these for Django
+
 __all__ = [
     "Organisation",
     "Role",
     "Region",
     "User",
+    "PersonalProfile",
+    "EducationalProfile",
+    "SkillProfile",
+    "ExperienceProfile",
     "Client",
     "Project",
-    #"UserProfile",
     "Designation",
+    "InternDesignationRole",
     "ProjectScore",
     "ProjectStatus",
     "ProjectType"

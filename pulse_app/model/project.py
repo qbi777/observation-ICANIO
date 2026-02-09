@@ -86,6 +86,15 @@ class Project(models.Model):
         related_name="project_updated"
     )
 
+    reviewer = models.ForeignKey(
+        "pulse_app.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="reviewer_id",
+        related_name="reviewed_projects"
+    )
+
     class Meta:
         db_table = "projects"
 

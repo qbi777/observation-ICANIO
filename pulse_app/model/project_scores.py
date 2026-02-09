@@ -1,6 +1,10 @@
 import uuid
 from django.db import models
 
+#weights add this fields ->  0 not applicable, 1 very low, 2 low, 3 medium, 4 high, 5 - very high
+#metrix - masterdata ->
+#commands -> string
+
 class ProjectScore(models.Model):
     # Primary Key
     id = models.UUIDField(
@@ -27,7 +31,7 @@ class ProjectScore(models.Model):
     devops_score = models.IntegerField(
         help_text="DevOps maturity score"
     )
-
+   
     # Status & Soft Delete
     is_deleted = models.BooleanField(
         default=False, 

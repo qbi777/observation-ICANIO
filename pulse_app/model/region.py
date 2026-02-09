@@ -12,6 +12,7 @@ class Region(models.Model):
     # Basic Info
     name = models.CharField(
         max_length=200, 
+        unique=True,
         help_text="e.g., India, Europe"
     )
 
