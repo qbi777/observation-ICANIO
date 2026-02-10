@@ -34,7 +34,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
 
     # Basic Info
-    name = models.CharField(max_length=200, help_text="User full name")
+    first_name = models.CharField(max_length=200, help_text="User first name")
+    last_name = models.CharField(max_length=200, help_text="User last name")
     email = models.EmailField(max_length=255, unique=True)
 
     # Relationships
@@ -50,14 +51,6 @@ class User(AbstractBaseUser, PermissionsMixin):
         "pulse_app.Role",
         on_delete=models.SET_NULL,
         db_column='role_id',
-        related_name="users",
-        null=True,
-        blank=True
-    )
-    designation = models.ForeignKey(
-        "pulse_app.Designation", 
-        on_delete=models.SET_NULL,
-        db_column='designation_id',
         related_name="users",
         null=True,
         blank=True

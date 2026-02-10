@@ -43,11 +43,12 @@ def create_superadmin(sender, **kwargs):
             superadmin = User.objects.create_superuser( 
                 email=os.getenv("ADMIN_EMAIL", "admin@example.com"),
                 password=os.getenv("ADMIN_PASSWORD", "admin123"),
-                name=os.getenv("ADMIN_NAME", "Super Admin"),
+                first_name=os.getenv("ADMIN_FIRST_NAME", "Super"),
                 organization=org,
                 role=role,
                 is_active=True,
-                is_firstlogin=False, 
+                is_firstlogin=True, 
+                reporting_allowed=True
             )
             print(f"✓ Superadmin created: {superadmin.email}")
             

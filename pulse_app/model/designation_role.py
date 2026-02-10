@@ -21,6 +21,14 @@ class Designation(models.Model):
         blank=True,
         related_name="designations"
     )
+    department = models.ForeignKey(
+        "pulse_app.Department",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column='department_id',
+        related_name="designations"
+    )
     is_deleted = models.BooleanField(
         default=False, 
         help_text="Soft delete flag"

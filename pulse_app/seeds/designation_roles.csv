@@ -1,24 +1,43 @@
-designation_roles
-SDE I
-SDE II
-SDE III
-Tech Lead
-Tech Architect
-Tester
-Senior Tester
-Test Lead
-DevOps Engineer
-Senior DevOps Engineer
-DevOps Lead
-Support Engineer
-Senior Support Engineer
-Support Lead
-UI/UX Designer
-Senior UI/UX Designer
-Design Lead
-Business Analyst
-Senior Business Analyst
-BA Lead
-Project Manager
-Senior Project Manager
-AI/ML  Engineer
+department,designation
+Engineering,SDE I
+Engineering,SDE II
+Engineering,SDE III
+Engineering,Tech Lead,
+Engineering,AI/ML Engineer
+Engineering,Senior AI/ML Engineer
+Engineering,AI/ML Lead
+
+QA/Testing,Tester
+QA/Testing,Senior Tester
+QA/Testing,Test Lead
+
+DevOps,DevOps Engineer
+DevOps,Senior DevOps Engineer
+DevOps,DevOps Lead
+
+Support,Support Engineer
+Support,Senior Support Engineer
+Support,Support Lead
+
+UI/UX,UI/UX Designer
+UI/UX,Senior UI/UX Designer
+UI/UX,Design Lead
+
+Business Analyst,Business Analyst
+Business Analyst,Senior Business Analyst
+Business Analyst,BA Lead
+
+Project Management,Project Manager
+Project Management,Senior Project Manager
+
+Finance,Finance Executive
+Finance,Finance Manager
+
+Operations,HR Executive
+Operations,HR Manager
+Operations,Admin Executive
+
+Executive Leadership,CEO
+Executive Leadership,CFO
+Executive Leadership,CTO
+Executive Leadership,COO
