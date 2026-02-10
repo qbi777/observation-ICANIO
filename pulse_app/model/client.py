@@ -14,7 +14,8 @@ class Client(models.Model):
     industry = models.CharField(max_length=100, help_text="e.g., IT, Finance")
     contact_email = models.EmailField(max_length=255)
     locality = models.CharField(max_length=200, help_text="City / Address")
-
+    contact_person = models.CharField(max_length=100, help_text="Primary contact name")
+    phone=models.CharField(max_length=50, help_text="Contact phone number")
     # Foreign Keys
     organization = models.ForeignKey(
         "pulse_app.Organisation",
