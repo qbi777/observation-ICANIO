@@ -40,7 +40,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Relationships
     organization = models.ForeignKey(
         "pulse_app.Organisation",
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         db_column='organization_id',
         related_name="users",
         null=True,
@@ -48,7 +48,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     role = models.ForeignKey(
         "pulse_app.Role",
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         db_column='role_id',
         related_name="users",
         null=True,
@@ -56,7 +56,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     designation = models.ForeignKey(
         "pulse_app.Designation", 
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         db_column='designation_id',
         related_name="users",
         null=True,
@@ -71,14 +71,17 @@ class User(AbstractBaseUser, PermissionsMixin):
         related_name="reportees",
         help_text="Manager / DM"
     )
-
+    reporting_allowed = models.BooleanField(
+        default=False,      
+        help_text="Allow user to be assigned as reporting manager"
+    )
     # Status & Flags
     is_active = models.BooleanField(default=True, help_text="Active / Inactive")
     is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
     is_firstlogin = models.BooleanField(default=True) 
     is_deleted = models.BooleanField(default=False) 
-
+    
     # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

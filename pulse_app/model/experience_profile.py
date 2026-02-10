@@ -7,8 +7,10 @@ class ExperienceProfile(models.Model):
 
     user = models.ForeignKey(
         "pulse_app.User",
-        on_delete=models.CASCADE,
-        related_name="experiences"
+        on_delete=models.SET_NULL,
+        related_name="experiences",
+        null=True,
+        blank=True
     )
 
     company_name = models.CharField(max_length=255)

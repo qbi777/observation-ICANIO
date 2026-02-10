@@ -15,11 +15,6 @@ class Role(models.Model):
         help_text="Role name (e.g., Admin, Employee)"
     )
 
-    # Status & Soft Delete
-    is_active = models.BooleanField(
-        default=True, 
-        help_text="Enable / Disable"
-    )
     is_deleted = models.BooleanField(
         default=False, 
         help_text="Soft delete flag"

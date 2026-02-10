@@ -18,18 +18,22 @@ class Client(models.Model):
     # Foreign Keys
     organization = models.ForeignKey(
         "pulse_app.Organisation",
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         db_column='organization_id',
-        related_name="clients"
+        related_name="clients",
+        null=True,
+        blank=True
     )
     
     # New Region Relation
     region = models.ForeignKey(
         "pulse_app.Region",  
         db_index=True,
-        on_delete=models.PROTECT, # Protect prevents deleting regions with active clients
+        on_delete=models.SET_NULL, # Protect prevents deleting regions with active clients
         db_column='region_id',
-        related_name="clients"
+        related_name="clients",
+        null=True,
+        blank=True
     )
 
     managed_by = models.ForeignKey(

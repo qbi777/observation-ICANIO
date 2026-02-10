@@ -17,18 +17,23 @@ def create_superadmin(sender, **kwargs):
     if not User.objects.filter(is_superuser=True).exists():
         try:
             Organisation = apps.get_model('pulse_app', 'Organisation')
-            Region = apps.get_model('pulse_app', 'Region') # Need this now
+            Region = apps.get_model('pulse_app', 'Region')
+            Role = apps.get_model('pulse_app', 'Role')
             
             
             region_name = os.getenv("DEFAULT_ORG_REGION", "Global")
             region, _ = Region.objects.get_or_create(name=region_name)
 
             
+            role_name = os.getenv("DEFAULT_ADMIN_ROLE", "Admin")
+            role, _ = Role.objects.get_or_create(name=role_name)
+
+            
             org, created = Organisation.objects.get_or_create(
                 name=os.getenv("DEFAULT_ORG_NAME", "Default Organization"),
                 defaults={
                     'contact_email': os.getenv("ADMIN_EMAIL", "admin@example.com"),
-                    'region': region, # Pass the region object here
+                    'region': region,
                     'locality': os.getenv("DEFAULT_ORG_LOCALITY", "Head Office"),
                     'is_active': True,
                 }
@@ -40,6 +45,7 @@ def create_superadmin(sender, **kwargs):
                 password=os.getenv("ADMIN_PASSWORD", "admin123"),
                 name=os.getenv("ADMIN_NAME", "Super Admin"),
                 organization=org,
+                role=role,
                 is_active=True,
                 is_firstlogin=False, 
             )

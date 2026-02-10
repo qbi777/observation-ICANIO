@@ -8,18 +8,20 @@ class InternDesignationRole(models.Model):
         default=uuid.uuid4, 
         editable=False
     )
-
+    organisation = models.ForeignKey(
+        "pulse_app.Organisation",   
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="intern_designations"
+    )
     name = models.CharField(
         max_length=200, 
         help_text="Designation name (e.g., SDE Intern, DevOps Intern)",
         unique=True
     )
 
-    # Status & Soft Delete
-    is_active = models.BooleanField(
-        default=True, 
-        help_text="Enable / Disable"
-    )
+
     is_deleted = models.BooleanField(
         default=False, 
         help_text="Soft delete flag"
