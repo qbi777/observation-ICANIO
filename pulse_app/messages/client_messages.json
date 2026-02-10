@@ -1,0 +1,15 @@
+{
+    "CLIENT-001": {
+      "httpStatus": 201,
+      "type": "SUCCESS",
+      "message": "Client created successfully",
+      "description": "Client master record created"
+    },
+    "CLIENT-004": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Validation error",
+      "description": "Invalid request data"
+    }
+  }
+  
