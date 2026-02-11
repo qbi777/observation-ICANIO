@@ -6,38 +6,29 @@ Engineering,Tech Lead,
 Engineering,AI/ML Engineer
 Engineering,Senior AI/ML Engineer
 Engineering,AI/ML Lead
-
-QA/Testing,Tester
-QA/Testing,Senior Tester
-QA/Testing,Test Lead
-
-DevOps,DevOps Engineer
-DevOps,Senior DevOps Engineer
-DevOps,DevOps Lead
-
-Support,Support Engineer
-Support,Senior Support Engineer
-Support,Support Lead
-
-UI/UX,UI/UX Designer
-UI/UX,Senior UI/UX Designer
-UI/UX,Design Lead
-
-Business Analyst,Business Analyst
-Business Analyst,Senior Business Analyst
-Business Analyst,BA Lead
-
-Project Management,Project Manager
-Project Management,Senior Project Manager
-
+Engineering,Tester
+Engineering,Senior Tester
+Engineering,Test Lead
+Engineering,DevOps Engineer
+Engineering,Senior DevOps Engineer
+Engineering,DevOps Lead
+Engineering,Support Engineer
+Engineering,Senior Support Engineer
+Engineering,Support Lead
+Engineering,UI/UX Designer
+Engineering,Senior UI/UX Designer
+Engineering,Design Lead
+Engineering,Business Analyst
+Engineering,Senior Business Analyst
+Engineering,BA Lead
+Engineering,Project Manager
+Engineering,Senior Project Manager
 Finance,Finance Executive
 Finance,Finance Manager
-
-Operations,HR Executive
-Operations,HR Manager
-Operations,Admin Executive
-
-Executive Leadership,CEO
-Executive Leadership,CFO
-Executive Leadership,CTO
-Executive Leadership,COO
+HR,HR Executive
+HR,HR Manager
+HR,Admin Executive
+Admin,CEO
+Admin,CFO
+Admin,CTO
+Admin,COO

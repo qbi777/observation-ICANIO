@@ -1,9 +1,67 @@
 from django.urls import path
-from .home_controller import home
+from .auth_controller import login
 from .seed_controller import seed_master_data
+from .dropdown_controller import (
+    get_project_type_dropdown,
+    get_client_dropdown,
+    get_delivery_manager_dropdown,
+    get_designation_dropdown,
+    get_project_status_dropdown,
+    home
+)
+from .client_controller import create_client
+from .region_controller import list_regions
+from .role_controller import list_roles
+
+from .project_controller import create_project
+
 
 urlpatterns = [
-        # Seed API endpoint
-    path("seed/master-data", seed_master_data, name="seed_master_data"),
-    path("home/", home, name="home")
+    #Seed Endpoint
+    path("seed/master-data",seed_master_data,name="seed_master_data"),
+    path("home/",home ,name="home"),
+    # Login API
+    path("auth/login/", login, name="login"),
+
+    
+    # ---------------- DROPDOWNS ----------------
+    path(
+        "org/<uuid:org_id>/project-types/dropdown/",
+        get_project_type_dropdown,
+        name="project-type-dropdown"
+    ),
+
+    path(
+        "org/<uuid:org_id>/client/dropdown/",
+        get_client_dropdown,
+        name="client-dropdown"
+    ),
+
+    path(
+        "org/<uuid:org_id>/delivery-managers/dropdown/",
+        get_delivery_manager_dropdown,
+        name="delivery-manager-dropdown"
+    ),
+
+    path(
+        "designations/dropdown/",
+        get_designation_dropdown,
+        name="designation-dropdown"
+    ),
+
+    path(
+        "project-status/dropdown/",
+        get_project_status_dropdown,
+        name="project-status-dropdown"
+    ),
+
+    # ---------------- PROJECT ----------------
+    path(
+        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/",
+        create_project,
+        name="project-create"
+    ),
+    path('clients/', create_client, name='client-create'),
+    path("regions/dropdown/", list_regions, name="region-list"),
+    path('roles/dropdown/', list_roles, name='role-list'),
 ]
