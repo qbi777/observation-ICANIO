@@ -28,7 +28,8 @@ def list_managed_by(request, *args, **kwargs):
             serializer = UserDropdownSerializer(managers, many=True)
             return Response({
                 "success": True,
-                "data": serializer.data
+                "data": serializer.data,
+                "message": "Delivery Managers fetched successfully."
             }, status=status.HTTP_200_OK)
 
         except Role.DoesNotExist:

@@ -10,9 +10,9 @@ from .role_controller import list_roles
 urlpatterns = [
         # Seed API endpoint
     path('clients/', create_client, name='client-create'),
-    path("regions/", list_regions, name="region-list"),
-    path('managed-by/',list_managed_by , name='managed-by-list'),
-    path('roles/', list_roles, name='role-list'),
+    path("regions/dropdown/", list_regions, name="region-list"),
+    path('delivery-manager/dropdown/',list_managed_by , name='managed-by-list'),
+    path('roles/dropdown/', list_roles, name='role-list'),
     path("seed/master-data", seed_master_data, name="seed_master_data"),
     path("home/", home, name="home")
 ]

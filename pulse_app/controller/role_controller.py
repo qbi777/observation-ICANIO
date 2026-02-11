@@ -16,7 +16,8 @@ def list_roles(request):
 
         return Response({
             "success": True,
-            "data": serializer.data
+            "data": serializer.data,
+            "message": "Roles fetched successfully."
         }, status=status.HTTP_200_OK)
 
     except Exception as e:

@@ -49,7 +49,8 @@ def create_client(self, request, *args, **kwargs):
         return Response(
         {
             "success": True,
-            "message": CLIENT_MESSAGES["CLIENT_CREATED_SUCCESS"]
+            "message": CLIENT_MESSAGES["CLIENT_CREATED_SUCCESS"],
+             "data": serializer.data
         },
         status=status.HTTP_201_CREATED
     )

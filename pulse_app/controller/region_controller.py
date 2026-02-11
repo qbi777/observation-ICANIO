@@ -22,5 +22,6 @@ def list_regions(request):
     serializer = RegionSerializer(regions, many=True)
     return Response({
         "success": True,
-        "data": serializer.data
+        "data": serializer.data,
+        "message": "Regions fetched successfully."
         })
