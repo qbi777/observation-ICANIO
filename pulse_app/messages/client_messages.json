@@ -1,15 +1,16 @@
 {
-    "CLIENT-001": {
-      "httpStatus": 201,
-      "type": "SUCCESS",
-      "message": "Client created successfully",
-      "description": "Client master record created"
-    },
-    "CLIENT-004": {
-      "httpStatus": 400,
-      "type": "ERROR",
-      "message": "Validation error",
-      "description": "Invalid request data"
-    }
+  "CLIENT_CREATED_SUCCESS": "Client created successfully",
+  "CLIENT_CREATE_FAILED": "Failed to create client",
+  "CLIENT-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Client created successfully",
+    "description": "Client master record created"
+  },
+  "CLIENT-004": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Validation error",
+    "description": "Invalid request data"
   }
-  
+}

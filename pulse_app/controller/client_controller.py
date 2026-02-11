@@ -37,7 +37,7 @@ except Exception as e:
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-def create_client(self, request, *args, **kwargs):
+def create_client(request, *args, **kwargs):
     """
     Create a new client.
     """
@@ -55,4 +55,11 @@ def create_client(self, request, *args, **kwargs):
         status=status.HTTP_201_CREATED
     )
     except Exception as exc:
-        return self.handle_exception(exc)
+        return Response(
+        {
+            "success": False,
+            "message": CLIENT_MESSAGES["CLIENT_CREATE_FAILED"],
+            "errors": str(exc)
+        },
+        status=status.HTTP_400_BAD_REQUEST
+    )

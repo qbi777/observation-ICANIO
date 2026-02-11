@@ -1,10 +1,15 @@
 from rest_framework import serializers
 from pulse_app.model.client import Client
 from pulse_app.model.organisation import Organisation
-
+from pulse_app.model.region import Region
+from pulse_app.model.user import User
+import uuid
 
 class ClientCreateSerializer(serializers.ModelSerializer):
-
+    region_id = serializers.UUIDField(write_only=True)
+    managed_by = serializers.UUIDField(write_only=True)
+    user_id = serializers.UUIDField(write_only=True, required=True)
+    
     class Meta:
         model = Client
         fields = [
@@ -15,39 +20,43 @@ class ClientCreateSerializer(serializers.ModelSerializer):
             'phone',
             'locality',
             'region_id',
+            'user_id',           
             'managed_by',
-            'organization_id',
             'is_active',
             'created_at'
         ]
-
-        read_only_fields = [
-            'id',
-            'organization_id',
-            'is_active',
-            'created_at'
-        ]
+        read_only_fields = ['id', 'is_active', 'created_at']
 
     def create(self, validated_data):
-        request = self.context.get('request')
-        user = request.user if request else None
+        # --- handle foreign keys ---
+        region_id = validated_data.pop('region_id', None)
+        managed_by_id = validated_data.pop('managed_by', None)
+        user_id = validated_data.pop('user_id', None)   # created_by
 
-        # 🔹 Assign organization & created_by
-        if user and user.is_authenticated:
-            validated_data['organization'] = user.organization
-            validated_data['created_by'] = user
-        else:
-            # For non-auth testing
-            org = Organisation.objects.first()
-            if not org:
-                raise serializers.ValidationError(
-                    {"organization": "Organization not found. Please create one."}
-                )
-            validated_data['organization'] = org
-            validated_data['created_by'] = None
+        if region_id:
+            try:
+                region = Region.objects.get(id=region_id)
+                validated_data['region'] = region
+            except Region.DoesNotExist:
+                raise serializers.ValidationError({"region_id": "Region not found"})
 
-        # 🔹 System-controlled fields
+        if managed_by_id:
+            try:
+                user = User.objects.get(id=managed_by_id)
+                validated_data['managed_by'] = user
+            except User.DoesNotExist:
+                raise serializers.ValidationError({"managed_by": "User not found"})
+
+        if user_id:
+            try:
+                creator = User.objects.get(id=user_id)
+                validated_data['created_by'] = creator   # <-- store in created_by_id
+            except User.DoesNotExist:
+                raise serializers.ValidationError({"user_id": "User not found"})
+
+        # --- set defaults ---
         validated_data['is_active'] = True
         validated_data['is_deleted'] = False
+        validated_data['organization'] = Organisation.objects.first()
 
         return super().create(validated_data)
