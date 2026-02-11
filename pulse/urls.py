@@ -14,12 +14,12 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+# pulse/urls.py
 from django.contrib import admin
-
-# pulse/pulse/urls.py
 from django.urls import path, include
+from django.conf import settings
 
 urlpatterns = [
-    path('api/v1/', include("pulse_app.controller.base_controller")),
+    path('admin/', admin.site.urls),
+    path(f'{settings.API_PREFIX}/', include('pulse_app.controller.base_controller')),
 ]
-

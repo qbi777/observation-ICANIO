@@ -1,9 +1,13 @@
 from django.urls import path
-from .home_controller import home
+from .auth_controller import login
 from .seed_controller import seed_master_data
+from .home_controller import home
+
 
 urlpatterns = [
-        # Seed API endpoint
-    path("seed/master-data", seed_master_data, name="seed_master_data"),
-    path("home/", home, name="home")
+    #Seed Endpoint
+    path("seed/master-data",seed_master_data,name="seed_master_data"),
+    path("home/",home ,name="home"),
+    # Login API
+    path("auth/login/", login, name="login"),
 ]

@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 
+
 # Import all models from the sub-module files
 from .model.organisation import Organisation
 from .model.role import Role
@@ -18,6 +19,7 @@ from .model.experience_profile import ExperienceProfile
 from .model.intern_designation_role import InternDesignationRole
 from .model.project_assignment import ProjectAssignment
 from .model.project_resource_requirements import ProjectResourceRequirement
+from .model import department
 # Use __all__ to explicitly export these for Django
 
 __all__ = [
@@ -38,5 +40,6 @@ __all__ = [
     "ProjectAssignment",
     "ProjectResourceRequirement",
     "ProjectStatus",
-    "ProjectType"
+    "ProjectType",
+    "department"
 ]

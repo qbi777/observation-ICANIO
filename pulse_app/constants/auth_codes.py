@@ -1,0 +1,20 @@
+"""
+Authentication Error Codes
+All codes are synchronized with auth_messages.json
+"""
+
+class AuthCodes:
+    INVALID_CREDENTIALS = "AUTH-001"
+    ACCOUNT_LOCKED = "AUTH-002"
+    ACCOUNT_DISABLED = "AUTH-003"
+    NO_ROLE_ASSIGNED = "AUTH-004"
+    USER_NOT_FOUND = "AUTH-006"
+
+    SAME_PASSWORD = "AUTH-009"
+    LOGIN_FAILED = "AUTH-010"
+
+    LOGIN_SUCCESS = "AUTH-020"
+    PASSWORD_RESET_SUCCESS = "AUTH-022"
+    RESET_LINK_SENT = "AUTH-023"
+    TOKEN_REFRESH_SUCCESS = "AUTH-025"
+    LOGOUT_SUCCESS = "AUTH-026"
