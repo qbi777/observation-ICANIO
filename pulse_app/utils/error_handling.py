@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 MESSAGES_PATH = os.path.join(
     settings.BASE_DIR,
     'pulse_app',
-    'messages',
+    'message',
     'client_messages.json'
 )
 
