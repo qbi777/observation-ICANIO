@@ -56,5 +56,5 @@ class ProjectCreateSerializer(serializers.Serializer):
                 created_by_id=user_id
             )
 
-
+        print("CREATED PROJECT:", project.id, project.name) 
         return project

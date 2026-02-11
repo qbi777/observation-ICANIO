@@ -7,7 +7,7 @@ from rest_framework import status
 MESSAGES_PATH = os.path.join(
     settings.BASE_DIR,
     'pulse_app',
-    'messages',
+    'message',
     'project_messages.json'
 )
 
@@ -18,6 +18,7 @@ except Exception:
     PROJECT_MESSAGES = {}
 
 def get_message(code):
+    print("Fetching message for code:", code)
     return PROJECT_MESSAGES.get(code, {
         "httpStatus": 500,
         "type": "ERROR",
@@ -27,7 +28,7 @@ def get_message(code):
 
 def build_project_response(code, data=None, errors=None):
     msg = get_message(code)
-
+    print("Building response with message:", msg)
     return Response(
         {
             "success": msg["type"] == "SUCCESS",

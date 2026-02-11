@@ -9,6 +9,9 @@ from .dropdown_controller import (
     get_project_status_dropdown,
     home
 )
+from .client_controller import create_client
+from .region_controller import list_regions
+from .role_controller import list_roles
 
 from .project_controller import create_project
 
@@ -58,4 +61,7 @@ urlpatterns = [
         create_project,
         name="project-create"
     ),
+    path('clients/', create_client, name='client-create'),
+    path("regions/dropdown/", list_regions, name="region-list"),
+    path('roles/dropdown/', list_roles, name='role-list'),
 ]

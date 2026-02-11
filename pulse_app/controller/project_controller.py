@@ -48,13 +48,14 @@ def create_project(request, org_id, client_id, user_id):
     )
 
     try:
+        print("VALIDATING PROJECT DATA...")
         serializer.is_valid(raise_exception=True)
-
-        print("VALIDATED DATA:", serializer.validated_data)
-        print("ORG:", org_id, "CLIENT:", client_id, "USER:", user_id)
+        
+        # print("VALIDATED DATA:", serializer.validated_data)
+        # print("ORG:", org_id, "CLIENT:", client_id, "USER:", user_id)
 
         project = serializer.save()
-
+        print("PROJECT CREATED:", project.id, project.name)
         return build_project_response(
             "PROJECT-001",
             data={
