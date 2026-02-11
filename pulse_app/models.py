@@ -7,24 +7,36 @@ from .model.role import Role
 from .model.user import User
 from .model.client import Client
 from .model.project import Project
-#from .model.user_profile import UserProfile
 from .model.designation_role import Designation
 from .model.region import Region
-from .model.project_scores import ProjectScore
 from .model.project_status import ProjectStatus
 from .model.project_types import ProjectType
-
+from .model.personal_profile import PersonalProfile
+from .model.educational_profile import EducationalProfileCollege,EducationProfileSchool
+from .model.skill_profile import SkillSet,Certification
+from .model.experience_profile import ExperienceProfile
+from .model.intern_designation_role import InternDesignationRole
+from .model.project_assignment import ProjectAssignment
+from .model.project_resource_requirements import ProjectResourceRequirement
 # Use __all__ to explicitly export these for Django
+
 __all__ = [
     "Organisation",
     "Role",
     "Region",
     "User",
+    "PersonalProfile",
+    "EducationalProfileCollege",
+    "EducationProfileSchool",
+    "SkillSet",
+    "Certification",
+    "ExperienceProfile",
     "Client",
     "Project",
-    #"UserProfile",
     "Designation",
-    "ProjectScore",
+    "InternDesignationRole",
+    "ProjectAssignment",
+    "ProjectResourceRequirement",
     "ProjectStatus",
     "ProjectType"
 ]

@@ -1,0 +1,94 @@
+import uuid
+from django.db import models
+
+
+class ProjectResourceRequirement(models.Model):
+    # Primary Key
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False
+    )
+    
+    # Foreign Keys - Relations
+    organisation = models.ForeignKey(
+        "pulse_app.Organisation",
+        on_delete=models.SET_NULL,
+        db_column='organisation_id',
+        related_name="resource_requirements",
+        null=True,
+        blank=True
+    )
+    
+    project = models.ForeignKey(
+        "pulse_app.Project",
+        on_delete=models.SET_NULL,
+        db_column='project_id',
+        related_name="resource_requirements",
+        null=True,
+        blank=True
+    )
+    
+    designation = models.ForeignKey(
+        "pulse_app.Designation",
+        on_delete=models.SET_NULL,
+        db_column='designation_id',
+        related_name="resource_requirements",
+        null=True,
+        blank=True
+    )
+    
+    # Resource Details
+    count = models.IntegerField(
+        default=0,
+        help_text="Number of resources required"
+    )
+    
+    amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Amount per resource"
+    )
+    
+    currency = models.CharField(
+        max_length=50,
+        default='$',
+        help_text="Currency symbol"
+    )
+    
+    # Soft Delete
+    is_deleted = models.BooleanField(
+        default=False,
+        help_text="Soft delete flag"
+    )
+    
+    # Audit Timestamps
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    # Audit Users
+    created_by = models.ForeignKey(
+        "pulse_app.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column='created_by_id',
+        related_name="resource_requirement_created"
+    )
+    
+    modified_by = models.ForeignKey(
+        "pulse_app.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column='modified_by_id',
+        related_name="resource_requirement_modified"
+    )
+    
+    class Meta:
+        db_table = "project_resource_requirements"
+    
+    def __str__(self):
+        return f"{self.project} - {self.designation} ({self.count})"

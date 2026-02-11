@@ -14,10 +14,20 @@ class Designation(models.Model):
         help_text="Designation name (e.g., SDE-1, QA)"
     )
 
-    # Status & Soft Delete
-    is_active = models.BooleanField(
-        default=True, 
-        help_text="Enable / Disable"
+    organisation = models.ForeignKey(
+        "pulse_app.Organisation",   
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="designations"
+    )
+    department = models.ForeignKey(
+        "pulse_app.Department",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column='department_id',
+        related_name="designations"
     )
     is_deleted = models.BooleanField(
         default=False, 

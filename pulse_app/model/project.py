@@ -23,27 +23,37 @@ class Project(models.Model):
     # Foreign Keys - Relations
     client = models.ForeignKey(
         "pulse_app.Client",
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         db_column='client_id',
-        related_name="projects"
+        related_name="projects",
+        null=True,
+        blank=True
     )
     organization = models.ForeignKey(
         "pulse_app.Organisation",
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         db_column='org_id',
-        related_name="projects"
+        related_name="projects",
+        null=True,
+        blank=True
     )
+    project_scope = models.TextField(null=True, blank=True)
+    project_description=models.TextField(null=True, blank=True)
     project_type = models.ForeignKey(
         "pulse_app.ProjectType",  
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         db_column='project_type_id',
-        related_name="projects"
+        related_name="projects",
+        null=True,
+        blank=True
     )
     project_status = models.ForeignKey(
         "pulse_app.ProjectStatus",  
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
         db_column='project_status_id',
-        related_name="projects"
+        related_name="projects",
+        null=True,
+        blank=True
     )
     delivery_manager = models.ForeignKey(
         "pulse_app.User",
@@ -84,6 +94,15 @@ class Project(models.Model):
         blank=True,
         db_column='updated_by_id',
         related_name="project_updated"
+    )
+
+    reviewer = models.ForeignKey(
+        "pulse_app.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="reviewer_id",
+        related_name="reviewed_projects"
     )
 
     class Meta:

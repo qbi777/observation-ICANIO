@@ -20,6 +20,6 @@ from django.contrib import admin
 from django.urls import path, include
 
 urlpatterns = [
-    path('api/v1/', include("pulse_app.controller.urls")),
+    path('api/v1/', include("pulse_app.controller.base_controller")),
 ]
 

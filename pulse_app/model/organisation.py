@@ -22,9 +22,11 @@ class Organisation(models.Model):
     # Relationships
     region = models.ForeignKey(
         "pulse_app.Region",
-        on_delete=models.PROTECT, 
+        on_delete=models.SET_NULL, 
         db_column='region_id',
-        related_name="organisations"
+        related_name="organisations",
+        null=True,
+        blank=True
     )
     
     locality = models.CharField(
