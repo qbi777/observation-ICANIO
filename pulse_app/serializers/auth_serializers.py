@@ -4,7 +4,6 @@ from rest_framework import serializers
 from ..constants.validation_codes import ValidationCodes
 class LoginSerializer(serializers.Serializer):
 
-
     """
     Serializer for user login - uses automatic camelCase conversion
     """

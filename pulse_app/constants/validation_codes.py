@@ -3,4 +3,4 @@ class ValidationCodes:
         FIELD_REQUIRED = "VAL-001"
         FIELD_BLANK = "VAL-002"
         FIELD_NULL = "VAL-003"
-        INVALID_INPUT_DATA = "VAL-015"
+        INVALID_INPUT_DATA = "VAL -015"
