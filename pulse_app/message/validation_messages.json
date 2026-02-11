@@ -1,0 +1,26 @@
+{
+     "VAL-001": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": " field is required",
+        "description": " field cannot be empty."
+    },
+    "VAL-002": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": " field may not be blank",
+        "description": "The field cannot contain only whitespace."
+    },
+    "VAL-003": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "field may not be null",
+        "description": "The field must have a value."
+    },
+        "VAL-015": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "Invalid input data",
+        "description": "The input data format is invalid."
+    }
+}
