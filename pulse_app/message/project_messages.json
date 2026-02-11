@@ -1,0 +1,20 @@
+{
+    "PROJECT_CREATED_SUCCESS": "Project created successfully",
+    "PROJECT_CREATE_FAILED": "Project creation failed",
+    "PROJECT_VALIDATION_ERROR": "Invalid project data",
+  
+    "PROJECT-001": {
+      "httpStatus": 201,
+      "type": "SUCCESS",
+      "message": "Project created successfully",
+      "description": "Project master record created"
+    },
+  
+    "PROJECT-004": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Validation error",
+      "description": "Invalid project data"
+    }
+  }
+  
