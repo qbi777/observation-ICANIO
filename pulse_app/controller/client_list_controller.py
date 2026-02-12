@@ -1,4 +1,5 @@
 from django.db.models import Q, Count
+from math import ceil
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -22,7 +23,7 @@ def list_clients(request, org_id):
         managed_id = filter_data.get("managed_id", "")
 
         page_size = int(body.get("page_size", 10))
-        offset = int(body.get("offset", 0))
+        page_number = int(body.get("page_number", 0))
 
         queryset = Client.objects.filter(
             organization_id=org_id,
@@ -32,18 +33,18 @@ def list_clients(request, org_id):
 
         if search:
             queryset = queryset.filter(
-                Q(name__icontains=search) |
-                Q(managed_by__first_name__icontains=search) |
-                Q(managed_by__last_name__icontains=search) |
-                Q(region__name__icontains=search)
-            )
-
+            Q(id__icontains=search) |
+            Q(name__icontains=search) |
+            Q(managed_by__id__icontains=search) |
+            Q(managed_by__first_name__icontains=search) |
+            Q(managed_by__last_name__icontains=search) |
+            Q(region__id__icontains=search) |
+            Q(region__name__icontains=search)
+        )
         if client_id:
             queryset = queryset.filter(id=client_id)
-
         if region_id:
             queryset = queryset.filter(region_id=region_id)
-
         if managed_id:
             queryset = queryset.filter(managed_by_id=managed_id)
 
@@ -54,21 +55,29 @@ def list_clients(request, org_id):
         )
 
         total_records = queryset.count()
+        total_page = ceil(total_records / page_size)
 
-        queryset = queryset[offset: offset + page_size]
-
+        start = (page_number - 1) * page_size
+        end = start + page_size
+        queryset = queryset[start:end]
         serializer = ClientListSerializer(queryset, many=True)
 
         data = serializer.data
         for item in data:
             item["score"] = 100
+            
+        if total_records == 0:
+            message = "No clients found for the given filter"
+        else:
+            message = "Success"
 
         return Response(
             {
-                "message": "Success",
+                "message": "Success" if total_records > 0 else "No result found",
                 "total_records": total_records,
                 "page_size": page_size,
-                "offset": offset,
+                "page_number": page_number,  
+                "total_page": total_page,
                 "data": data
             },
             status=status.HTTP_200_OK
