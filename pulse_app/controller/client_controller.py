@@ -3,7 +3,7 @@ import os
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from django.conf import settings
 from pulse_app.serializers.client import ClientCreateSerializer
 from pulse_app.utils.error_handling import custom_api_exception_handler
@@ -36,7 +36,7 @@ except Exception as e:
 #         return custom_api_exception_handler(exc, self.get_exception_handler_context())
 
 @api_view(['POST'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def create_client(request, *args, **kwargs):
     """
     Create a new client.

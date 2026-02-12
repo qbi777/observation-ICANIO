@@ -4,7 +4,7 @@ import os
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 #from pulse_app.utils.error_handling import build_response
 
 from pulse_app.utils.project_response import build_project_response
@@ -34,7 +34,7 @@ except Exception:
 
 
 @api_view(['POST'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def create_project(request, org_id, client_id, user_id):
 
     serializer = ProjectCreateSerializer(
@@ -66,7 +66,7 @@ def create_project(request, org_id, client_id, user_id):
 
 
     except Exception as exc:
-        print("\n🔥 REAL ERROR OCCURRED 🔥")
+        print("\n REAL ERROR OCCURRED ")
         print(type(exc))
         print(str(exc))
         raise

@@ -64,28 +64,28 @@ def custom_api_exception_handler(exc, context):
     # DRF default handling
     response = exception_handler(exc, context)
 
-    # 🔴 Validation Error
+    #  Validation Error
     if isinstance(exc, ValidationError):
         return build_response(
             "CLIENT-004",
             errors=response.data if response else str(exc)
         )
 
-    # 🔴 Not Found
+    #  Not Found
     if isinstance(exc, (NotFound, ObjectDoesNotExist)):
         return build_response(
             "CLIENT-005",
             errors=response.data if response else "Resource not found"
         )
 
-    # 🔴 Permission Error
+    #  Permission Error
     if isinstance(exc, PermissionDenied):
         return build_response(
             "CLIENT-003",
             errors="Permission denied"
         )
 
-    # 🔴 Unhandled Exception
+    #  Unhandled Exception
     logger.error("Unhandled exception", exc_info=True)
     return build_response(
         "CLIENT-500",
