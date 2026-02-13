@@ -99,7 +99,7 @@ urlpatterns = [
         name="projects-hub"
     ),
 
-    path('org/<uuid:organisation_id>/projects/', get_project_dropdown, name='project-dropdown'),
+    #path('org/<uuid:organisation_id>/projects/', get_project_dropdown, name='project-dropdown'),
 
     
 

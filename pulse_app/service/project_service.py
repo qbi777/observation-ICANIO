@@ -54,3 +54,78 @@ def create_project_service(payload, org_id, client_id, user_id):
     ProjectResourceRequirement.objects.bulk_create(resource_objs)
 
     return project.id
+
+from django.db.models import Q
+from math import ceil
+from pulse_app.models import Project
+from pulse_app.serializers.project_hub_serializer import ProjectHubSerializer
+
+
+def get_projects_hub_service(request, org_id):
+
+    search = request.GET.get("search")
+    status = request.GET.get("status")
+    project_id = request.GET.get("project_id")
+    client_id = request.GET.get("client_id")
+
+    try:
+        page = int(request.GET.get("page", 1))
+        page_size = int(request.GET.get("page_size", 10))
+    except ValueError:
+        page = 1
+        page_size = 10
+
+    queryset = Project.objects.filter(organization_id=org_id,is_deleted=False).select_related("client", "project_status")
+
+    # 🔍 Search
+    if search:
+        queryset = queryset.filter(
+            Q(name__icontains=search) |
+            Q(client__name__icontains=search)
+        )
+
+    # 🎯 Filters
+    if status:
+        queryset = queryset.filter(project_status__name__iexact=status)
+
+    if project_id:
+        queryset = queryset.filter(id=project_id)
+
+    if client_id:
+        queryset = queryset.filter(client_id=client_id)
+
+    total_records = queryset.count()
+
+    # 📄 Pagination
+    start = (page - 1) * page_size
+    end = start + page_size
+    queryset = queryset[start:end]
+
+    data = []
+
+    for project in queryset:
+        technical, execution, devops, consolidated = ProjectHubSerializer.generate_scores()
+
+        data.append({
+            "project_id": project.id,
+            "project_name": project.name,
+            "client_id": project.client.id,
+            "client_name": project.client.name,
+            "technical": technical,
+            "execution": execution,
+            "devops": devops,
+            "consolidated": consolidated,
+            "status":  project.project_status.name
+        })
+
+    return {
+        "status": True,
+        "message": "Projects fetched successfully",
+        "pagination": {
+            "page": page,
+            "page_size": page_size,
+            "total_records": total_records,
+            "total_pages": ceil(total_records / page_size) if page_size else 1
+        },
+        "data": data
+    }

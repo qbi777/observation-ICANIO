@@ -314,3 +314,16 @@ def get_projects_hub(request, org_id):
             "status": False,
             "message": "Failed to fetch projects"
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from pulse_app.service.project_service import get_projects_hub_service
+
+
+@api_view(["GET"])
+def get_projects_hub(request, org_id):
+    """
+    Projects Hub API (Search + Filter + Pagination)
+    """
+    result = get_projects_hub_service(request, org_id)
+    return Response(result, status=200)
