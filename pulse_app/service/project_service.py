@@ -64,7 +64,7 @@ from pulse_app.serializers.project_hub_serializer import ProjectHubSerializer
 def get_projects_hub_service(request, org_id):
 
     search = request.GET.get("search")
-    status = request.GET.get("status")
+    status_id = request.GET.get("status_id")
     project_id = request.GET.get("project_id")
     client_id = request.GET.get("client_id")
 
@@ -75,7 +75,10 @@ def get_projects_hub_service(request, org_id):
         page = 1
         page_size = 10
 
-    queryset = Project.objects.filter(organization_id=org_id,is_deleted=False).select_related("client", "project_status")
+    queryset = Project.objects.filter(
+        organization_id=org_id,
+        is_deleted=False
+    ).select_related("client", "project_status")
 
     # 🔍 Search
     if search:
@@ -84,9 +87,10 @@ def get_projects_hub_service(request, org_id):
             Q(client__name__icontains=search)
         )
 
-    # 🎯 Filters
-    if status:
-        queryset = queryset.filter(project_status__name__iexact=status)
+    # 🎯 Filters (All Optional & Independent)
+
+    if status_id:
+        queryset = queryset.filter(project_status_id=status_id)
 
     if project_id:
         queryset = queryset.filter(id=project_id)
@@ -115,7 +119,8 @@ def get_projects_hub_service(request, org_id):
             "execution": execution,
             "devops": devops,
             "consolidated": consolidated,
-            "status":  project.project_status.name
+            "status_id": project.project_status.id,
+            "status_name": project.project_status.name
         })
 
     return {
