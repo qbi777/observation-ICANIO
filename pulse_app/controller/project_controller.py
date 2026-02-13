@@ -173,41 +173,20 @@ def update_project(request, org_id, client_id, user_id, project_id):
         )
     
 
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def get_project_dropdown(request, org_id, client_id, user_id):
+from pulse_app.service.dropdown_service import get_project_dropdown_service
+
+@api_view(["GET"])
+def get_project_dropdown(request, org_id, client_id):
     """
     Project dropdown API
     """
+    data = get_project_dropdown_service(org_id, client_id)
 
-    try:
-        projects = Project.objects.filter(
-            organisation_id=org_id,
-            client_id=client_id,
-            is_active=True,
-            is_deleted=False
-        ).order_by('name')
-
-        serializer = ProjectDropdownSerializer(projects, many=True)
-
-        return Response(
-            {
-                "status": True,
-                "message": "Project dropdown fetched successfully",
-                "data": serializer.data
-            },
-            status=status.HTTP_200_OK
-        )
-
-    except Exception as exc:
-        print("PROJECT DROPDOWN ERROR:", exc)
-        return Response(
-            {
-                "status": False,
-                "message": "Failed to fetch project dropdown"
-            },
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    return Response({
+        "status": True,
+        "message": "Project dropdown fetched successfully",
+        "data": data
+    }, status=200)
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny

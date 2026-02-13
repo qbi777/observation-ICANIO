@@ -16,10 +16,9 @@ from .role_controller import list_roles
 from .project_controller import create_project
 from pulse_app.controller.project_controller import get_project_detail
 from pulse_app.controller.project_controller import update_project
-from pulse_app.controller.project_controller import get_project_dropdown
 from pulse_app.controller.project_controller import delete_project
 from pulse_app.controller.project_controller import get_projects_hub
-from pulse_app.controller.dropdown_controller import get_project_dropdown
+from pulse_app.controller.project_controller import get_project_dropdown
 
 
 urlpatterns = [
@@ -81,7 +80,7 @@ urlpatterns = [
     ),
 
     path(
-        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/dropdown",
+        "org/<uuid:org_id>/client/<uuid:client_id>/projects/dropdown/",
         get_project_dropdown,
         name="project-dropdown"
     ),
