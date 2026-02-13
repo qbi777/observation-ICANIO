@@ -110,3 +110,15 @@ def get_currency_dropdown_service():
     """
     queryset = Currency.objects.all().values('id', 'symbol').order_by('symbol')
     return list(queryset)
+
+def get_org_project_dropdown_service(org_id):
+    """
+    Fetch projects dropdown based on organisation & client
+    """
+
+    queryset = Project.objects.filter(
+        organization_id=org_id,
+        is_deleted=False
+    ).values('id', 'name')
+
+    return list(queryset)

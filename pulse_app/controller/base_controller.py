@@ -23,7 +23,7 @@ from pulse_app.controller.project_controller import get_project_detail
 from pulse_app.controller.project_controller import update_project
 from pulse_app.controller.project_controller import delete_project
 from pulse_app.controller.project_controller import get_projects_hub
-from pulse_app.controller.project_controller import get_project_dropdown
+from pulse_app.controller.project_controller import get_project_dropdown, get_org_project_dropdown
 
 
 urlpatterns = [
@@ -110,7 +110,7 @@ urlpatterns = [
         name="projects-hub"
     ),
 
-    #path('org/<uuid:organisation_id>/projects/', get_project_dropdown, name='project-dropdown'),
+    path('org/<uuid:organisation_id>/projects', get_org_project_dropdown, name='organisation-project-dropdown'),
 
     path(
     "clients/<uuid:client_id>/view",
