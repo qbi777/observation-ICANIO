@@ -1,6 +1,7 @@
 #pulse_app/service/dropdown_service.py
 from pulse_app.model.project_types import ProjectType
 
+
 def get_project_type_dropdown_service(org_id):
     """
     Fetch project types by organisation
@@ -99,4 +100,13 @@ def get_project_dropdown_service(org_id, client_id):
         is_deleted=False
     ).values('id', 'name')
 
+    return list(queryset)
+
+from pulse_app.model.currency import Currency
+def get_currency_dropdown_service():
+    """
+    Fetch all currencies for dropdown
+    Returns id and symbol
+    """
+    queryset = Currency.objects.all().values('id', 'symbol').order_by('symbol')
     return list(queryset)

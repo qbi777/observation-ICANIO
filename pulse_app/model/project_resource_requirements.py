@@ -1,6 +1,6 @@
 import uuid
 from django.db import models
-
+from pulse_app.model.currency import Currency
 
 class ProjectResourceRequirement(models.Model):
     # Primary Key
@@ -51,11 +51,15 @@ class ProjectResourceRequirement(models.Model):
         blank=True,
         help_text="Amount per resource"
     )
-    
-    currency = models.CharField(
-        max_length=50,
-        default='$',
-        help_text="Currency symbol"
+
+    currency = models.ForeignKey(
+        "pulse_app.Currency",
+        on_delete=models.SET_NULL,
+        db_column='currency_id',
+        related_name="resource_requirements",
+        null=True,
+        blank=True,
+        help_text="Currency reference"
     )
     
     # Soft Delete

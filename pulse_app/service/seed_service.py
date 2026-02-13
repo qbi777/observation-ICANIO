@@ -13,6 +13,7 @@ from pulse_app.model.project_types import ProjectType
 from pulse_app.model.project_status import ProjectStatus
 from pulse_app.model.region import Region
 from pulse_app.model.organisation import Organisation
+from pulse_app.model.currency import Currency
 import logging
 
 logger = logging.getLogger(__name__)
@@ -126,7 +127,14 @@ class SeedService:
             'field': 'name',
             'db_field': 'name',
             'requires_org': False
-        }
+        },
+        'currencies': {
+            'model': Currency,
+            'file': 'currencies.csv',
+            'field': 'currency_symbol',
+            'db_field': 'symbol',
+            'requires_org': False
+        },
     }
     
     @classmethod

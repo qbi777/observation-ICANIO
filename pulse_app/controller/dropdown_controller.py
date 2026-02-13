@@ -164,3 +164,71 @@ def get_project_dropdown(request, organisation_id):
         "status": False,
         "message": "Invalid request method"
     }, status=405)
+
+
+# pulse_app/controller/dropdown_controller.py
+
+# ... your existing imports ...
+
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework import status
+from pulse_app.service.dropdown_service import (
+    get_project_type_dropdown_service,
+    get_client_dropdown_service,
+    get_delivery_manager_dropdown_service,
+    get_designation_dropdown_service,
+    get_project_status_dropdown_service,
+    get_project_dropdown_service,
+    get_currency_dropdown_service ,
+)
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+# ... your existing dropdown functions ...
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_currency_dropdown(request):
+    """
+    Get all currencies for dropdown
+
+    Returns:
+        Response: List of currencies with id and symbol
+
+    Example Response:
+        {
+            "success": true,
+            "message": "Currencies fetched successfully",
+            "data": [
+                {"id": "abc-123...", "symbol": "$"},
+                {"id": "def-456...", "symbol": "₹"},
+                {"id": "ghi-789...", "symbol": "€"}
+            ]
+        }
+    """
+    try:
+        currencies = get_currency_dropdown_service()
+
+        return Response(
+            {
+                'success': True,
+                'message': 'Currencies fetched successfully',
+                'data': currencies
+            },
+            status=status.HTTP_200_OK
+        )
+    except Exception as e:
+        logger.error(f"Error fetching currencies: {str(e)}")
+        return Response(
+            {
+                'success': False,
+                'message': 'Error fetching currencies',
+                'error': str(e)
+            },
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
