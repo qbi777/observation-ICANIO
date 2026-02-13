@@ -16,6 +16,7 @@ from .role_controller import list_roles
 from .client_delete_controller import delete_client
 from .project_controller import create_project
 from pulse_app.controller.client_list_controller import list_clients
+from .client_view_controller import view_client
 
 from pulse_app.controller.project_controller import get_project_detail
 from pulse_app.controller.project_controller import update_project
@@ -104,7 +105,11 @@ urlpatterns = [
 
     #path('org/<uuid:organisation_id>/projects/', get_project_dropdown, name='project-dropdown'),
 
-    
+    path(
+    "clients/<uuid:client_id>/view",
+    view_client,
+    name="client-view"
+),
 
     path('clients', create_client, name='client-create'),
     path("regions/dropdown", list_regions, name="region-list"),
