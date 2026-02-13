@@ -23,47 +23,47 @@ urlpatterns = [
     path("seed/delivery-managers", seed_delivery_managers, name="seed_delivery_managers"),
     path("home/",home ,name="home"),
     # Login API
-    path("auth/login/", login, name="login"),
+    path("auth/login", login, name="login"),
 
     
     # ---------------- DROPDOWNS ----------------
     path(
-        "org/<uuid:org_id>/project-types/dropdown/",
+        "org/<uuid:org_id>/project-types/dropdown",
         get_project_type_dropdown,
         name="project-type-dropdown"
     ),
 
     path(
-        "org/<uuid:org_id>/client/dropdown/",
+        "org/<uuid:org_id>/client/dropdown",
         get_client_dropdown,
         name="client-dropdown"
     ),
 
     path(
-        "org/<uuid:org_id>/delivery-managers/dropdown/",
+        "org/<uuid:org_id>/delivery-managers/dropdown",
         get_delivery_manager_dropdown,
         name="delivery-manager-dropdown"
     ),
 
     path(
-        "designations/dropdown/",
+        "designations/dropdown",
         get_designation_dropdown,
         name="designation-dropdown"
     ),
 
     path(
-        "project-status/dropdown/",
+        "project-status/dropdown",
         get_project_status_dropdown,
         name="project-status-dropdown"
     ),
 
     # ---------------- PROJECT ----------------
     path(
-        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/",
+        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects",
         create_project,
         name="project-create"
     ),
-    path('clients/', create_client, name='client-create'),
-    path("regions/dropdown/", list_regions, name="region-list"),
-    path('roles/dropdown/', list_roles, name='role-list'),
+    path('clients', create_client, name='client-create'),
+    path("regions/dropdown", list_regions, name="region-list"),
+    path('roles/dropdown', list_roles, name='role-list'),
 ]
