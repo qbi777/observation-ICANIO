@@ -8,6 +8,7 @@ from .dropdown_controller import (
     get_delivery_manager_dropdown,
     get_designation_dropdown,
     get_project_status_dropdown,
+    get_currency_dropdown,
     home
 )
 from .client_controller import create_client
@@ -63,6 +64,12 @@ urlpatterns = [
         "project-status/dropdown",
         get_project_status_dropdown,
         name="project-status-dropdown"
+    ),
+
+     path(
+        "currencies/dropdown",  # ADD THIS ROUTE
+        get_currency_dropdown,
+        name="currency-dropdown"
     ),
 
     # ---------------- PROJECT ----------------
