@@ -17,6 +17,11 @@ from .client_delete_controller import delete_client
 from .project_controller import create_project
 from pulse_app.controller.client_list_controller import list_clients
 
+from pulse_app.controller.project_controller import get_project_detail
+from pulse_app.controller.project_controller import update_project
+from pulse_app.controller.project_controller import delete_project
+from pulse_app.controller.project_controller import get_projects_hub
+from pulse_app.controller.project_controller import get_project_dropdown
 
 
 urlpatterns = [
@@ -65,6 +70,42 @@ urlpatterns = [
         create_project,
         name="project-create"
     ),
+
+    path(
+        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>/detail",
+        get_project_detail,
+        name="project-detail"
+    ),
+
+    path(
+        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>/update",
+        update_project,
+        name="project-update"
+    ),
+
+    path(
+        "org/<uuid:org_id>/client/<uuid:client_id>/projects/dropdown",
+        get_project_dropdown,
+        name="project-dropdown"
+    ),
+
+    path(
+        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>/delete",
+        delete_project,
+        name="project-delete"
+    ),
+
+
+    path(
+        "org/<uuid:org_id>/projectsHub",
+        get_projects_hub,
+        name="projects-hub"
+    ),
+
+    #path('org/<uuid:organisation_id>/projects/', get_project_dropdown, name='project-dropdown'),
+
+    
+
     path('clients', create_client, name='client-create'),
     path("regions/dropdown", list_regions, name="region-list"),
     path('roles/dropdown', list_roles, name='role-list'),

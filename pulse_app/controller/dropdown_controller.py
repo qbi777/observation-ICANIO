@@ -139,3 +139,28 @@ def get_project_status_dropdown(request):
         "status": False,
         "message": "Invalid request method"
     }, status=405)
+
+from django.http import JsonResponse
+from pulse_app.service.dropdown_service import get_project_dropdown_service
+from pulse_app.serializers.project_dropdown_serializer import SimpleDropdownSerializer
+
+
+def get_project_dropdown(request, organisation_id):
+    """
+    API to get projects dropdown for an organisation
+    """
+    if request.method == "GET":
+        data = get_project_dropdown_service(organisation_id)
+
+        serializer = SimpleDropdownSerializer(data, many=True)
+
+        return JsonResponse({
+            "status": True,
+            "message": "Projects fetched successfully",
+            "data": serializer.data
+        }, status=200)
+
+    return JsonResponse({
+        "status": False,
+        "message": "Invalid request method"
+    }, status=405)

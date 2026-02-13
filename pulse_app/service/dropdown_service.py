@@ -84,3 +84,19 @@ def get_project_status_dropdown_service():
     ).values('id', 'name')
 
     return list(queryset)
+
+
+from pulse_app.model.project import Project
+
+def get_project_dropdown_service(org_id, client_id):
+    """
+    Fetch projects dropdown based on organisation & client
+    """
+
+    queryset = Project.objects.filter(
+        organization_id=org_id,
+        client_id=client_id,
+        is_deleted=False
+    ).values('id', 'name')
+
+    return list(queryset)
