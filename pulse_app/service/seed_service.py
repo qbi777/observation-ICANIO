@@ -179,6 +179,7 @@ class SeedService:
                     results['success'] = False
             # After designations are seeded, map designations to departments
             cls.map_designations_to_departments(organizations)
+
             return results
         except Exception as e:
             logger.error(f"Error in seed_all_data: {str(e)}")
@@ -397,3 +398,4 @@ class SeedService:
             'skipped': skipped_count,
             'errors': errors if errors else []
         }
+
