@@ -8,6 +8,7 @@ from .dropdown_controller import (
     get_delivery_manager_dropdown,
     get_designation_dropdown,
     get_project_status_dropdown,
+    get_currency_dropdown,
     home
 )
 from .client_controller import create_client
@@ -16,12 +17,13 @@ from .role_controller import list_roles
 from .client_delete_controller import delete_client
 from .project_controller import create_project
 from pulse_app.controller.client_list_controller import list_clients
+from .client_view_controller import view_client
 
 from pulse_app.controller.project_controller import get_project_detail
 from pulse_app.controller.project_controller import update_project
 from pulse_app.controller.project_controller import delete_project
 from pulse_app.controller.project_controller import get_projects_hub
-from pulse_app.controller.project_controller import get_project_dropdown
+from pulse_app.controller.project_controller import get_project_dropdown, get_org_project_dropdown
 
 
 urlpatterns = [
@@ -64,6 +66,12 @@ urlpatterns = [
         name="project-status-dropdown"
     ),
 
+     path(
+        "currencies/dropdown",  # ADD THIS ROUTE
+        get_currency_dropdown,
+        name="currency-dropdown"
+    ),
+
     # ---------------- PROJECT ----------------
     path(
         "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects",
@@ -102,9 +110,13 @@ urlpatterns = [
         name="projects-hub"
     ),
 
-    #path('org/<uuid:organisation_id>/projects/', get_project_dropdown, name='project-dropdown'),
+    path('org/<uuid:organisation_id>/projects', get_org_project_dropdown, name='organisation-project-dropdown'),
 
-    
+    path(
+    "clients/<uuid:client_id>/view",
+    view_client,
+    name="client-view"
+),
 
     path('clients', create_client, name='client-create'),
     path("regions/dropdown", list_regions, name="region-list"),

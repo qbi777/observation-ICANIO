@@ -14,3 +14,4 @@ from .experience_profile import ExperienceProfile
 from .intern_designation_role import InternDesignationRole
 from .project_assignment import ProjectAssignment
 from .project_resource_requirements import ProjectResourceRequirement
+from .currency import Currency

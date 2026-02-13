@@ -253,3 +253,18 @@ def get_projects_hub(request, org_id):
 
     result = get_projects_hub_service(request, org_id)
     return Response(result, status=200)
+
+from pulse_app.service.dropdown_service import get_org_project_dropdown_service
+
+@api_view(["GET"])
+def get_org_project_dropdown(request, org_id):
+    """
+    Project dropdown API
+    """
+    data = get_org_project_dropdown_service(org_id)
+
+    return Response({
+        "status": True,
+        "message": "Project dropdown fetched successfully",
+        "data": data
+    }, status=200)
