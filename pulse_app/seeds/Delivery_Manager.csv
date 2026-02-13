@@ -1,0 +1,5 @@
+email,password,first_name,last_name,is_firstlogin,reporting_allowed,role
+jenishponraj.j@icanio.com,dm@123,Jenish,Ponraj Peter J,TRUE,TRUE,Delivery_Manager
+berenice@icanio.com,dm@123,Berenice,Packiavathi S,TRUE,TRUE,Delivery_Manager
+udhayakumar.v@icanio.com,dm@123,Udhayakumar,V,TRUE,TRUE,Delivery_Manager
+nishanth.r@icanio.com,dm@123,Nishanth,R,TRUE,TRUE,Delivery_Manager

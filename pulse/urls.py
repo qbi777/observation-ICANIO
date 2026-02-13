@@ -22,4 +22,5 @@ from django.conf import settings
 urlpatterns = [
     path('admin/', admin.site.urls),
     path(f'{settings.API_PREFIX}/', include('pulse_app.controller.base_controller')),
+
 ]
