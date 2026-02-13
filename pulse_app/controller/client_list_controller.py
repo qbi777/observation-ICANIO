@@ -33,12 +33,9 @@ def list_clients(request, org_id):
 
         if search:
             queryset = queryset.filter(
-            Q(id__icontains=search) |
             Q(name__icontains=search) |
-            Q(managed_by__id__icontains=search) |
             Q(managed_by__first_name__icontains=search) |
             Q(managed_by__last_name__icontains=search) |
-            Q(region__id__icontains=search) |
             Q(region__name__icontains=search)
         )
         if client_id:
