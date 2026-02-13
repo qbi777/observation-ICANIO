@@ -262,68 +262,15 @@ from rest_framework import status
 
 from pulse_app.model import Project
 from pulse_app.serializers.project_hub_serializer import ProjectHubSerializer
-
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def get_projects_hub(request, org_id):
-    """
-    Projects Hub Dashboard API
-    """
-
-    try:
-        projects = Project.objects.select_related(
-            "client", "project_status"
-        ).filter(
-            organization_id=org_id,
-            is_deleted=False,
-            is_active=True
-        ).order_by("created_at")
-
-        response_data = []
-
-        for project in projects:
-            technical, execution, devops, consolidated = (
-                ProjectHubSerializer.generate_scores()
-            )
-
-            response_data.append({
-                "project_id": project.id,
-                "project_name": project.name,
-
-                "client_id": project.client.id if project.client else None,
-                "client_name": project.client.name if project.client else None,
-
-                "technical": technical,
-                "execution": execution,
-                "devops": devops,
-                "consolidated": consolidated,
-
-                "status": project.project_status.name if project.project_status else None
-            })
-
-        return Response({
-            "status": True,
-            "message": "Projects fetched successfully",
-            "data": response_data
-        }, status=status.HTTP_200_OK)
-
-    except Exception as exc:
-        print("PROJECT HUB ERROR:", exc)
-        return Response({
-            "status": False,
-            "message": "Failed to fetch projects"
-        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from pulse_app.service.project_service import get_projects_hub_service
 
 
-@api_view(["GET"])
+@api_view(["POST"])
+@permission_classes([AllowAny])
 def get_projects_hub(request, org_id):
-    """
-    Projects Hub API (Search + Filter + Pagination)
-    """
+
     result = get_projects_hub_service(request, org_id)
     return Response(result, status=200)
