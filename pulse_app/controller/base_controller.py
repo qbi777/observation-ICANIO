@@ -18,12 +18,15 @@ from .client_delete_controller import delete_client
 from .project_controller import create_project
 from pulse_app.controller.client_list_controller import list_clients
 from .client_view_controller import view_client
+from .client_update_controller import update_client
+
 
 from pulse_app.controller.project_controller import get_project_detail
 from pulse_app.controller.project_controller import update_project
 from pulse_app.controller.project_controller import delete_project
 from pulse_app.controller.project_controller import get_projects_hub
 from pulse_app.controller.project_controller import get_project_dropdown, get_org_project_dropdown
+
 
 
 urlpatterns = [
@@ -110,7 +113,7 @@ urlpatterns = [
         name="projects-hub"
     ),
 
-    path('org/<uuid:organisation_id>/projects', get_org_project_dropdown, name='organisation-project-dropdown'),
+    path('org/<uuid:org_id>/projects', get_org_project_dropdown, name='organisation-project-dropdown'),
 
     path(
     "clients/<uuid:client_id>/view",
@@ -126,6 +129,11 @@ urlpatterns = [
     "org/<uuid:org_id>/clients",
     list_clients,
     name="client-list"
-)
+),
+    path(
+    "org/<uuid:org_id>/client/<uuid:client_id>/user/<uuid:user_id>/update",
+    update_client,
+    name="client-update"
+    )
 
 ]
