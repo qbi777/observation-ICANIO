@@ -41,7 +41,9 @@ def update_client(request, org_id, client_id, user_id):
                 {
                     "success": True,
                     "message": "Client updated successfully",
-                    "data": serializer.data
+                    "data": {
+                        "client_id": str(client.id)  # Make sure UUID is string
+                    }
                 },
                 status=status.HTTP_200_OK
             )
