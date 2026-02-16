@@ -13,7 +13,7 @@ from pulse_app.serializers.client_list_seializer import ClientListSerializer
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def list_clients(request, org_id):
-
+        #Request body should contain filter and pagination details
         body = request.data
 
         filter_data = body.get("filter", {})
