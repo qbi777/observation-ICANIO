@@ -10,7 +10,7 @@ from rest_framework.permissions import AllowAny
 from pulse_app.model.client import Client
 from pulse_app.serializers.client_list_seializer import ClientListSerializer
 
-@api_view(['GET'])
+@api_view(['POST'])
 @permission_classes([AllowAny])
 def list_clients(request, org_id):
 
