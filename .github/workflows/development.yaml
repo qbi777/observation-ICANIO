@@ -59,6 +59,8 @@ jobs:
 
       - name: Deploy Containers
         run: |
+         cd /home/admin/pulse/code/Pulse-API
+         git pull && git checkout dev
          cd /home/admin/pulse
          docker compose up -d --build api
       
@@ -147,5 +149,6 @@ jobs:
                 }]
               }]
             }'
+
 
 
