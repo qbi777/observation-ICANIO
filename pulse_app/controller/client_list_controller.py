@@ -21,7 +21,7 @@ def list_clients(request, org_id):
         client_id = filter_data.get("client_id", "")
         region_id = filter_data.get("region_id", "")
         managed_id = filter_data.get("managed_id", "")
-
+        #Pagination details
         page_size = int(body.get("page_size", 10))
         page_number = int(body.get("page_number", 0))
 
