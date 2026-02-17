@@ -1,13 +1,13 @@
 from django.db.models import Count
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from pulse_app.model.client import Client
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def view_client(request, client_id):
 
     try:
@@ -33,8 +33,14 @@ def view_client(request, client_id):
         data = {
             "id": client.id,
             "name": client.name,
-            "managed_by": f"{client.managed_by.first_name} {client.managed_by.last_name}" if client.managed_by else None,
-            "region": client.region.name if client.region else None,
+            "managed_by": {
+                "id": client.managed_by.id,
+                "name": f"{client.managed_by.first_name} {client.managed_by.last_name}"
+            } if client.managed_by else None,
+            "region": {
+                "id": client.region.id,
+                "name": client.region.name
+            } if client.region else None,
             "locality": client.locality,
             "contact_person": client.contact_person,
             "contact_email": client.contact_email,
