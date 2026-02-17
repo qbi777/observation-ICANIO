@@ -55,6 +55,10 @@ except Exception:
         "PROJECT_CREATE_FAILED": "Failed to create project."
     }
 
+from pulse_app.service.project_execution_service import (
+    create_project_execution_reviews,
+    create_tech_execution_template
+)
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -73,11 +77,19 @@ def create_project(request, org_id, client_id, user_id):
     try:
         print("VALIDATING PROJECT DATA...")
         serializer.is_valid(raise_exception=True)
-        
-        # print("VALIDATED DATA:", serializer.validated_data)
-        # print("ORG:", org_id, "CLIENT:", client_id, "USER:", user_id)
 
         project = serializer.save()
+
+        # 🔥 CREATE CHECKLIST ENTRIES AUTOMATICALLY
+        create_project_execution_reviews(
+            project=project,
+            organisation=project.organization,
+            client=project.client,
+            user=request.user
+        )
+
+        create_tech_execution_template(project, request.user)
+
         print("PROJECT CREATED:", project.id, project.name)
         return build_project_response(
             "PROJECT-001",
@@ -87,13 +99,9 @@ def create_project(request, org_id, client_id, user_id):
             }
         )
 
-
-    except Exception as exc:
-        print("\n REAL ERROR OCCURRED ")
-        print(type(exc))
-        print(str(exc))
-        raise
-
+    except Exception as e:
+        print("ERROR CREATING PROJECT:", str(e))
+        return build_project_response("PROJECT-ERROR", errors=str(e))
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
@@ -268,3 +276,24 @@ def get_org_project_dropdown(request, org_id):
         "message": "Project dropdown fetched successfully",
         "data": data
     }, status=200)
+
+from pulse_app.model.project_execution_review import ProjectExecutionReview
+from pulse_app.serializers.project_execution_review_serializer import ProjectExecutionReviewSerializer
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_project_execution_review(request, org_id, client_id, user_id, project_id):
+
+    reviews = ProjectExecutionReview.objects.filter(
+        project_id=project_id,
+        is_deleted=False,
+        is_active=True
+    ).order_by("checklist")
+
+    serializer = ProjectExecutionReviewSerializer(reviews, many=True)
+
+    return Response({
+        "code": "PROJECT-EXECUTION-001",
+        "data": serializer.data
+    })
