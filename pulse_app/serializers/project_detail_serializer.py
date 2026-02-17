@@ -6,6 +6,14 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
     project_status = serializers.SerializerMethodField()
     delivery_manager = serializers.SerializerMethodField()
     resources = serializers.SerializerMethodField()
+
+    project_type = serializers.CharField(source="project_type.name", read_only=True)
+    project_status = serializers.CharField(source="project_status.name", read_only=True)
+
+    client_id = serializers.UUIDField(source="client.id", read_only=True)
+    client_name = serializers.CharField(source="client.name", read_only=True)
+
+    delivery_manager = serializers.SerializerMethodField()
     
     class Meta:
         model = Project
@@ -18,6 +26,8 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
             "project_scope",
             "project_type",
             "project_status",
+            "client_id",
+            "client_name",
             "delivery_manager",
             "resources"
         ]

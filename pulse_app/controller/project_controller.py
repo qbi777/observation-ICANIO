@@ -55,11 +55,6 @@ except Exception:
         "PROJECT_CREATE_FAILED": "Failed to create project."
     }
 
-from pulse_app.service.project_execution_service import (
-    create_project_execution_reviews,
-    create_tech_execution_template
-)
-
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def create_project(request, org_id, client_id, user_id):
@@ -277,23 +272,3 @@ def get_org_project_dropdown(request, org_id):
         "data": data
     }, status=200)
 
-from pulse_app.model.project_execution_review import ProjectExecutionReview
-from pulse_app.serializers.project_execution_review_serializer import ProjectExecutionReviewSerializer
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def get_project_execution_review(request, org_id, client_id, user_id, project_id):
-
-    reviews = ProjectExecutionReview.objects.filter(
-        project_id=project_id,
-        is_deleted=False,
-        is_active=True
-    ).order_by("checklist")
-
-    serializer = ProjectExecutionReviewSerializer(reviews, many=True)
-
-    return Response({
-        "code": "PROJECT-EXECUTION-001",
-        "data": serializer.data
-    })
