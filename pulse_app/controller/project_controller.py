@@ -75,15 +75,6 @@ def create_project(request, org_id, client_id, user_id):
 
         project = serializer.save()
 
-        # 🔥 CREATE CHECKLIST ENTRIES AUTOMATICALLY
-        create_project_execution_reviews(
-            project=project,
-            organisation=project.organization,
-            client=project.client,
-            user=request.user
-        )
-
-        create_tech_execution_template(project, request.user)
 
         print("PROJECT CREATED:", project.id, project.name)
         return build_project_response(
@@ -99,16 +90,15 @@ def create_project(request, org_id, client_id, user_id):
         return build_project_response("PROJECT-ERROR", errors=str(e))
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
-def get_project_detail(request, org_id, client_id, user_id, project_id):
+@permission_classes([IsAuthenticated])
+def get_project_detail(request, org_id, project_id):
     """
     Fetch project details for a specific project.
-    URL: /org/<org_id>/client/<client_id>/users/<user_id>/projects/<project_id>
+    URL: /org/<org_id>/projects/<project_id>
     """
     try:
         project = Project.objects.filter(
             id=project_id,
-            client_id=client_id,
             organization_id=org_id,
             is_deleted=False
         ).first()
@@ -135,7 +125,7 @@ def get_project_detail(request, org_id, client_id, user_id, project_id):
 
 
 @api_view(['PUT'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def update_project(request, org_id, client_id, user_id, project_id):
     """
     Update an existing project.
@@ -200,7 +190,7 @@ def get_project_dropdown(request, org_id, client_id):
     }, status=200)
 
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 
@@ -208,7 +198,7 @@ from pulse_app.model import Project
 
 
 @api_view(['DELETE'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def delete_project(request, org_id, client_id, user_id, project_id):
     """
     Soft delete project by setting is_deleted = True
@@ -253,13 +243,13 @@ from rest_framework import status
 from pulse_app.model import Project
 from pulse_app.serializers.project_hub_serializer import ProjectHubSerializer
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from pulse_app.service.project_service import get_projects_hub_service
 
 
 @api_view(["POST"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def get_projects_hub(request, org_id):
 
     result = get_projects_hub_service(request, org_id)
@@ -268,6 +258,7 @@ def get_projects_hub(request, org_id):
 from pulse_app.service.dropdown_service import get_org_project_dropdown_service
 
 @api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def get_org_project_dropdown(request, org_id):
     """
     Project dropdown API

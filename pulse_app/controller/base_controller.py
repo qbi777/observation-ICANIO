@@ -86,7 +86,7 @@ urlpatterns = [
     ),
 
     path(
-        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>/detail",
+        "org/<uuid:org_id>/projects/<uuid:project_id>/detail",
         get_project_detail,
         name="project-detail"
     ),

@@ -1,6 +1,7 @@
 from rest_framework import serializers
-from pulse_app.model import Project, ProjectType, ProjectStatus, User
+from pulse_app.model import Project, ProjectType, ProjectStatus, User,Currency
 from django.db.models import Sum
+
 
 class ProjectDetailSerializer(serializers.ModelSerializer):
     project_type = serializers.SerializerMethodField()
@@ -8,8 +9,8 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
     delivery_manager = serializers.SerializerMethodField()
     resources = serializers.SerializerMethodField()
 
-    project_type = serializers.CharField(source="project_type.name", read_only=True)
-    project_status = serializers.CharField(source="project_status.name", read_only=True)
+    project_type = serializers.SerializerMethodField()
+    project_status = serializers.SerializerMethodField()
 
     client_id = serializers.UUIDField(source="client.id", read_only=True)
     client_name = serializers.CharField(source="client.name", read_only=True)
@@ -17,7 +18,7 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
     delivery_manager = serializers.SerializerMethodField()
     
     total_amount = serializers.SerializerMethodField()
-    currency = serializers.SerializerMethodField()
+    currency = serializers.UUIDField(source="resource_requirements__currency.id", read_only=True)
 
     class Meta:
         model = Project
@@ -39,14 +40,19 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
         ]
 
     def get_project_type(self, obj):
-        return obj.project_type.name if obj.project_type else None
+        # return obj.project_type.name if obj.project_type else None
+        return {"id": obj.project_type.id, "name": obj.project_type.name} if obj.project_type else None
 
     def get_project_status(self, obj):
-        return obj.project_status.name if obj.project_status else None
+        # return obj.project_status.name if obj.project_status else None
+        return {"id": obj.project_status.id, "name": obj.project_status.name} if obj.project_status else None
 
     def get_delivery_manager(self, obj):
         if obj.delivery_manager:
-            return f"{obj.delivery_manager.first_name} {obj.delivery_manager.last_name}"
+            return {
+                "id": obj.delivery_manager.id,
+                "name": f"{obj.delivery_manager.first_name} {obj.delivery_manager.last_name}"
+            }
         return None
     
     def get_resources(self, obj):
@@ -54,10 +60,16 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
 
         return [
             {
-                "designation": r.designation.name if r.designation else None,
+                "designation": {
+                    "id": r.designation.id,
+                    "name": r.designation.name
+                },
                 "count": r.count,
                 "amount": r.amount,
-                "currency": r.currency.code if r.currency else None
+                "currency": {
+                    "id":r.currency.id,
+                    "symbol" : r.currency.symbol
+                }
             }
             for r in resources
         ]
@@ -68,9 +80,4 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
         ).aggregate(total=Sum("amount"))["total"] or 0
 
     
-    def get_currency(self, obj):
-        resources = obj.resource_requirements.filter(is_deleted=False).first()
-        if resources and resources.currency:
-            return resources.currency.code
-        return None
 
