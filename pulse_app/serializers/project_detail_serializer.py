@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from pulse_app.model import Project, ProjectType, ProjectStatus, User
+from django.db.models import Sum
 
 class ProjectDetailSerializer(serializers.ModelSerializer):
     project_type = serializers.SerializerMethodField()
@@ -12,9 +13,12 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
 
     client_id = serializers.UUIDField(source="client.id", read_only=True)
     client_name = serializers.CharField(source="client.name", read_only=True)
-
+    
     delivery_manager = serializers.SerializerMethodField()
     
+    total_amount = serializers.SerializerMethodField()
+    currency = serializers.SerializerMethodField()
+
     class Meta:
         model = Project
         fields = [
@@ -29,7 +33,9 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
             "client_id",
             "client_name",
             "delivery_manager",
-            "resources"
+            "resources",
+            "total_amount",
+            "currency",
         ]
 
     def get_project_type(self, obj):
@@ -55,3 +61,16 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
             }
             for r in resources
         ]
+    
+    def get_total_amount(self, obj):
+        return obj.resource_requirements.filter(
+            is_deleted=False
+        ).aggregate(total=Sum("amount"))["total"] or 0
+
+    
+    def get_currency(self, obj):
+        resources = obj.resource_requirements.filter(is_deleted=False).first()
+        if resources and resources.currency:
+            return resources.currency.code
+        return None
+
