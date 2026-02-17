@@ -29,7 +29,7 @@ from pulse_app.controller.project_controller import get_project_dropdown, get_or
 from pulse_app.controller.tech_lead_controller import tech_lead
 from pulse_app.controller.devops_controller import devops_dropdown
 from pulse_app.controller.project_reviewer_controller import add_or_update_reviewer
-
+from pulse_app.controller.view_project_reviewer import get_add_reviewer
 
 urlpatterns = [
     #Seed Endpoint
@@ -146,6 +146,11 @@ urlpatterns = [
     devops_dropdown,
     name="devops-dropdown"
 ),
-    path("project/<uuid:project_id>/add-reviewer", add_or_update_reviewer, name="add-reviewer")
+    path("project/<uuid:project_id>/add-reviewer", add_or_update_reviewer, name="add-reviewer"),
+    path(
+        "project/<uuid:project_id>/view-add-reviewer",
+        get_add_reviewer,
+        name="get_add_reviewer"
+    )
 
 ]
