@@ -46,6 +46,7 @@ class ProjectUpdateSerializer(serializers.Serializer):
                     organisation_id=org_id,
                     count=res["count"],
                     amount=res["amount"],
+                    currency_id=res["currency"],
                     created_by_id=user_id
                 )
 
