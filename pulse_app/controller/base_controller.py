@@ -31,6 +31,7 @@ from pulse_app.controller.devops_controller import devops_dropdown
 from pulse_app.controller.project_reviewer_controller import add_or_update_reviewer
 from pulse_app.controller.view_project_reviewer import get_add_reviewer
 
+
 urlpatterns = [
     #Seed Endpoint
     path("seed/master-data",seed_master_data,name="seed_master_data"),
