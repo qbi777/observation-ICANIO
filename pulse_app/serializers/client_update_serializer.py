@@ -13,5 +13,6 @@ class ClientUpdateSerializer(serializers.ModelSerializer):
             'phone',
             'locality',
             'region_id',
-            'managed_by'
+            'managed_by'  
         ]
+        

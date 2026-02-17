@@ -15,3 +15,10 @@ from .intern_designation_role import InternDesignationRole
 from .project_assignment import ProjectAssignment
 from .project_resource_requirements import ProjectResourceRequirement
 from .currency import Currency
+
+
+from .personal_profile import PersonalProfile
+from .user import User            # only include models that actually exist
+from .project import Project
+from .project_reviewer import ProjectReviewer
+from .organisation import Organisation
