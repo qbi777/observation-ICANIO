@@ -75,15 +75,6 @@ def create_project(request, org_id, client_id, user_id):
 
         project = serializer.save()
 
-        # 🔥 CREATE CHECKLIST ENTRIES AUTOMATICALLY
-        create_project_execution_reviews(
-            project=project,
-            organisation=project.organization,
-            client=project.client,
-            user=request.user
-        )
-
-        create_tech_execution_template(project, request.user)
 
         print("PROJECT CREATED:", project.id, project.name)
         return build_project_response(
