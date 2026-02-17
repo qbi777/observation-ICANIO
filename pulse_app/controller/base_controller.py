@@ -26,7 +26,10 @@ from pulse_app.controller.project_controller import update_project
 from pulse_app.controller.project_controller import delete_project
 from pulse_app.controller.project_controller import get_projects_hub
 from pulse_app.controller.project_controller import get_project_dropdown, get_org_project_dropdown
-
+from pulse_app.controller.tech_lead_controller import tech_lead
+from pulse_app.controller.devops_controller import devops_dropdown
+from pulse_app.controller.project_reviewer_controller import add_or_update_reviewer
+from pulse_app.controller.view_project_reviewer import get_add_reviewer
 
 
 urlpatterns = [
@@ -134,6 +137,21 @@ urlpatterns = [
     "org/<uuid:org_id>/client/<uuid:client_id>/user/<uuid:user_id>/update",
     update_client,
     name="client-update"
+    ),
+    path(
+    "org/<uuid:org_id>/tech-lead/dropdown", tech_lead,
+    name="tech-lead-dropdown"
+),
+    path(
+    "org/<uuid:org_id>/devops/dropdown",
+    devops_dropdown,
+    name="devops-dropdown"
+),
+    path("project/<uuid:project_id>/add-reviewer", add_or_update_reviewer, name="add-reviewer"),
+    path(
+        "project/<uuid:project_id>/view-add-reviewer",
+        get_add_reviewer,
+        name="get_add_reviewer"
     )
 
 ]
