@@ -30,7 +30,7 @@ from pulse_app.controller.tech_lead_controller import tech_lead
 from pulse_app.controller.devops_controller import devops_dropdown
 from pulse_app.controller.project_reviewer_controller import add_or_update_reviewer
 
-from .project_execution_controller import get_project_execution_review
+
 
 urlpatterns = [
     #Seed Endpoint
@@ -118,12 +118,6 @@ urlpatterns = [
 
     path('org/<uuid:org_id>/projects', get_org_project_dropdown, name='organisation-project-dropdown'),
 
-    path(
-        "org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>/project-execution-review",
-        get_project_execution_review,
-        name="project-execution-review-get"
-    ),
-    
     path(
     "clients/<uuid:client_id>/view",
     view_client,
