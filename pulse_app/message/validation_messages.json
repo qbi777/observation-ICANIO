@@ -22,5 +22,11 @@
         "type": "ERROR",
         "message": "Invalid input data",
         "description": "The input data format is invalid."
-    }
+    },
+        "VAL-016":{
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message":"Name already exists",
+        "description":"A record with the same name already exists in the organization."
+        }
 }

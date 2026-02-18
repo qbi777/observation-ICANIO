@@ -53,7 +53,7 @@ def list_clients(request, org_id):
 
         total_records = queryset.count()
         total_page = ceil(total_records / page_size)
-
+        queryset = queryset.order_by("-created_at")
         start = (page_number - 1) * page_size
         end = start + page_size
         queryset = queryset[start:end]

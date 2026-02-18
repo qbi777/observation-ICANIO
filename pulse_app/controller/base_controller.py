@@ -1,6 +1,7 @@
 from django.urls import path
 from .auth_controller import login
 from .seed_controller import seed_master_data
+from .employee_seed_controller import seed_employees
 from .user_seed_controller import seed_delivery_managers
 from .dropdown_controller import (
     get_project_type_dropdown,
@@ -36,6 +37,7 @@ urlpatterns = [
     #Seed Endpoint
     path("seed/master-data",seed_master_data,name="seed_master_data"),
     path("seed/delivery-managers", seed_delivery_managers, name="seed_delivery_managers"),
+    path("seed/employees", seed_employees, name="seed-employees"),
     path("home/",home ,name="home"),
     # Login API
     path("auth/login", login, name="login"),

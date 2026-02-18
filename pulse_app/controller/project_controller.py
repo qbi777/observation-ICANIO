@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 #from pulse_app.utils.error_handling import build_response
-
+from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.project_response import build_project_response
 
 #from pulse_app.utils.message_loader import get_project_message
@@ -83,6 +83,16 @@ def create_project(request, org_id, client_id, user_id):
                 "projectId": str(project.id),
                 "projectName": project.name
             }
+        )
+    except AppException as ae:
+        print("APP EXCEPTION:", ae.code)
+        return Response(
+            {
+                "success": False,
+                "code": ae.code,
+                "message": settings.ERROR_MESSAGES.get(ae.code, {}).get("message", "An error occurred"),
+                "data": {}
+             },status=status.HTTP_400_BAD_REQUEST
         )
 
     except Exception as e:
