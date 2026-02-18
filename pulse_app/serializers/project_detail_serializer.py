@@ -63,7 +63,7 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
                 "designation": {
                     "id": r.designation.id,
                     "name": r.designation.name
-                },
+                } if r.designation else {"id":"", "name":""},
                 "count": r.count,
                 "amount": r.amount,
                 "currency": {
