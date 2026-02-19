@@ -22,3 +22,9 @@ from .user import User            # only include models that actually exist
 from .project import Project
 from .project_reviewer import ProjectReviewer
 from .organisation import Organisation
+
+from .user import User
+from .personal_profile import PersonalProfile
+from .role import Role
+from .department import Department
+from .designation_role import Designation

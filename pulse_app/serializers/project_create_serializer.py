@@ -1,8 +1,9 @@
+from jsonschema import validate
 from rest_framework import serializers
 from pulse_app.model import Project, ProjectResourceRequirement
 from pulse_app.model import Designation
-
-
+from pulse_app.constants.validation_codes import ValidationCodes
+from pulse_app.utils.exception_handler import AppException
 class ProjectCreateSerializer(serializers.Serializer):
 
     project_name = serializers.CharField(max_length=200)
@@ -17,7 +18,34 @@ class ProjectCreateSerializer(serializers.Serializer):
     end_date = serializers.DateField(required=False, allow_null=True)
 
     resources = serializers.ListField(child=serializers.DictField(), required=False)
+    # ------------------------------
+    # Validate unique project name per org + client
+    # ------------------------------
+    def validate_project_name(self, value):
+        org_id = self.context.get("org_id")
 
+        if Project.objects.filter(
+            name=value.strip(),
+            organization_id=org_id,
+            is_deleted=False
+        ).exists():
+            raise AppException(ValidationCodes.Input.NAME_EXISTS)
+        return value
+
+    # ------------------------------
+    # Validate resources payload
+    # ------------------------------
+    def validate_resources(self, value):
+        for idx, res in enumerate(value):
+            if "role_id" not in res:
+                raise serializers.ValidationError(f"Resource at index {idx} missing 'role_id'")
+            if "count" not in res:
+                raise serializers.ValidationError(f"Resource at index {idx} missing 'count'")
+            if "amount" not in res:
+                raise serializers.ValidationError(f"Resource at index {idx} missing 'amount'")
+            if "currency_id" not in res:
+                raise serializers.ValidationError(f"Resource at index {idx} missing 'currency_id'")
+        return value
     def create(self, validated_data):
 
         org_id = self.context["org_id"]
