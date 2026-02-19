@@ -6,6 +6,7 @@ from django.contrib.auth.models import (
     BaseUserManager
 )
 
+
 # ---------- USER MANAGER ----------
 
 class UserManager(BaseUserManager):
@@ -23,13 +24,14 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_superuser", True)
         return self.create_user(email, password, **extra_fields)
 
+
 # ---------- USER MODEL ----------
 
 class User(AbstractBaseUser, PermissionsMixin):
     # Primary Key
     id = models.UUIDField(
-        primary_key=True, 
-        default=uuid.uuid4, 
+        primary_key=True,
+        default=uuid.uuid4,
         editable=False
     )
 
@@ -65,16 +67,16 @@ class User(AbstractBaseUser, PermissionsMixin):
         help_text="Manager / DM"
     )
     reporting_allowed = models.BooleanField(
-        default=False,      
+        default=False,
         help_text="Allow user to be assigned as reporting manager"
     )
     # Status & Flags
     is_active = models.BooleanField(default=True, help_text="Active / Inactive")
     is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
-    is_firstlogin = models.BooleanField(default=True) 
-    is_deleted = models.BooleanField(default=False) 
-    
+    is_firstlogin = models.BooleanField(default=True)
+    is_deleted = models.BooleanField(default=False)
+
     # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -96,6 +98,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         db_column='updated_by_id',
         related_name="user_updated"
     )
+
+
+    stepper = models.IntegerField(default=1, help_text="Stepper value")
+    form_status = models.CharField(default='new',max_length=100, null=True, blank=True, help_text="Form status")
 
     objects = UserManager()
 

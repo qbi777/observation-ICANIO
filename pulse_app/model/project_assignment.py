@@ -9,7 +9,7 @@ class ProjectAssignment(models.Model):
         default=uuid.uuid4,
         editable=False
     )
-    
+
     # Foreign Keys - Relations
     organisation = models.ForeignKey(
         "pulse_app.Organisation",
@@ -19,7 +19,7 @@ class ProjectAssignment(models.Model):
         null=True,
         blank=True
     )
-    
+
     project = models.ForeignKey(
         "pulse_app.Project",
         on_delete=models.SET_NULL,
@@ -28,7 +28,7 @@ class ProjectAssignment(models.Model):
         null=True,
         blank=True
     )
-    
+
     user = models.ForeignKey(
         "pulse_app.User",
         on_delete=models.SET_NULL,
@@ -37,7 +37,7 @@ class ProjectAssignment(models.Model):
         null=True,
         blank=True
     )
-    
+
     designation = models.ForeignKey(
         "pulse_app.Designation",
         on_delete=models.SET_NULL,
@@ -46,42 +46,23 @@ class ProjectAssignment(models.Model):
         null=True,
         blank=True
     )
-    
-    # Assignment Dates
-    start_date = models.DateField(
-        null=True,
-        blank=True,
-        help_text="Assignment start date"
-    )
-    
-    end_date = models.DateField(
-        null=True,
-        blank=True,
-        help_text="Assignment end date"
-    )
-    
-    extended_start_date = models.DateField(
-        null=True,
-        blank=True,
-        help_text="Extended start date"
-    )
-    
-    extended_end_date = models.DateField(
-        null=True,
-        blank=True,
-        help_text="Extended end date"
-    )
-    
+
     # Status
     is_active = models.BooleanField(
         default=True,
         help_text="Active status"
     )
-    
+
+    # Soft Delete
+    is_deleted = models.BooleanField(
+        default=False,
+        help_text="Soft delete flag"
+    )
+
     # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     # Audit Users
     created_by = models.ForeignKey(
         "pulse_app.User",
@@ -91,7 +72,7 @@ class ProjectAssignment(models.Model):
         db_column='created_by_id',
         related_name="assignment_created"
     )
-    
+
     updated_by = models.ForeignKey(
         "pulse_app.User",
         on_delete=models.SET_NULL,
@@ -100,9 +81,9 @@ class ProjectAssignment(models.Model):
         db_column='updated_by_id',
         related_name="assignment_updated"
     )
-    
+
     class Meta:
         db_table = "project_assignments"
-    
+
     def __str__(self):
         return f"{self.user} - {self.project} ({self.designation})"
