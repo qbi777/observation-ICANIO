@@ -2,6 +2,7 @@ from django.urls import path
 from .auth_controller import login
 from .seed_controller import seed_master_data
 from .user_seed_controller import seed_delivery_managers
+from .employee_seed_controller import seed_employees
 from .dropdown_controller import (
     get_project_type_dropdown,
     get_client_dropdown,
@@ -20,6 +21,11 @@ from pulse_app.controller.client_list_controller import list_clients
 from .client_view_controller import view_client
 from .client_update_controller import update_client
 
+from .resource_allocation_controller import (
+    get_project_resource_allocation_detail,
+    save_resource_allocation,
+    extend_resource_allocation,
+)
 
 from pulse_app.controller.project_controller import get_project_detail
 from pulse_app.controller.project_controller import update_project
@@ -36,6 +42,7 @@ urlpatterns = [
     #Seed Endpoint
     path("seed/master-data",seed_master_data,name="seed_master_data"),
     path("seed/delivery-managers", seed_delivery_managers, name="seed_delivery_managers"),
+    path("seed/employees", seed_employees, name="seed-employees"),
     path("home/",home ,name="home"),
     # Login API
     path("auth/login", login, name="login"),
@@ -152,6 +159,22 @@ urlpatterns = [
         "project/<uuid:project_id>/view-add-reviewer",
         get_add_reviewer,
         name="get_add_reviewer"
-    )
+    ),
+
+    path(
+        "org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocation",
+        get_project_resource_allocation_detail,
+        name="project-resource-allocation-detail"
+    ),
+    path(
+        "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation",
+        save_resource_allocation,
+        name="save-resource-allocation"
+    ),
+path(
+    "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",  # ✅ New
+    extend_resource_allocation,
+    name="extend-resource-allocation"
+),
 
 ]

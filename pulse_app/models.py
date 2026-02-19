@@ -19,6 +19,7 @@ from .model.experience_profile import ExperienceProfile
 from .model.intern_designation_role import InternDesignationRole
 from .model.project_assignment import ProjectAssignment
 from .model.project_resource_requirements import ProjectResourceRequirement
+from .model.project_assignment_extension import ProjectAssignmentExtension
 from .model import department
 # Use __all__ to explicitly export these for Django
 
@@ -41,5 +42,6 @@ __all__ = [
     "ProjectResourceRequirement",
     "ProjectStatus",
     "ProjectType",
-    "department"
+    "department",
+    "ProjectAssignmentExtension"
 ]
