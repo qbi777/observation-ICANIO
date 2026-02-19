@@ -35,8 +35,7 @@ def build_project_response(code, data=None, errors=None):
             "code": code,
             "message": msg["message"],
             "description": msg.get("description"),
-            "data": data,
-            "errors": errors
+            "data": data if data is not None else {}
         },
         status=msg.get("httpStatus", status.HTTP_500_INTERNAL_SERVER_ERROR)
     )

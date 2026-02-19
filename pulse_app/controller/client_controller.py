@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from django.conf import settings
 from pulse_app.serializers.client import ClientCreateSerializer
 from pulse_app.utils.error_handling import custom_api_exception_handler
+from pulse_app.utils.exception_handler import AppException
 
 # # Load messages
 try:
@@ -54,6 +55,14 @@ def create_client(request, *args, **kwargs):
         },
         status=status.HTTP_201_CREATED
     )
+    except AppException as exc:
+        
+        return Response({
+            "success": False,
+            "code": exc.code,
+            "message" : settings.ERROR_MESSAGES.get(exc.code, {}).get("message", "An error occurred"),
+            "data": {}
+        }, status=status.HTTP_400_BAD_REQUEST)
     except Exception as exc:
         return Response(
         {

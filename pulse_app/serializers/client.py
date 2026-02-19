@@ -1,8 +1,11 @@
 from rest_framework import serializers
 from pulse_app.model.client import Client
 from pulse_app.model.organisation import Organisation
+from pulse_app.model.project import Project
 from pulse_app.model.region import Region
 from pulse_app.model.user import User
+from pulse_app.constants.validation_codes import ValidationCodes
+from pulse_app.utils.exception_handler import AppException
 import uuid
 
 class ClientCreateSerializer(serializers.ModelSerializer):
@@ -26,7 +29,20 @@ class ClientCreateSerializer(serializers.ModelSerializer):
             'created_at'
         ]
         read_only_fields = ['id', 'is_active', 'created_at']
+    def validate(self, attrs):
+        print("Validating ClientCreateSerializer with attrs:", attrs)
+        organisation_id = self.context.get("request").user.organization_id
+        print("Organization ID from context:", organisation_id)
+        name = attrs.get("name")
 
+        if Client.objects.filter(
+            name=name.strip(),
+            organization_id=organisation_id,
+            is_deleted=False
+        ).exists():
+            raise AppException(ValidationCodes.Input.NAME_EXISTS)
+
+        return attrs
     def create(self, validated_data):
         # --- handle foreign keys ---
         region_id = validated_data.pop('region_id', None)

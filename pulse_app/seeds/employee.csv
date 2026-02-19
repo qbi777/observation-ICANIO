@@ -1,0 +1,52 @@
+email,password,first_name,last_name,designation,reporting_to,department
+ajitha.g@icanio.com,emp@123,Ajitha,G,SDE II,Nishanth,Engineering
+rajaselvamala.a@icanio.com,emp@123,Rajaselvamala,A,SDE I,Nishanth,Engineering
+naveenkumar.p@icanio.com,emp@123,Naveen,Kumar P,Support Engineer,Nishanth,Engineering
+peterselva.p@icanio.com,emp@123,Peter,Selva P,DevOps Engineer,Nishanth,Engineering
+jeyanth.l@icanio.com,emp@123,Jeyanth,Kumar L,DevOps Engineer,Nishanth,Engineering
+karthik.s@icanio.com,emp@123,Karthik,S,DevOps Engineer,Nishanth,Engineering
+allan.a@icanio.com,emp@123,Allan,Ebenezer A,Project Manager,Nishanth,Engineering
+jimla.m@icanio.com,emp@123,Jimla,M,SDE I,Nishanth,Engineering
+velpriya.v@icanio.com,emp@123,VelPriya,NA,SDE I,Nishanth,Engineering
+robinraj.r@icanio.com,emp@123,Robin,Raj R,DevOps Engineer,Nishanth,Engineering
+srinithi.s@icanio.com,emp@123,Srinithi,S,SDE I,Nishanth,Engineering
+jebinjames.b@icanio.com,emp@123,Jebin James Kirubaz B,NA,DevOps Engineer,Nishanth,Engineering
+sampathkumar.v@icanio.com,emp@123,Srinivas,Sampath Kumar Tadinada,DevOps Engineer,Nishanth,Engineering
+joerobin.a@icanio.com,emp@123,Joe,Robin A,SDE III,Udhayakumar,Engineering
+rakhumoorthi.d@icanio.com,emp@123,Rakhumoorthi,D,SDE II,Udhayakumar,Engineering
+antony.a@icanio.com,emp@123,Antony,Asish A,SDE II,Udhayakumar,Engineering
+jacob.j@icanio.com,emp@123,Jebastin,Jacob J,Tech Lead,Udhayakumar,Engineering
+vijay.e@icanio.com,emp@123,T E,Vijay,SDE II,Udhayakumar,Engineering
+aravinthan.s@icanio.com,emp@123,Mangala,S Aravinthan,Business Analyst,Udhayakumar,Engineering
+shamilin.a@icanio.com,emp@123,Shamilin,A,SDE I,Udhayakumar,Engineering
+veerabagu.e@icanio.com,emp@123,Sree,Veerabagu E,SDE I,Udhayakumar,Engineering
+jeyachandhini.d@icanio.com,emp@123,Jeyachandhini,D,SDE III,Udhayakumar,Engineering
+saranya.g@icanio.com,emp@123,Saranya,G,SDE III,Berenice,Engineering
+lingakumar.s@icanio.com,emp@123,Linga,Kumar S,SDE I,Berenice,Engineering
+elanchezhiyan.k@icanio.com,emp@123,Elanchezhiyan,K,Project Manager,Berenice,Engineering
+ragashwar.m@icanio.com,emp@123,Ragashwar,M,Project Manager,Berenice,Engineering
+mayandi.p@icanio.com,emp@123,Mayandi,Muppidathi P,SDE II,Berenice,Engineering
+ramalakshmi.r@icanio.com,emp@123,Ramalakshmi,R,SDE I,Berenice,Engineering
+karthikeyan.m@icanio.com,emp@123,Karthikeyan,M,SDE I,Berenice,Engineering
+santhosh.a@icanio.com,emp@123,Santhosh,A,SDE I,Berenice,Engineering
+kathirvel.s@icanio.com,emp@123,Kathirvel,S,SDE I,Berenice,Engineering
+jahnavi.k@icanio.com,emp@123,Jahnavi,V,Business Analyst,Berenice,Engineering
+lakshmanaselvan.v@icanio.com,emp@123,Lakshmana,Selvan,SDE I,Berenice,Engineering
+jared.p@icanio.com,emp@123,Jared,Steven,AI/ML Engineer,Berenice,Engineering
+mariappan.n@icanio.com,emp@123,Mariappan,NA,SDE I,Berenice,Engineering
+mohamedhanifa.k@icanio.com,emp@123,Mohamed,Hanifa,SDE I,Berenice,Engineering
+ranlynjeen.j@icanio.com,emp@123,Ranlyn,Jeen J,SDE I,Berenice,Engineering
+shanmukanathan.r@icanio.com,emp@123,Shanmukanathan,R,SDE I,Berenice,Engineering
+jeniferprabha.r@icanio.com,emp@123,Jenifer,Prabha R,SDE I,Jenish,Engineering
+abhinesh.s@icanio.com,emp@123,Abhinesh,S,SDE II,Jenish,Engineering
+muthulakshmi.v@icanio.com,emp@123,Muthulakshmi,V,AI/ML Engineer,Jenish,Engineering
+immanuvel.m@icanio.com,emp@123,Immanuvel,Blessanraj M,SDE II,Jenish,Engineering
+srinivasaperumal.a@icanio.com,emp@123,Srinivasaperumal,A,SDE II,Jenish,Engineering
+thilo.v@icanio.com,emp@123,Thilo,V,Project Manager,Jenish,Engineering
+bhuvaneshwari.s@icanio.com,emp@123,Bhuvaneshwari,S,Senior Business Analyst,Jenish,Engineering
+vignesh.k@icanio.com,emp@123,Vignesh Kumaravel,NA,SDE I,Jenish,Engineering
+nancy.a@icanio.com,emp@123,Nancy,Kamala,SDE I,Jenish,Engineering
+shashi.b@icanio.com,emp@123,Shashi,S B,SDE I,Jenish,Engineering
+barath.g@icanio.com,emp@123,Barath,G,SDE I,Jenish,Engineering
+raj@icanio.com,emp@123,Rajasekar,S,COO,Jenish,Admin
+ramyaarajarman.r@icanio.com,emp@123,Ramyaa,R,SDE I,Jenish,Engineering
