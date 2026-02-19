@@ -25,7 +25,7 @@ class PersonalProfileCreateSerializer(serializers.Serializer):
     reporting_to = serializers.UUIDField(required=False, allow_null=True)
     reporting_allowed = serializers.BooleanField()
 
-    # ✅ Email validation
+    # Email validation
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
             raise serializers.ValidationError("User with this email already exists.")
@@ -39,25 +39,25 @@ class PersonalProfileCreateSerializer(serializers.Serializer):
 
         with transaction.atomic():
 
-            # ✅ Validate Role
+            # Validate Role
             try:
                 role = Role.objects.get(id=validated_data["role_id"])
             except Role.DoesNotExist:
                 raise serializers.ValidationError({"role_id": "Invalid role ID"})
 
-            # ✅ Validate Department
+            # Validate Department
             try:
                 department = Department.objects.get(id=validated_data["department_id"])
             except Department.DoesNotExist:
                 raise serializers.ValidationError({"department_id": "Invalid department ID"})
 
-            # ✅ Validate Designation
+            # Validate Designation
             try:
                 designation = Designation.objects.get(id=validated_data["designation_id"])
             except Designation.DoesNotExist:
                 raise serializers.ValidationError({"designation_id": "Invalid designation ID"})
 
-            # ✅ Create User
+            # Create User
             new_user = User.objects.create(
                 first_name=validated_data["first_name"],
                 last_name=validated_data["last_name"],
@@ -69,7 +69,7 @@ class PersonalProfileCreateSerializer(serializers.Serializer):
                 created_by=logged_in_user
             )
 
-            # ✅ Create Personal Profile
+            #  Create Personal Profile
             profile = PersonalProfile.objects.create(
                 user=new_user,
                 employee_id=validated_data["employee_id"],
