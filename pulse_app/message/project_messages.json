@@ -15,6 +15,38 @@
       "type": "ERROR",
       "message": "Validation error",
       "description": "Invalid project data"
-    }
+    },
+
+    "TECH-CATEGORY-001": {
+      "httpStatus": 201,
+      "type": "SUCCESS",
+      "message": "Tech Execution Master Category created successfully",
+      "description": "Category created"
+    },
+
+  "TECH-METRIC-001": {
+      "httpStatus": 201,
+      "type": "SUCCESS",
+      "message": "Tech Execution Master Metric created successfully",
+      "description": "Metric created"
+    },
+
+  "TECH-REVIEW-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech execution review saved successfully",
+    "description": "Tech execution project review created or updated"
+  },
+
+  "PROJECT-VALIDATION-ERROR": {
+  "httpStatus": 400,
+  "type": "ERROR",
+  "message": "Validation error",
+  "description": "Project name already exists or invalid data"
+},
+  "TECH-CATEGORY-002": "Tech Execution Master Category updated successfully"
+
   }
+
+  
   

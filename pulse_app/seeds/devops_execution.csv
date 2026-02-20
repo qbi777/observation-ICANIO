@@ -1,0 +1,53 @@
+Checklist,Audit Item,Scores,Status (Yes/No),Actual Score,Comments
+Access & Authentication,2FA enabled for all accounts,10,Yes,4,-
+Access & Authentication,Role-based access control (RBAC) implemented,,Yes,,Still see some unauthorized users
+Access & Authentication,SSH key access reviewed regularly,,No,,"Need to keep proper name for key's
+ need ti clean up ther unwanted access token"
+Access & Authentication,Password policy enforcement,,No,,Not handle policy need to fix
+Access & Authentication,Audit logs for access available and monitored,,No,,Not monitored
+Source Control,Branch protection rules in place,10,No,5,"The project does not follow any naming conventions.
+ Not having Proper branch for Prod"
+Source Control,Mandatory pull request reviews before merge,,Yes,,-
+Source Control,Commit messages follow convention,,No,,Not follow
+Source Control,Secrets not stored in code,,Yes,,-
+Source Control,Automated build pipelines for all environments,10,Yes,6,-
+Source Control,Pipelines use environment-specific secrets,,No,,Need to handle .env values in Azure Devops sercret
+Source Control,Pipelines include security scans,,No,,Not handle any secrity eg. Docker scan sonarqube
+Source Control,Approval Flow strategy implemented,,Yes,,-
+Source Control,Artifacts are versioned and stored securely,,Yes,,-
+Infrastructure & IaC,Infrastructure is defined using code,10,No,2.5,Need to push azure devops repo
+Infrastructure & IaC,IaC is reviewed via PRs,,Yes,,-
+Infrastructure & IaC,Infrastructure changes tracked and auditable,,No,,Not follow
+Infrastructure & IaC,Secrets not hardcoded in IaC,,No,,"Terraform hardcode things need to move any Secret management
+ or azure key mangement"
+Security & Compliance,Static code analysis (SAST) integrated,10,No,1,N/A
+Security & Compliance,Dependency vulnerability scanning,,No,,N/A
+Security & Compliance,Secrets scanning in code and pipelines,,No,,N/A
+Security & Compliance,"Required Response Headers Configured, Security-related response headers",,No,,N/A
+Security & Compliance,API Rate Limiting to be Implemented,,No,,N/A
+Security & Compliance,Required Request Headers Validated,,No,,N/A
+Security & Compliance,DDoS Protection Enabled,,No,,N/A
+Security & Compliance,Private Network Access to be Configured,,Yes,,"Dev in public env , Prod in Private env"
+Security & Compliance,CORS settings are defined and enforced for all APIs.,,No,,Not handled by devops but should be hanlde by devops
+Security & Compliance,Regular audits and patching of dependencies,,No,,N/A
+Monitoring & Logging,Centralized logging implemented,10,Yes,2.5,N/A
+Monitoring & Logging,Metrics monitoring and alerting,,No,,Not Handled
+Monitoring & Logging,Uptime and error rate dashboards,,No,,Not Handled
+Monitoring & Logging,Alerts configured for critical systems,,No,,Not Handled
+Backups & Recovery,Automated backups configured,10,Yes,4,"Azure MicrosoftSQl, Applcation docker image"
+Backups & Recovery,Backup testing (restore verification),,No,,N/A
+Backups & Recovery,DR plans documented and tested,,No,,N/A
+Backups & Recovery,Daily Backup for PROD and UAT to be implemented,,Yes,,"Auto Backup Prod DB, Application Docker Image"
+Backups & Recovery,RTO and RPO defined,,No,,N/A
+Backups & Recovery,"Separate environments for dev, staging, and prod",10,Yes,6.7,N/A
+Backups & Recovery,Environment parity maintained,,Yes,,N/A
+Backups & Recovery,Secrets managed per environment,,No,,Need to manage the Env secret in Azure Secret manager
+Containerization & Orchestration,Minimal and updated Docker images,10,No,2.5,Need to reduce the images size
+Containerization & Orchestration,Images scanned for vulnerabilities,,No,,Not implemeted
+Containerization & Orchestration,K8s configs version controlled,,No,,Need the Upgrade the k8s latest version
+Containerization & Orchestration,Resource limits and quotas defined,,Yes,,N/A
+Documentation,Onboarding documentation for developers,10,No,0,N/A
+Documentation,Runbooks for incidents,,No,,N/A
+Documentation,Architecture diagrams,,No,,N/A
+Documentation,CI/CD and deployment documentation,,No,,N/A
+Total Score,,100,Actual,34,
