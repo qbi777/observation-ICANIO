@@ -1,0 +1,31 @@
+{ 
+  "DEGREE-001": 
+  { "httpStatus": 200, 
+  "message": "Degrees fetched successfully" 
+  }, 
+  "DEGREE-002": 
+  { "httpStatus": 500, 
+  "message": "Error fetching degrees" 
+  }, 
+  "UNIV-001": 
+  { "httpStatus": 200, 
+  "message": "Universities fetched successfully" 
+  }, 
+  "UNIV-002": 
+  { "httpStatus": 500, 
+  "message": "Failed to fetch universities" 
+  }, 
+  "EDU-001": 
+  { "httpStatus": 201, 
+  "message": "Education profile saved successfully" 
+  }, 
+  "EDU-002": 
+  { "httpStatus": 400, 
+  "message": "Invalid education data" 
+  }, 
+  "EDU-003": 
+  { 
+  "httpStatus": 500, 
+  "message": "Failed to save education profile" 
+} 
+}
