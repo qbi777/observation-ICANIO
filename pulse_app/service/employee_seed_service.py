@@ -279,14 +279,5 @@ class EmployeeSeedService:
             'file': 'employee.csv',
             'inserted': inserted_count,
             'skipped': skipped_count,
-            'errors': errors if errors else [],
-            'organization': {
-                'id': str(organization.id),
-                'name': organization.name
-            },
-            'mappings': {
-                'role_name': employee_role.name,
-                'role_id': str(employee_role.id),
-                'organization_id': str(organization.id)
-            }
+            'errors': errors if errors else []
         }

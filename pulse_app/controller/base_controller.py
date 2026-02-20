@@ -2,6 +2,7 @@ from django.urls import path
 from .auth_controller import login
 from .sso_controller import google_sso_login
 from .seed_controller import seed_master_data
+from .employee_seed_controller import seed_employees
 from .user_seed_controller import seed_delivery_managers
 from .employee_seed_controller import seed_employees
 from .dropdown_controller import (
@@ -37,6 +38,11 @@ from pulse_app.controller.tech_lead_controller import tech_lead
 from pulse_app.controller.devops_controller import devops_dropdown
 from pulse_app.controller.project_reviewer_controller import add_or_update_reviewer
 from pulse_app.controller.view_project_reviewer import get_add_reviewer
+
+from pulse_app.controller.deptdesig_controller import dept_desig
+from pulse_app.controller.reportingto_controller import reporting_to
+from pulse_app.controller.personal_profile_controller import create_personal_profile
+
 
 
 urlpatterns = [
@@ -178,5 +184,21 @@ path(
     extend_resource_allocation,
     name="extend-resource-allocation"
 ),
+    path(
+        "org/<uuid:org_id>/departments-designations/dropdown",
+        dept_desig,
+        name="departments_designations_dropdown"
+    ),
+    path(
+        "org/<uuid:org_id>/reporting-to/dropdown",
+        reporting_to,
+        name="reporting_to_dropdown"
+    ),
+     path(
+        "org/<uuid:org_id>/personal-profile",
+        create_personal_profile, 
+        name="create_personal_profile"
+    )
+
 
 ]

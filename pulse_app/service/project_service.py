@@ -45,15 +45,12 @@ def get_projects_hub_service(request, org_id):
 
     total_records = queryset.count()
     total_pages = ceil(total_records / page_size) if page_size else 1
-
+    queryset = queryset.order_by("-created_at")
     start = (page - 1) * page_size
     end = start + page_size
-
-    queryset = queryset.order_by("created_at")[start:end]
-
     response_data = []
 
-    for project in queryset:
+    for project in queryset[start:end]:
 
         technical, execution, devops, consolidated = (
             ProjectHubSerializer.generate_scores()
