@@ -108,6 +108,11 @@ SIMPLE_JWT = {
     "ISSUER": os.getenv("JWT_ISSUER", "pulse-api"),
 }
 
+# SSO
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
+GOOGLE_REDIRECT_URIS = os.getenv("GOOGLE_REDIRECT_URIS", "").split(",")
+
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

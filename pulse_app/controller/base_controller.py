@@ -1,5 +1,6 @@
 from django.urls import path
 from .auth_controller import login
+from .sso_controller import google_sso_login
 from .seed_controller import seed_master_data
 from .user_seed_controller import seed_delivery_managers
 from .employee_seed_controller import seed_employees
@@ -46,6 +47,7 @@ urlpatterns = [
     path("home/",home ,name="home"),
     # Login API
     path("auth/login", login, name="login"),
+    path("auth/sso/google", google_sso_login, name="google-sso-login"),
 
     
     # ---------------- DROPDOWNS ----------------
@@ -172,7 +174,7 @@ urlpatterns = [
         name="save-resource-allocation"
     ),
 path(
-    "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",  # ✅ New
+    "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",
     extend_resource_allocation,
     name="extend-resource-allocation"
 ),
