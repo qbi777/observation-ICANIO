@@ -13,9 +13,34 @@ class EducationalProfileCollege(models.Model):
         blank=True
     )
     college_name = models.CharField(max_length=255)
-    university = models.CharField(max_length=255)
-    degree_name = models.CharField(max_length=100)
-    field_of_study = models.CharField(max_length=100)
+
+    university = models.ForeignKey(
+        "pulse_app.University",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="college_educations"
+    )
+
+    custom_university_name = models.CharField(
+        max_length=255,
+        null=True,
+        blank=True
+    )
+
+    degree = models.ForeignKey(
+        "pulse_app.Degree",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="college_educations"
+    )
+
+    custom_degree_name = models.CharField(
+        max_length=255,
+        null=True,
+        blank=True
+    )
     marks = models.DecimalField(max_digits=5, decimal_places=2)
     percentage = models.DecimalField(max_digits=5, decimal_places=2)
     passing_year = models.IntegerField()

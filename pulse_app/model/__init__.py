@@ -28,3 +28,5 @@ from .personal_profile import PersonalProfile
 from .role import Role
 from .department import Department
 from .designation_role import Designation
+from .university import University
+from .degree import Degree
