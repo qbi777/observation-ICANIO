@@ -10,7 +10,11 @@ from rest_framework.exceptions import (
     AuthenticationFailed as DRFAuthenticationFailed,
     NotAuthenticated,
 )
-
+import json
+import os
+from django.conf import settings
+from rest_framework.response import Response
+from rest_framework import status
 
 class AppException(Exception):
     """Custom exception for application-specific errors with error codes"""
@@ -255,3 +259,83 @@ def custom_exception_handler(exc, context):
 
     # Default DRF exception handler for other exceptions
     return exception_handler(exc, context)
+
+MESSAGE_FILE_PATH = os.path.join(
+    settings.BASE_DIR,
+    "pulse_app",
+    "message",
+    "user_messages.json"
+)
+
+with open(MESSAGE_FILE_PATH, "r") as file:
+    MESSAGES = json.load(file)
+
+
+#  Common message loader
+def load_message(key):
+    return MESSAGES.get(key, {
+        "httpStatus": 500,
+        "type": "ERROR",
+        "message": "Something went wrong",
+        "description": "Unexpected error occurred"
+    })
+
+
+# GLOBAL EXCEPTION HANDLER
+def custom_api_exception_handler(exc, context):
+
+    # Default fallback (you can customize based on API if needed)
+    msg = load_message("DEGREE-002")   # default error
+
+    return Response(
+        {
+            "success": False,
+            "message": msg["message"]
+        },
+        status=msg["httpStatus"]
+    )
+MESSAGE_FILE = os.path.join(
+    settings.BASE_DIR,
+    "pulse_app",
+    "message",
+    "user_messages.json"
+)
+
+with open(MESSAGE_FILE) as f:
+    MESSAGES = json.load(f)
+
+
+def get_message(code):
+    return MESSAGES.get(code, {
+        "message": "Something went wrong"
+    })
+
+
+def success_response(code, data=None):
+    msg = get_message(code)
+
+    return Response(
+        {
+            "success": True,
+            #"code": code,
+            "message": msg.get("message", "Success"),
+            #"description": msg.get("description", ""),
+            "data": data
+        },
+        status=msg.get("httpStatus", 200)
+    )
+
+
+def error_response(code, error=None):
+    msg = get_message(code)
+
+    return Response(
+        {
+            "success": False,
+            "code": code,
+            "message": msg.get("message", "Error"),
+            "description": msg.get("description", ""),
+            "errors": str(error)
+        },
+        status=msg.get("httpStatus", 500)
+    )

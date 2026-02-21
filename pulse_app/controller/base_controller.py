@@ -1,5 +1,6 @@
 from django.urls import path
 from .auth_controller import login
+from .sso_controller import google_sso_login
 from .seed_controller import seed_master_data
 from .employee_seed_controller import seed_employees
 from .user_seed_controller import seed_delivery_managers
@@ -38,10 +39,54 @@ from pulse_app.controller.devops_controller import devops_dropdown
 from pulse_app.controller.project_reviewer_controller import add_or_update_reviewer
 from pulse_app.controller.view_project_reviewer import get_add_reviewer
 
-from pulse_app.controller.deptdesig_controller import dept_desig
-from pulse_app.controller.reportingto_controller import reporting_to
-from pulse_app.controller.personal_profile_controller import create_personal_profile
+from pulse_app.controller.user_controller import dept_desig, reporting_to,  create_personal_profile
+from pulse_app.controller.user_controller import university_dropdown
+from pulse_app.controller.user_controller import degree_dropdown, create_education_profile
+# ── Project ───────────────────────────────────────────────────────────────────
+from .project_controller import (
+    create_project,
+    get_project_detail,
+    update_project,
+    delete_project,
+    get_projects_hub,
+    get_project_dropdown,
+    get_org_project_dropdown,
+)
 
+# ── Dropdowns (People) ────────────────────────────────────────────────────────
+from .tech_lead_controller import tech_lead
+from .devops_controller import devops_dropdown
+
+# ── Project Reviewer ──────────────────────────────────────────────────────────
+from .project_reviewer_controller import add_or_update_reviewer
+from .view_project_reviewer import get_add_reviewer
+
+# ── Tech Execution — Master ───────────────────────────────────────────────────
+from .tech_execution_master_controller import (
+    create_tech_execution_master_category,
+    create_tech_execution_master_metric,
+    update_tech_execution_master_category,
+    update_tech_execution_master_metric,
+    update_tech_execution_project_review,
+    delete_tech_execution_master_category,
+    delete_tech_execution_master_metric,
+    delete_tech_execution_project_review,
+    get_project_tech_execution,
+)
+
+# ── Tech Execution — Review ───────────────────────────────────────────────────
+from .tech_execution_project_review_controller import create_or_update_tech_execution_review
+
+# ── GET — Execution Reviews ───────────────────────────────────────────────────
+from pulse_app.controller.get_project_execution import get_project_execution
+from pulse_app.controller.get_devops_execution import get_devops_execution
+
+# ── Sync — Master Tables from CSV ────────────────────────────────────────────
+from pulse_app.controller.sync_tech_execution import sync_tech_execution
+from pulse_app.controller.sync_project_execution import sync_project_execution
+from pulse_app.controller.sync_devops_execution import sync_devops_execution
+
+from pulse_app.controller.get_consolidation import get_project_consolidation, get_org_consolidation
 
 
 urlpatterns = [
@@ -52,6 +97,7 @@ urlpatterns = [
     path("home/",home ,name="home"),
     # Login API
     path("auth/login", login, name="login"),
+    path("auth/sso/google", google_sso_login, name="google-sso-login"),
 
     
     # ---------------- DROPDOWNS ----------------
@@ -178,7 +224,7 @@ urlpatterns = [
         name="save-resource-allocation"
     ),
 path(
-    "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",  # ✅ New
+    "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",
     extend_resource_allocation,
     name="extend-resource-allocation"
 ),
@@ -196,7 +242,37 @@ path(
         "org/<uuid:org_id>/personal-profile",
         create_personal_profile, 
         name="create_personal_profile"
-    )
+    ),
+    
+    path("universities/dropdown", university_dropdown, name="university dropdown"),
+    path("degrees/dropdown", degree_dropdown, name="degree-dropdown"),
+    path("org/<org_id>/educational-profile", create_education_profile, name="educational_profile"),
+
+    # ── Tech Execution — Master CRUD ──────────────────────────────────────────
+    path("org/<uuid:org_id>/users/<uuid:user_id>/create-tech-execution-master-category",                       create_tech_execution_master_category,  name="create-tech-execution-master-category"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/create-tech-execution-master-metric",                         create_tech_execution_master_metric,    name="create-tech-execution-master-metric"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-category/<uuid:category_id>",           update_tech_execution_master_category,  name="update-tech-execution-master-category"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-metric/<uuid:metric_id>",               update_tech_execution_master_metric,    name="update-tech-execution-master-metric"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>",              update_tech_execution_project_review,   name="update-tech-execution-project-review"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-category/<uuid:category_id>/delete",    delete_tech_execution_master_category,  name="delete-tech-execution-master-category"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-metric/<uuid:metric_id>/delete",        delete_tech_execution_master_metric,    name="delete-tech-execution-master-metric"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>/delete",       delete_tech_execution_project_review,   name="delete-tech-execution-project-review"),
+
+    # ── Tech Execution — Review ───────────────────────────────────────────────
+    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/tech-execution-review",    create_or_update_tech_execution_review, name="create-tech-execution-project-review"),
+
+    # ── GET — Execution Reviews (by project) ──────────────────────────────────
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/tech-execution",     get_project_tech_execution, name="get-project-tech-execution"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/project-execution",  get_project_execution,      name="get-project-execution"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/devops-execution",   get_devops_execution,       name="get-devops-execution"),
+
+    # ── Sync — Master Tables from CSV ────────────────────────────────────────
+    path("sync/tech-execution",     sync_tech_execution,    name="sync-tech-execution"),
+    path("sync/project-execution",  sync_project_execution, name="sync-project-execution"),
+    path("sync/devops-execution",   sync_devops_execution,  name="sync-devops-execution"),
+
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/consolidation", get_project_consolidation, name="get-project-consolidation"),
+    path("org/<uuid:org_id>/consolidation", get_org_consolidation, name="get-org-consolidation"),
 
 
 ]
