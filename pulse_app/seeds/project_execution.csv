@@ -1,0 +1,42 @@
+S. No,Checklist,Outcome,Sub-Outcome,Status,Weightage,Weightage Breakup,Scores (Out of 5),Weighted Score
+1,Initiation & Planning Phase,,,,20%,,,
+,Initiation & Planning Phase,SOW,,Yes,,5%,0,0%
+,Initiation & Planning Phase,Project Plan,,Yes,,15%,5,75%
+2,Backlog Grooming/Refinement,,,,20%,,,
+,Backlog Grooming/Refinement,Product Backlog,,No,,4%,0,0%
+,Backlog Grooming/Refinement,Requirements Documentation,,Yes,,4%,5,20%
+,Backlog Grooming/Refinement,Business Requirements Document (BRD),,Yes,,4%,1,4%
+,Backlog Grooming/Refinement,User Stories,,No,,4%,0,0%
+,Backlog Grooming/Refinement,Acceptance Criteria,,No,,4%,0,0%
+3,Sprint Ceremonies,,,,60%,,,
+,Sprint Ceremonies,Daily Scrum,,Yes,,5%,5,0.25
+,Sprint Ceremonies,Project Status Reports Daily,,Yes,,10%,2.5,0.25
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,,Yes,,13%,2.5,0.33
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,Scope,No,,2%,0,0
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,Capacity,No,,2%,0,0
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,Sprint progress,No,,2%,0,0
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,Quality Reports,No,,0%,0,0
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,RCA,No,,0%,0,0
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,Action Item,No,,2%,0,0
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,Performance Reports (Plan VS Actual),Yes,,0%,0,0
+,Sprint Ceremonies,Project Status Reports Weekly/BI Weekly,Risk Updates,No,,2%,0,0
+,Sprint Ceremonies,Change Requests,,No,,0%,0,0
+,Sprint Ceremonies,Test Cases,,Yes,,2%,5,0.1
+,Sprint Ceremonies,Test Report,,Yes,,2%,5,0.1
+,Sprint Ceremonies,QA Automation,,No,,0%,0,0
+,Sprint Ceremonies,UAT Sign-off Email,,No,,0%,0,0
+,Sprint Ceremonies,Timesheet,,Yes,,5%,5,0.25
+,Sprint Ceremonies,Sprint Review,,No,,7%,5,0.35
+,Sprint Ceremonies,Sprint Demo,,Yes,,5%,5,0.23
+,Sprint Ceremonies,Sprint Retro,Document and Email,No,,4%,0,0
+4,Release,,,No,0%,,,
+,Release,Release Plan,,No,,0%,,0
+,Release,Production Deployment Approval Email,,No,,0%,,0
+,Release,Sprint Production Checklist,,No,,0%,,0
+,Release,Backup and Rollback Plan Documentation,,No,,0%,,0
+,Release,Regression Testing Report,,No,,0%,,0
+5,Closure,,,No,0%,,,
+,Closure,Project Closure Report,,No,,0%,,0
+,Closure,Stakeholder Sign-off,,No,,0%,,0
+,Closure,Lessons Learned Document,,No,,0%,,0
+,,,,,Final Score,,,2.84

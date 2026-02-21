@@ -30,3 +30,18 @@ from .department import Department
 from .designation_role import Designation
 from .university import University
 from .degree import Degree
+
+from .tech_execution_master_category import TechExecutionMasterCategory
+from .tech_execution_master_metric import TechExecutionMasterMetric
+from .tech_execution_project_review import TechExecutionProjectReview
+
+from .project_execution_models import (
+    ProjectExecutionCategory,
+    ProjectExecutionOutcome,
+    ProjectExecutionSubOutcome,
+    ProjectExecutionReview,
+)
+
+from .devops_models import Checklist, DevOpsReview
+
+from .project_consolidation import ProjectConsolidation

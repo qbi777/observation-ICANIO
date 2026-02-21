@@ -44,7 +44,7 @@ try:
     MESSAGES_PATH = os.path.join(
         settings.BASE_DIR,
         'pulse_app',
-        'messages',
+        'message',
         'project_messages.json'
     )
     with open(MESSAGES_PATH, 'r') as f:
@@ -54,6 +54,12 @@ except Exception:
         "PROJECT_CREATED_SUCCESS": "Project created successfully.",
         "PROJECT_CREATE_FAILED": "Failed to create project."
     }
+# views/project_controller.py
+from django.db import transaction
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from pulse_app.serializers.project_create_serializer import ProjectCreateSerializer
+from pulse_app.utils.project_response import build_project_response  # assuming you have this
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -70,19 +76,21 @@ def create_project(request, org_id, client_id, user_id):
     )
 
     try:
-        print("VALIDATING PROJECT DATA...")
-        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():  # ensure atomic save
+            serializer.is_valid(raise_exception=True)
+            project = serializer.save()
 
-        project = serializer.save()
-
+            # Optional: create tech execution
+            # create_tech_execution_for_project(project=project, user=request.user)
+            return build_project_response(
+                "PROJECT-001",  # must exist in your messages JSON
+                data={"projectId": str(project.id), "projectName": project.name}
+            )
 
         print("PROJECT CREATED:", project.id, project.name)
         return build_project_response(
-            "PROJECT-001",
-            data={
-                "projectId": str(project.id),
-                "projectName": project.name
-            }
+            "PROJECT-VALIDATION-ERROR",
+            errors=e.detail if hasattr(e, "detail") else str(e)
         )
     except AppException as ae:
         print("APP EXCEPTION:", ae.code)
