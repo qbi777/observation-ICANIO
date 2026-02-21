@@ -84,6 +84,10 @@ from pulse_app.controller.get_devops_execution import get_devops_execution
 from pulse_app.controller.sync_tech_execution import sync_tech_execution
 from pulse_app.controller.sync_project_execution import sync_project_execution
 from pulse_app.controller.sync_devops_execution import sync_devops_execution
+
+from pulse_app.controller.get_consolidation import get_project_consolidation, get_org_consolidation
+
+
 urlpatterns = [
     #Seed Endpoint
     path("seed/master-data",seed_master_data,name="seed_master_data"),
@@ -264,5 +268,9 @@ path(
     path("sync/tech-execution",     sync_tech_execution,    name="sync-tech-execution"),
     path("sync/project-execution",  sync_project_execution, name="sync-project-execution"),
     path("sync/devops-execution",   sync_devops_execution,  name="sync-devops-execution"),
+
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/consolidation", get_project_consolidation, name="get-project-consolidation"),
+    path("org/<uuid:org_id>/consolidation", get_org_consolidation, name="get-org-consolidation"),
+
 
 ]
