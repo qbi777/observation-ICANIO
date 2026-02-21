@@ -1,7 +1,8 @@
 """
 pulse_app/controller/sync_project_execution.py
-
 POST /api/v1/sync/project-execution
+
+Also corrects any wrong org_id in existing rows to match the Organisation table.
 """
 
 import csv
@@ -17,6 +18,7 @@ from pulse_app.model.project_execution_models import (
     ProjectExecutionOutcome,
     ProjectExecutionSubOutcome,
 )
+from pulse_app.model.organisation import Organisation
 
 CSV_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -24,8 +26,12 @@ CSV_PATH = os.path.join(
     "project_execution.csv",
 )
 
-# org_id is required by the model — reuse from existing rows or fall back to this
-FALLBACK_ORG_ID = "0d479f55-8f2a-4ac7-bb1d-54cd9d13ddfb"
+
+def get_org_id():
+    org = Organisation.objects.filter(is_deleted=False).first()
+    if not org:
+        raise ValueError("No active organisation found in the database.")
+    return org.id
 
 
 def to_decimal(value, default=Decimal("0")):
@@ -54,12 +60,10 @@ def parse_project_csv():
 
             if not checklist and not outcome:
                 continue
-
             if checklist and not outcome:
                 current_checklist = checklist
                 category_weights[checklist] = to_decimal(weightage)
                 continue
-
             if checklist:
                 current_checklist = checklist
             if not current_checklist or not outcome:
@@ -78,23 +82,36 @@ def parse_project_csv():
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def sync_project_execution(request):
-    """
-    Syncs project_execution.csv ->
-      ProjectExecutionCategory + ProjectExecutionOutcome + ProjectExecutionSubOutcome
-    org_id is inherited from existing category rows, or falls back to FALLBACK_ORG_ID.
-    """
+    try:
+        org_id = get_org_id()
+    except ValueError as e:
+        return Response({"success": False, "error": str(e)}, status=400)
+
     try:
         rows, category_weights = parse_project_csv()
     except FileNotFoundError:
-        return Response({"success": False, "error": "project_execution.csv not found in seeds folder."}, status=500)
+        return Response(
+            {"success": False, "error": "project_execution.csv not found in seeds folder."},
+            status=500
+        )
 
     stats = {
-        "categories":   {"created": 0, "updated": 0},
-        "outcomes":     {"created": 0, "updated": 0},
-        "sub_outcomes": {"created": 0, "updated": 0},
+        "categories":   {"created": 0, "updated": 0, "org_id_fixed": 0},
+        "outcomes":     {"created": 0, "updated": 0, "org_id_fixed": 0},
+        "sub_outcomes": {"created": 0, "updated": 0, "org_id_fixed": 0},
     }
 
-    # Compute outcome weights (sum of breakups per outcome)
+    # ── Fix wrong org_id on ALL existing rows first ───────────────────────────
+    fixed = ProjectExecutionCategory.objects.exclude(org_id=org_id).update(org_id=org_id)
+    stats["categories"]["org_id_fixed"] += fixed
+
+    fixed = ProjectExecutionOutcome.objects.exclude(org_id=org_id).update(org_id=org_id)
+    stats["outcomes"]["org_id_fixed"] += fixed
+
+    fixed = ProjectExecutionSubOutcome.objects.exclude(org_id=org_id).update(org_id=org_id)
+    stats["sub_outcomes"]["org_id_fixed"] += fixed
+
+    # Compute outcome weights
     outcome_weights = {}
     for r in rows:
         key = (r["checklist"], r["outcome"])
@@ -105,8 +122,7 @@ def sync_project_execution(request):
     category_map   = {}
 
     for name in category_names:
-        weight = category_weights.get(name, Decimal("0"))
-
+        weight   = category_weights.get(name, Decimal("0"))
         existing = ProjectExecutionCategory.objects.filter(name=name).first()
         if existing:
             existing.weight_percentage = weight
@@ -116,7 +132,7 @@ def sync_project_execution(request):
         else:
             obj = ProjectExecutionCategory.objects.create(
                 name=name,
-                org_id=FALLBACK_ORG_ID,
+                org_id=org_id,
                 weight_percentage=weight,
                 is_deleted=False
             )
@@ -128,15 +144,12 @@ def sync_project_execution(request):
     outcome_map  = {}
 
     for (checklist, outcome_name) in outcome_keys:
-        cat_obj = category_map[checklist]
-        weight  = outcome_weights.get((checklist, outcome_name), Decimal("0"))
-        # Inherit org_id from parent category
-        org_id  = cat_obj.org_id
-
+        cat_obj  = category_map[checklist]
+        weight   = outcome_weights.get((checklist, outcome_name), Decimal("0"))
         existing = ProjectExecutionOutcome.objects.filter(
-            category=cat_obj,
-            name=outcome_name
+            category=cat_obj, name=outcome_name
         ).first()
+
         if existing:
             existing.weight_percentage = weight
             existing.save(update_fields=["weight_percentage", "updated_at"])
@@ -161,8 +174,6 @@ def sync_project_execution(request):
 
     for (checklist, outcome_name, sub_name) in seen_subs:
         outcome_obj = outcome_map[(checklist, outcome_name)]
-        # Inherit org_id from parent outcome
-        org_id = outcome_obj.org_id
         weight = next(
             (r["breakup"] for r in rows
              if r["checklist"] == checklist
@@ -170,11 +181,10 @@ def sync_project_execution(request):
              and r["sub_outcome"] == sub_name),
             Decimal("0")
         )
-
         existing = ProjectExecutionSubOutcome.objects.filter(
-            outcome=outcome_obj,
-            name=sub_name
+            outcome=outcome_obj, name=sub_name
         ).first()
+
         if existing:
             existing.weight_percentage = weight
             existing.save(update_fields=["weight_percentage", "updated_at"])
@@ -191,6 +201,7 @@ def sync_project_execution(request):
 
     return Response({
         "success": True,
-        "message": "Project Execution master tables synced successfully.",
+        "org_id":  str(org_id),
+        "message": "Project Execution master tables synced and org_id corrected successfully.",
         "stats":   stats,
     })
