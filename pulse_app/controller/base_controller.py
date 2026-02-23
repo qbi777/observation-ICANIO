@@ -55,7 +55,7 @@ urlpatterns = [
     path("auth/login", login, name="login"),
     path("auth/sso/google", google_sso_login, name="google-sso-login"),
 
-    
+
     # ---------------- DROPDOWNS ----------------
     path(
         "org/<uuid:org_id>/project-types/dropdown",

@@ -11,3 +11,11 @@ class GoogleSSOSerializer(serializers.Serializer):
             "blank": ValidationCodes.Input.FIELD_BLANK,
         },
     )
+    redirectUri = serializers.CharField(  # ← add this
+        required=True,
+        allow_blank=False,
+        error_messages={
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
+            "blank": ValidationCodes.Input.FIELD_BLANK,
+        },
+    )

@@ -44,16 +44,20 @@ class SSOService:
         )
 
     @staticmethod
-    def google_login(request, auth_code: str):
+    def google_login(request, auth_code: str, redirect_uri: str):
         try:
-            # Step 1 — Exchange auth code for tokens using Client ID + Secret Key
+            # Validate redirect_uri against allowed list
+            allowed_uris = [uri.strip() for uri in settings.GOOGLE_REDIRECT_URIS]
+            if redirect_uri not in allowed_uris:
+                raise AppException(AuthCodes.INVALID_CREDENTIALS)
+
             token_response = requests.post(
                 "https://oauth2.googleapis.com/token",
                 data={
                     "code": auth_code,
                     "client_id": settings.GOOGLE_CLIENT_ID,
                     "client_secret": settings.GOOGLE_CLIENT_SECRET,
-                    "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+                    "redirect_uri": redirect_uri,
                     "grant_type": "authorization_code",
                 },
                 timeout=10,
@@ -64,28 +68,23 @@ class SSOService:
 
             token_data = token_response.json()
 
-            # Step 2 — Extract id_token from response
             id_token_str = token_data.get("id_token")
             if not id_token_str:
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
-            # Step 3 — Verify id_token and extract payload
             payload = id_token.verify_oauth2_token(
                 id_token_str,
                 google_requests.Request(),
                 settings.GOOGLE_CLIENT_ID,
             )
 
-            # Step 4 — Check email is verified by Google
             if not payload.get("email_verified"):
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
-            # Step 5 — Extract email from payload
             email = payload.get("email")
             if not email:
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
-            # Step 6 — Lookup user in DB and return tokens
             user = SSOService._get_user_for_sso(email)
             return SSOService._build_response(user)
 
