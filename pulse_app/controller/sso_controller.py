@@ -10,11 +10,15 @@ from ..utils.exception_handler import validation_error_response
 @permission_classes([AllowAny])
 def google_sso_login(request):
     """
-    POST /auth/sso/google
-    Body: { "authCode": "<google_authorization_code>" }
-    """
+        POST /auth/sso/google
+        Body: { "authCode": "<google_authorization_code>", "redirectUri": "<redirect_uri>" }
+        """
     serializer = GoogleSSOSerializer(data=request.data)
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    return SSOService.google_login(request, serializer.validated_data["authCode"])
+    return SSOService.google_login(
+        request,
+        serializer.validated_data["authCode"],
+        serializer.validated_data["redirectUri"],
+    )
