@@ -10,14 +10,11 @@ from pulse_app.model.user import User
 
 from pulse_app.model.university import University
 from pulse_app.serializers.user_serializer import UniversityDropdownSerializer
-from pulse_app.utils.error_handling import custom_api_exception_handler
 
 from pulse_app.serializers.user_serializer import DepartmentDesignationSerializer, PersonalProfileCreateSerializer, ReportingToDropdownSerializer
 from pulse_app.model.degree import Degree
 from pulse_app.serializers.user_serializer import DegreeDropdownSerializer
-from pulse_app.utils.error_handling import custom_api_exception_handler
 from django.conf import settings
-from pulse_app.utils.exception_handler import load_message, custom_api_exception_handler
 import json
 import os
 from django.db import transaction
@@ -129,7 +126,7 @@ def university_dropdown(request):
     try:
         universities = University.objects.all().values("id", "name")
 
-        msg = load_message("UNIV-001")
+        msg = settings.SUCCESS_MESSAGES["UNIV-001"]
 
         return Response(
             {
@@ -149,7 +146,7 @@ def degree_dropdown(request):
     try:
         degrees = Degree.objects.all().values("id", "name")
 
-        msg = load_message("DEGREE-001")
+        msg = settings.SUCCESS_MESSAGES["DEGREE-001"]
 
         return Response(
             {
