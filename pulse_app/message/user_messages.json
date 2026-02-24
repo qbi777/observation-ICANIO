@@ -1,31 +1,44 @@
-{ 
-  "DEGREE-001": 
-  { "httpStatus": 200, 
-  "message": "Degrees fetched successfully" 
-  }, 
-  "DEGREE-002": 
-  { "httpStatus": 500, 
-  "message": "Error fetching degrees" 
-  }, 
-  "UNIV-001": 
-  { "httpStatus": 200, 
-  "message": "Universities fetched successfully" 
-  }, 
-  "UNIV-002": 
-  { "httpStatus": 500, 
-  "message": "Failed to fetch universities" 
-  }, 
-  "EDU-001": 
-  { "httpStatus": 201, 
-  "message": "Education profile saved successfully" 
-  }, 
-  "EDU-002": 
-  { "httpStatus": 400, 
-  "message": "Invalid education data" 
-  }, 
-  "EDU-003": 
-  { 
-  "httpStatus": 500, 
-  "message": "Failed to save education profile" 
-} 
+{
+  "DEGREE-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Degrees fetched successfully",
+    "description": "The list of available degrees was retrieved successfully."
+  },
+  "DEGREE-002": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Error fetching degrees",
+    "description": "An unexpected error occurred while retrieving degree data."
+  },
+  "UNIV-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Universities fetched successfully",
+    "description": "The list of universities was retrieved successfully."
+  },
+  "UNIV-002": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Failed to fetch universities",
+    "description": "An unexpected error occurred while retrieving university data."
+  },
+  "EDU-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Education profile saved successfully",
+    "description": "The education details were saved successfully."
+  },
+  "EDU-002": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid education data",
+    "description": "The provided education information is invalid or incomplete."
+  },
+  "EDU-003": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Failed to save education profile",
+    "description": "An unexpected error occurred while saving the education profile."
+  }
 }

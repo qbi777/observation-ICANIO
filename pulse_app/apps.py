@@ -19,7 +19,7 @@ class PulseAppConfig(AppConfig):
         all_messages = {}
 
         # Load both auth_messages.json and validation_messages.json
-        json_files = ["auth_messages.json", "validation_messages.json"]
+        json_files = ["auth_messages.json", "validation_messages.json","user_messages.json"]
 
         for json_file in json_files:
             file_path = os.path.join(message_dir, json_file)
@@ -29,9 +29,9 @@ class PulseAppConfig(AppConfig):
                     all_messages.update(loaded_data)
                     print(f"✓ Loaded {json_file}")
             except FileNotFoundError:
-                print(f"⚠ WARNING: {json_file} not found at {file_path}")
+                print(f" WARNING: {json_file} not found at {file_path}")
             except json.JSONDecodeError as e:
-                print(f"⚠ ERROR: Invalid JSON in {json_file}: {e}")
+                print(f" ERROR: Invalid JSON in {json_file}: {e}")
 
         # Store all messages
         settings.ALL_MESSAGES = all_messages
