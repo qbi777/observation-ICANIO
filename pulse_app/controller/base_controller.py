@@ -42,6 +42,7 @@ from pulse_app.controller.view_project_reviewer import get_add_reviewer
 from pulse_app.controller.user_controller import dept_desig, reporting_to,  create_personal_profile
 from pulse_app.controller.user_controller import university_dropdown
 from pulse_app.controller.user_controller import degree_dropdown, create_education_profile
+from pulse_app.controller.user_controller import verify_activation_api, set_password_api
 # ── Project ───────────────────────────────────────────────────────────────────
 from .project_controller import (
     create_project,
@@ -273,6 +274,10 @@ path(
 
     path("org/<uuid:org_id>/projects/<uuid:project_id>/consolidation", get_project_consolidation, name="get-project-consolidation"),
     path("org/<uuid:org_id>/consolidation", get_org_consolidation, name="get-org-consolidation"),
+    
+    path("auth/verify-activation", verify_activation_api, name="verify-activation"),
+    path("auth/set-password", set_password_api, name="set-password"),
+
 
 
 ]

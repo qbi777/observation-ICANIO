@@ -22,10 +22,13 @@ from pulse_app.model.educational_profile import (
     EducationProfileSchool,
     EducationalProfileCollege
 )
-from pulse_app.serializers.user_serializer import EducationProfileSerializer
+from pulse_app.serializers.user_serializer import EducationProfileSerializer, VerifyActivationSerializer, SetPasswordSerializer
 from pulse_app.utils.exception_handler import success_response, error_response
 from pulse_app.model.user import User
-############# USER PERSONAL PROFILE ##############3
+from pulse_app.services.user_service import verify_activation
+from pulse_app.services.user_service import set_password
+from rest_framework.permissions import AllowAny
+############# USER PERSONAL PROFILE ##############
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -226,3 +229,41 @@ def create_education_profile(request, org_id):
 
     except Exception as e:
         return error_response("EDU-003", str(e))
+
+
+############### Verify Activation API ########################
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def verify_activation_api(request):
+    
+    serializer = VerifyActivationSerializer(data=request.data)
+
+    if not serializer.is_valid():
+        return error_response("AUTH-001", serializer.errors)
+
+    data = verify_activation(
+        serializer.validated_data["uid"],
+        serializer.validated_data["token"]
+    )
+
+    return success_response("AUTH-030", data)
+
+################# Set Password API ######################333
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def set_password_api(request):
+    
+    serializer = SetPasswordSerializer(data=request.data)
+
+    if not serializer.is_valid():
+        return error_response("AUTH-001", serializer.errors)
+
+    set_password(
+        serializer.validated_data["uid"],
+        serializer.validated_data["password"],
+        serializer.validated_data["access_token"]
+    )
+
+    return success_response("AUTH-033")
