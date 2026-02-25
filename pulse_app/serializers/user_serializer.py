@@ -79,8 +79,8 @@ class PersonalProfileCreateSerializer(serializers.Serializer):
                 is_active=False 
             )
             
-            new_user.set_unusable_password()
-            new_user.save()
+            #new_user.set_unusable_password()
+            #new_user.save()
             #  Create Personal Profile
             profile = PersonalProfile.objects.create(
                 user=new_user,

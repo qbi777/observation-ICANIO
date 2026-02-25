@@ -172,5 +172,29 @@
     "type": "SUCCESS",
     "message": "Password set successfully. Account activated.",
     "description": "User password has been set and account activated."
+  },
+  "AUTH-040": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "User already activated",
+    "description": "The user account is already activated and cannot receive another invitation."
+  },
+  "AUTH-041": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Password already set",
+    "description": "This user already has a password set."
+  },
+  "AUTH-042": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid user state",
+    "description": "User account is in an inconsistent state. Please contact administrator."
+  },
+  "AUTH-043": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Invitation email sent successfully",
+    "description": "Activation email has been sent to the user."
   }
 }

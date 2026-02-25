@@ -7,12 +7,20 @@ from django.template.loader import render_to_string
 from django.core.mail import send_mail
 from datetime import datetime, timedelta
 from pulse_app.model.user import User
-from pulse_app.utils.exception_handler import AppException
+from pulse_app.utils.exception_handler import AppException , error_response, success_response
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
 
 ########### Send activation email ###############
+def invite_user(user, org_name):
+    
+    if user.password and user.password.strip() != "":
+        return error_response("AUTH-041")
 
+    # Otherwise send invitation
+    send_invitation_email(user, org_name)
+
+    return success_response("AUTH-043")
 def send_invitation_email(user, organization_name):
     
     uid = urlsafe_base64_encode(force_bytes(user.id))
@@ -46,7 +54,7 @@ def verify_activation(uid, token):
         user = User.objects.get(id=decoded_uid)
     except Exception:
         raise AppException("AUTH-031")
-    if user.is_active:
+    if user.is_active and user.has_usable_password():
         raise AppException("AUTH-032")
     token_generator = PasswordResetTokenGenerator()
     if not token_generator.check_token(user, token):
