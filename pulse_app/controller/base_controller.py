@@ -87,6 +87,65 @@ from pulse_app.controller.sync_devops_execution import sync_devops_execution
 
 from pulse_app.controller.get_consolidation import get_project_consolidation, get_org_consolidation
 
+from pulse_app.controller.get_project_execution import update_project_execution_review
+from pulse_app.controller.get_devops_execution import update_devops_execution_review
+
+    # ─────────────────────────────────────────────────────────────────────────────
+# ADD THESE IMPORTS to base_controller.py
+# ─────────────────────────────────────────────────────────────────────────────
+
+from pulse_app.controller.get_project_execution import (
+    create_project_execution_category,
+    update_project_execution_category,
+    delete_project_execution_category,
+    create_project_execution_outcome,
+    update_project_execution_outcome,
+    delete_project_execution_outcome,
+    create_project_execution_sub_outcome,
+    update_project_execution_sub_outcome,
+    delete_project_execution_sub_outcome,
+)
+from pulse_app.controller.get_devops_execution import (
+    create_devops_checklist,
+    update_devops_checklist,
+    delete_devops_checklist,
+    delete_devops_review,
+)
+
+from pulse_app.controller.sync_master_delete import clear_master_data, clear_review_data
+
+
+from pulse_app.controller.tech_weightage_controller import (
+    list_tech_weightage,
+    create_tech_weightage,
+    update_tech_weightage,
+    delete_tech_weightage,
+)
+
+# Replace old review controller imports with updated one:
+from pulse_app.controller.tech_execution_project_review_controller import (
+    create_or_update_tech_execution_review,
+    update_tech_execution_project_review,
+)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ADD THESE IMPORTS to base_controller.py
+# ─────────────────────────────────────────────────────────────────────────────
+
+from pulse_app.controller.tech_execution_project_review_controller import (
+    create_or_update_tech_execution_review,
+    update_tech_execution_project_review,
+)
+from pulse_app.controller.get_project_execution import (
+    create_or_update_project_execution_review,
+    update_project_execution_review,
+)
+from pulse_app.controller.get_devops_execution import (
+    create_or_update_devops_execution_review,
+    update_devops_execution_review,
+)
+
+
 
 urlpatterns = [
     #Seed Endpoint
@@ -221,11 +280,11 @@ urlpatterns = [
         save_resource_allocation,
         name="save-resource-allocation"
     ),
-path(
-    "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",  # ✅ New
-    extend_resource_allocation,
-    name="extend-resource-allocation"
-),
+    path(
+        "org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",  # ✅ New
+        extend_resource_allocation,
+        name="extend-resource-allocation"
+    ),
     path(
         "org/<uuid:org_id>/departments-designations/dropdown",
         dept_desig,
@@ -249,9 +308,11 @@ path(
     # ── Tech Execution — Master CRUD ──────────────────────────────────────────
     path("org/<uuid:org_id>/users/<uuid:user_id>/create-tech-execution-master-category",                       create_tech_execution_master_category,  name="create-tech-execution-master-category"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/create-tech-execution-master-metric",                         create_tech_execution_master_metric,    name="create-tech-execution-master-metric"),
+
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-category/<uuid:category_id>",           update_tech_execution_master_category,  name="update-tech-execution-master-category"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-metric/<uuid:metric_id>",               update_tech_execution_master_metric,    name="update-tech-execution-master-metric"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>",              update_tech_execution_project_review,   name="update-tech-execution-project-review"),
+    
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-category/<uuid:category_id>/delete",    delete_tech_execution_master_category,  name="delete-tech-execution-master-category"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-metric/<uuid:metric_id>/delete",        delete_tech_execution_master_metric,    name="delete-tech-execution-master-metric"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>/delete",       delete_tech_execution_project_review,   name="delete-tech-execution-project-review"),
@@ -260,7 +321,7 @@ path(
     path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/tech-execution-review",    create_or_update_tech_execution_review, name="create-tech-execution-project-review"),
 
     # ── GET — Execution Reviews (by project) ──────────────────────────────────
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/tech-execution",     get_project_tech_execution, name="get-project-tech-execution"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/tech-execution",  get_project_tech_execution,   name="get-project-tech-execution"),
     path("org/<uuid:org_id>/projects/<uuid:project_id>/project-execution",  get_project_execution,      name="get-project-execution"),
     path("org/<uuid:org_id>/projects/<uuid:project_id>/devops-execution",   get_devops_execution,       name="get-devops-execution"),
 
@@ -273,4 +334,108 @@ path(
     path("org/<uuid:org_id>/consolidation", get_org_consolidation, name="get-org-consolidation"),
 
 
+    
+    # ── Tech Execution Review ─────────────────────────────────────────────────────
+
+    # POST — no review_id, works for new + existing projects
+    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/tech-execution-review",
+        create_or_update_tech_execution_review,
+        name="create-or-update-tech-execution-review"),
+
+    # PUT — shortcut once review_id is known
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>",
+        update_tech_execution_project_review,
+        name="update-tech-execution-project-review"),
+
+    # ── Project Execution Review ──────────────────────────────────────────────────
+
+    # POST — no review_id, works for new + existing projects
+    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/project-execution-review",
+        create_or_update_project_execution_review,
+        name="create-or-update-project-execution-review"),
+
+    # PUT — shortcut once review_id is known
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-review/<uuid:review_id>",
+        update_project_execution_review,
+        name="update-project-execution-review"),
+
+    # ── DevOps Execution Review ───────────────────────────────────────────────────
+
+    # POST — no review_id, works for new + existing projects
+    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/devops-execution-review",
+        create_or_update_devops_execution_review,
+        name="create-or-update-devops-execution-review"),
+
+    # PUT — shortcut once review_id is known
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops-execution-review/<uuid:review_id>",
+        update_devops_execution_review,
+        name="update-devops-execution-review"),
+
+
+
+
+
+
+
+
+
+
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-review/<uuid:review_id>", update_project_execution_review, name="update-project-execution-review"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops-execution-review/<uuid:review_id>",  update_devops_execution_review,  name="update-devops-execution-review"),
+
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ADD THESE URL PATHS to urlpatterns in base_controller.py
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Project Execution — Master CRUD ──────────────────────────────────────────
+path("org/<uuid:org_id>/users/<uuid:user_id>/create-project-execution-category",                              create_project_execution_category,      name="create-project-execution-category"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/create-project-execution-outcome",                               create_project_execution_outcome,       name="create-project-execution-outcome"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/create-project-execution-sub-outcome",                           create_project_execution_sub_outcome,   name="create-project-execution-sub-outcome"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-category/<uuid:category_id>",                  update_project_execution_category,      name="update-project-execution-category"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-outcome/<uuid:outcome_id>",                    update_project_execution_outcome,       name="update-project-execution-outcome"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-sub-outcome/<uuid:sub_outcome_id>",            update_project_execution_sub_outcome,   name="update-project-execution-sub-outcome"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-category/<uuid:category_id>/delete",           delete_project_execution_category,      name="delete-project-execution-category"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-outcome/<uuid:outcome_id>/delete",             delete_project_execution_outcome,       name="delete-project-execution-outcome"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-sub-outcome/<uuid:sub_outcome_id>/delete",     delete_project_execution_sub_outcome,   name="delete-project-execution-sub-outcome"),
+
+# ── DevOps — Master CRUD ──────────────────────────────────────────────────────
+path("org/<uuid:org_id>/users/<uuid:user_id>/create-devops-checklist",                          create_devops_checklist,    name="create-devops-checklist"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/devops-checklist/<uuid:checklist_id>",             update_devops_checklist,    name="update-devops-checklist"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/devops-checklist/<uuid:checklist_id>/delete",      delete_devops_checklist,    name="delete-devops-checklist"),
+path("org/<uuid:org_id>/users/<uuid:user_id>/devops-execution-review/<uuid:review_id>/delete",  delete_devops_review,       name="delete-devops-review"),
+
+#Master delete API ->
+
+path("admin/clear-master-data", clear_master_data, name="clear-master-data"),
+path("admin/clear-review-data", clear_review_data, name="clear-review-data"),
+
+# ── Tech Weightage (dropdown master) ─────────────────────────────────────────
+path("org/<uuid:org_id>/tech-weightage",
+     list_tech_weightage,
+     name="list-tech-weightage"),
+
+path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage",
+     create_tech_weightage,
+     name="create-tech-weightage"),
+
+path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>",
+     update_tech_weightage,
+     name="update-tech-weightage"),
+
+path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>/delete",
+     delete_tech_weightage,
+     name="delete-tech-weightage"),
+
+# ── Tech Execution Review (updated — weightage_id replaces score int) ─────────
+path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/tech-execution-review",
+     create_or_update_tech_execution_review,
+     name="create-tech-execution-review"),
+
+path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>",
+     update_tech_execution_project_review,
+     name="update-tech-execution-project-review"),
+
 ]
+

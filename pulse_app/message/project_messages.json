@@ -1,35 +1,100 @@
 {
-    "PROJECT_CREATED_SUCCESS": "Project created successfully",
-    "PROJECT_CREATE_FAILED": "Project creation failed",
-    "PROJECT_VALIDATION_ERROR": "Invalid project data",
-  
-    "PROJECT-001": {
-      "httpStatus": 201,
-      "type": "SUCCESS",
-      "message": "Project created successfully",
-      "description": "Project master record created"
-    },
-  
-    "PROJECT-004": {
-      "httpStatus": 400,
-      "type": "ERROR",
-      "message": "Validation error",
-      "description": "Invalid project data"
-    },
+  "PROJECT_CREATED_SUCCESS": "Project created successfully",
+  "PROJECT_CREATE_FAILED": "Project creation failed",
+  "PROJECT_VALIDATION_ERROR": "Invalid project data",
 
-    "TECH-CATEGORY-001": {
-      "httpStatus": 201,
-      "type": "SUCCESS",
-      "message": "Tech Execution Master Category created successfully",
-      "description": "Category created"
-    },
+  "PROJECT-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project created successfully",
+    "description": "Project master record created"
+  },
+  "PROJECT-004": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Validation error",
+    "description": "Invalid project data"
+  },
+  "PROJECT-VALIDATION-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Validation error",
+    "description": "Project name already exists or invalid data"
+  },
+  "PROJECT-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong",
+    "description": "Unexpected server error"
+  },
+
+  "TECH-CATEGORY-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech Execution Master Category created successfully",
+    "description": "Category created"
+  },
+  "TECH-CATEGORY-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Execution Master Category updated successfully",
+    "description": "Category updated"
+  },
+  "TECH-CATEGORY-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Execution Master Category deleted successfully",
+    "description": "Category soft deleted"
+  },
+  "TECH-CATEGORY-DUPLICATE": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Category already exists",
+    "description": "A category with this name already exists"
+  },
+  "TECH-CATEGORY-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong with the category",
+    "description": "Unexpected server error"
+  },
 
   "TECH-METRIC-001": {
-      "httpStatus": 201,
-      "type": "SUCCESS",
-      "message": "Tech Execution Master Metric created successfully",
-      "description": "Metric created"
-    },
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech Execution Master Metric created successfully",
+    "description": "Metric created"
+  },
+  "TECH-METRIC-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Execution Master Metric updated successfully",
+    "description": "Metric updated"
+  },
+  "TECH-METRIC-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Execution Master Metric deleted successfully",
+    "description": "Metric soft deleted"
+  },
+  "TECH-METRIC-DUPLICATE": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Metric already exists",
+    "description": "A metric with this sub-category already exists under the same category"
+  },
+  "TECH-METRIC-VALIDATION": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid metric data",
+    "description": "Validation failed"
+  },
+  "TECH-METRIC-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong with the metric",
+    "description": "Unexpected server error"
+  },
 
   "TECH-REVIEW-001": {
     "httpStatus": 201,
@@ -37,16 +102,77 @@
     "message": "Tech execution review saved successfully",
     "description": "Tech execution project review created or updated"
   },
-
-  "PROJECT-VALIDATION-ERROR": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Validation error",
-  "description": "Project name already exists or invalid data"
-},
-  "TECH-CATEGORY-002": "Tech Execution Master Category updated successfully"
-
-  }
-
+  "TECH-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Execution Project Review updated successfully",
+    "description": "Review updated"
+  },
+  "TECH-REVIEW-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Execution Project Review deleted successfully",
+    "description": "Review soft deleted"
+  },
+  "TECH-REVIEW-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong with the review",
+    "description": "Unexpected server error"
+  },
   
+    "PROJECT-EXECUTION-REVIEW-002": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Project Execution Review updated successfully",
+      "description": "Review status and score saved"
+    },
+    "PROJECT-EXECUTION-REVIEW-ERROR": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Invalid review data",
+      "description": "status must be yes or no"
+    },
+    "DEVOPS-REVIEW-002": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "DevOps Execution Review updated successfully",
+      "description": "Review status and score saved"
+    },
+    "DEVOPS-REVIEW-ERROR": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Invalid review data",
+      "description": "status must be Yes or No"
+    },
+
+    
+      "PE-CATEGORY-001": { "httpStatus": 201, "type": "SUCCESS", "message": "Project Execution Category created successfully", "description": "Category created" },
+      "PE-CATEGORY-002": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Category updated successfully", "description": "Category updated" },
+      "PE-CATEGORY-003": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Category deleted successfully", "description": "Category soft deleted" },
+      "PE-CATEGORY-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Category already exists", "description": "A category with this name already exists" },
+      "PE-CATEGORY-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the category", "description": "Unexpected server error" },
+    
+      "PE-OUTCOME-001": { "httpStatus": 201, "type": "SUCCESS", "message": "Project Execution Outcome created successfully", "description": "Outcome created" },
+      "PE-OUTCOME-002": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Outcome updated successfully", "description": "Outcome updated" },
+      "PE-OUTCOME-003": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Outcome deleted successfully", "description": "Outcome soft deleted" },
+      "PE-OUTCOME-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Outcome already exists", "description": "An outcome with this name already exists under this category" },
+      "PE-OUTCOME-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the outcome", "description": "Unexpected server error" },
+    
+      "PE-SUB-OUTCOME-001": { "httpStatus": 201, "type": "SUCCESS", "message": "Project Execution Sub-Outcome created successfully", "description": "Sub-outcome created" },
+      "PE-SUB-OUTCOME-002": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Sub-Outcome updated successfully", "description": "Sub-outcome updated" },
+      "PE-SUB-OUTCOME-003": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Sub-Outcome deleted successfully", "description": "Sub-outcome soft deleted" },
+      "PE-SUB-OUTCOME-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Sub-outcome already exists", "description": "A sub-outcome with this name already exists under this outcome" },
+      "PE-SUB-OUTCOME-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the sub-outcome", "description": "Unexpected server error" },
+    
+      "DEVOPS-CHECKLIST-001": { "httpStatus": 201, "type": "SUCCESS", "message": "DevOps Checklist created successfully", "description": "Checklist created" },
+      "DEVOPS-CHECKLIST-002": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Checklist updated successfully", "description": "Checklist updated" },
+      "DEVOPS-CHECKLIST-003": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Checklist deleted successfully", "description": "Checklist soft deleted" },
+      "DEVOPS-CHECKLIST-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Checklist already exists", "description": "A checklist with this name already exists" },
+      "DEVOPS-CHECKLIST-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the checklist", "description": "Unexpected server error" },
+    
+      "DEVOPS-REVIEW-003": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Review deleted successfully", "description": "Review deleted" }
+    
   
+}
+

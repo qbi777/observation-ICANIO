@@ -78,7 +78,6 @@ class ProjectExecutionSubOutcome(models.Model):
     def __str__(self):
         return self.name
 
-
 class ProjectExecutionReview(models.Model):
     STATUS_CHOICES = (
         ("yes", "Yes"),
@@ -105,7 +104,7 @@ class ProjectExecutionReview(models.Model):
         null=True, blank=True
     )
 
-    # ── NEW FIELDS ────────────────────────────────────────────────────────────
+    # EXISTING FIELDS
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, related_name="pe_reviews_as_reviewer"
@@ -113,7 +112,10 @@ class ProjectExecutionReview(models.Model):
     month = models.CharField(
         max_length=20, choices=MONTH_CHOICES, null=True, blank=True
     )
-    # ─────────────────────────────────────────────────────────────────────────
+    
+    # ✨ NEW FIELD - ADD THIS ✨
+    year = models.IntegerField(null=True, blank=True)
+    # Example: 2025, 2026, etc.
 
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, null=True, blank=True)
     score = models.DecimalField(max_digits=3, decimal_places=1, default=0)
@@ -123,9 +125,8 @@ class ProjectExecutionReview(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        # Each outcome/sub_outcome can only have ONE review per month per project
-        unique_together = ("project", "outcome", "sub_outcome", "month")
+        # UPDATE THIS - Now includes year for uniqueness
+        unique_together = ("project", "outcome", "sub_outcome", "month", "year")
 
     def __str__(self):
-        return f"{self.project} | {self.outcome} | {self.month}"
-
+        return f"{self.project} | {self.outcome} | {self.month} {self.year}"
