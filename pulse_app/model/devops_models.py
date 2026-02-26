@@ -76,59 +76,66 @@ class DevOpsAuditItemMaster(models.Model):
     def __str__(self):
         return f"{self.checklist.checklist} → {self.audit_item[:60]}"
     
-    
+ # pulse_app/model/devops_models.py  (DevOpsReview only — merge into your existing file)
+import uuid
+from django.db import models
+from django.conf import settings
+
+
 class DevOpsReview(models.Model):
-    STATUS_CHOICES = (
-        ("Yes", "Yes"),
-        ("No", "No"),
-    )
-    MONTH_CHOICES = [
-        ("January", "January"), ("February", "February"), ("March", "March"),
-        ("April", "April"), ("May", "May"), ("June", "June"),
-        ("July", "July"), ("August", "August"), ("September", "September"),
-        ("October", "October"), ("November", "November"), ("December", "December"),
+
+    STATUS_CHOICES = (("Yes", "Yes"), ("No", "No"))
+    MONTH_CHOICES  = [
+        ("January","January"),("February","February"),("March","March"),
+        ("April","April"),("May","May"),("June","June"),
+        ("July","July"),("August","August"),("September","September"),
+        ("October","October"),("November","November"),("December","December"),
     ]
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    org_id = models.UUIDField()
+    id         = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    org_id     = models.UUIDField()
+    project    = models.ForeignKey("pulse_app.Project", on_delete=models.CASCADE,
+                                   related_name="devops_reviews")
+    checklist  = models.ForeignKey("pulse_app.Checklist", on_delete=models.CASCADE,
+                                   related_name="devops_reviews")
+
+    # audit_item is already a TextField — already denormalized since day one
     audit_item = models.TextField()
-    status = models.CharField(max_length=3, choices=STATUS_CHOICES, null=True, blank=True)
+
+    # ── Live fields ───────────────────────────────────────────────────────────
+    status       = models.CharField(max_length=3, choices=STATUS_CHOICES, null=True, blank=True)
     actual_score = models.FloatField(default=0)
-    comment = models.TextField(blank=True, null=True)
-    checklist = models.ForeignKey(
-        Checklist, on_delete=models.CASCADE, related_name="devops_reviews"
+    comment      = models.TextField(blank=True, null=True)
+
+    # ── Period ────────────────────────────────────────────────────────────────
+    month = models.CharField(max_length=20, choices=MONTH_CHOICES, null=True, blank=True)
+    year  = models.IntegerField(null=True, blank=True)
+
+    # ── SNAPSHOT (written ONCE at row creation time, never updated) ───────────
+    # audit_item (above) is already a text copy — that's the key one.
+    # These two capture the checklist name and its max score at creation time.
+    snapshot_checklist_name = models.CharField(
+        max_length=255, null=True, blank=True,
+        help_text="Checklist name at the time this review row was created"
     )
-    project = models.ForeignKey(
-        "pulse_app.Project", on_delete=models.CASCADE, related_name="devops_reviews"
-    )
-    # ── NEW FIELDS ────────────────────────────────────────────────────────────
-    reviewer = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-        null=True, blank=True, related_name="devops_reviews_as_reviewer"
-    )
-    month = models.CharField(
-        max_length=20, choices=MONTH_CHOICES, null=True, blank=True
-    )
-    year = models.IntegerField(
+    snapshot_max_score = models.FloatField(
         null=True, blank=True,
-        help_text="Year for the review (e.g., 2024, 2025)"
+        help_text="checklist.scores (max score) at the time this review row was created"
     )
-    # ─────────────────────────────────────────────────────────────────────────
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-        null=True, related_name="devops_review_created"
-    )
+
+    # ── Audit ─────────────────────────────────────────────────────────────────
+    reviewer   = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="devops_reviews_as_reviewer")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, related_name="devops_review_created")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, related_name="devops_review_updated")
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-        null=True, related_name="devops_review_updated"
-    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = "devops_review"
-        # Each audit_item can only have ONE review per project/month/year
+        db_table       = "devops_review"
         unique_together = ("project", "checklist", "audit_item", "month", "year")
 
     def __str__(self):
-        return f"{self.project} - {self.audit_item}"
+        return f"{self.project} - {self.snapshot_checklist_name or self.checklist_id} - {self.audit_item}"

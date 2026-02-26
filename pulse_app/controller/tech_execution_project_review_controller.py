@@ -1,25 +1,16 @@
 # pulse_app/controller/tech_execution_project_review_controller.py
 """
-TECH EXECUTION REVIEW — two endpoints:
+POST  /org/<org_id>/users/<user_id>/projects/<project_id>/tech-execution-review
+PUT   /org/<org_id>/users/<user_id>/tech-execution-project-review/<review_id>
 
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ POST  /org/<org_id>/users/<user_id>/projects/<project_id>/                  │
-│           tech-execution-review                                              │
-│                                                                             │
-│  ← USE THIS ALWAYS — works for both new and existing projects               │
-│  ← Body: master_metric + weightage + month + year (no review_id needed)    │
-│  ← First call: triggers initialization of ALL rows + creates cycle         │
-│  ← Subsequent calls: cycle exists → just updates the score                 │
-│  ← Returns: review row with its id (frontend can store it)                 │
-└─────────────────────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ PUT   /org/<org_id>/users/<user_id>/                                        │
-│           tech-execution-project-review/<review_id>                         │
-│                                                                             │
-│  ← Optional shortcut AFTER first POST (review_id now known)                │
-│  ← Body: weightage + comments only                                         │
-└─────────────────────────────────────────────────────────────────────────────┘
+SNAPSHOT RULES:
+  - Snapshot fields (snapshot_category_name, snapshot_sub_category,
+    snapshot_metric_percentage, snapshot_scoring_criteria) are written ONCE
+    by the trigger initializer (_init_tech_reviews) and NEVER touched again.
+  - The POST update_or_create defaults block must NOT include snapshot fields.
+  - The PUT update_fields list must NOT include snapshot fields.
+  - Score calculation must use snapshot_scoring_criteria (not live master value)
+    so old reviews recalculate correctly even if master was changed.
 """
 
 from decimal import Decimal, ROUND_HALF_UP
@@ -49,7 +40,11 @@ def _serialize(review):
         "id":               str(review.id),
         "project_id":       str(review.project_id),
         "master_metric_id": str(review.master_metric_id),
-        "master_metric":    review.master_metric.sub_category,
+        # Always return snapshot values — these are what was true when review was created
+        "category":         review.snapshot_category_name,
+        "metric":           review.snapshot_sub_category,
+        "metric_percentage":float(review.snapshot_metric_percentage) if review.snapshot_metric_percentage else None,
+        "scoring_criteria": review.snapshot_scoring_criteria,
         "month":            review.month,
         "year":             review.year,
         "weightage": {
@@ -64,71 +59,56 @@ def _serialize(review):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# POST  (no review_id — works for new AND existing projects)
-# URL:  /org/<org_id>/users/<user_id>/projects/<project_id>/tech-execution-review
+# POST — Unified. Works for new and existing projects. UI always calls this.
 # ─────────────────────────────────────────────────────────────────────────────
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_or_update_tech_execution_review(request, org_id, user_id, project_id):
-    """
-    Body:
-    {
-        "master_metric": "<master_metric_uuid>",
-        "weightage":     "<tech_weightage_uuid>",
-        "month":         "February",
-        "year":          2026,
-        "comments":      "optional"
-    }
-
-    Steps:
-      1. Validate body fields
-      2. ensure_review_initialized() → if new project, creates ALL review rows + cycle
-      3. update_or_create the score on the specific metric's review row
-      4. Return the saved row (includes review_id for future direct PUTs)
-    """
     master_metric_id = request.data.get("master_metric")
     weightage_id     = request.data.get("weightage")
     month            = request.data.get("month")
     year             = request.data.get("year")
     comments         = request.data.get("comments", "")
 
-    if not master_metric_id:
+    if not all([master_metric_id, weightage_id, month, year]):
         return build_project_response("TECH-REVIEW-ERROR",
-            errors={"message": "master_metric is required."})
-    if not weightage_id:
-        return build_project_response("TECH-REVIEW-ERROR",
-            errors={"message": "weightage is required."})
-    if not month:
-        return build_project_response("TECH-REVIEW-ERROR",
-            errors={"message": "month is required."})
-    if not year:
-        return build_project_response("TECH-REVIEW-ERROR",
-            errors={"message": "year is required."})
+            errors={"message": "master_metric, weightage, month and year are required."})
 
     project       = get_object_or_404(Project, id=project_id)
-    master_metric = get_object_or_404(TechExecutionMasterMetric,
-                                      id=master_metric_id, is_deleted=False)
-    weightage     = get_object_or_404(TechWeightage,
-                                      id=weightage_id, org_id=org_id, is_deleted=False)
+    master_metric = get_object_or_404(TechExecutionMasterMetric, id=master_metric_id, is_deleted=False)
+    weightage     = get_object_or_404(TechWeightage, id=weightage_id, org_id=org_id, is_deleted=False)
 
-    # ── TRIGGER (idempotent — safe to call every time) ────────────────────────
+    # Trigger: creates ALL rows with snapshots on first call, no-op on subsequent
     ensure_review_initialized(project, org_id, "tech", month, int(year))
 
-    # ── Calculate score ───────────────────────────────────────────────────────
-    score_pct = _calc_score(
-        weightage.value,
-        master_metric.scoring_criteria or 5,
-        master_metric.metric_percentage or Decimal("0"),
+    # Recalculate using snapshot_scoring_criteria from the already-created row
+    # so the score stays consistent with what was configured at review creation time
+    existing = TechExecutionProjectReview.objects.filter(
+        project=project, master_metric=master_metric, month=month, year=int(year)
+    ).first()
+
+    scoring_criteria  = (
+        existing.snapshot_scoring_criteria
+        if existing and existing.snapshot_scoring_criteria
+        else master_metric.scoring_criteria or 5
+    )
+    metric_percentage = (
+        existing.snapshot_metric_percentage
+        if existing and existing.snapshot_metric_percentage
+        else master_metric.metric_percentage or Decimal("0")
     )
 
-    # ── Save (row now guaranteed to exist after trigger above) ────────────────
-    review, _ = TechExecutionProjectReview.objects.update_or_create(
+    score_pct = _calc_score(weightage.value, scoring_criteria, metric_percentage)
+
+    # ── update_or_create: defaults NEVER include snapshot fields ─────────────
+    review, created = TechExecutionProjectReview.objects.update_or_create(
         project=project,
         master_metric=master_metric,
         month=month,
         year=int(year),
         defaults={
-            "org_id":           org_id,
+            # Live fields only — snapshots written by trigger, never overwritten
             "weightage":        weightage,
             "score":            weightage.value,
             "score_percentage": score_pct,
@@ -142,38 +122,27 @@ def create_or_update_tech_execution_review(request, org_id, user_id, project_id)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# PUT  (review_id known — shortcut for subsequent edits)
-# URL: /org/<org_id>/users/<user_id>/tech-execution-project-review/<review_id>
+# PUT — Update by review_id. update_fields NEVER includes snapshot columns.
 # ─────────────────────────────────────────────────────────────────────────────
+
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def update_tech_execution_project_review(request, org_id, user_id, review_id):
-    """
-    Body:
-    {
-        "weightage": "<tech_weightage_uuid>",
-        "comments":  "optional"
-    }
-    """
-    review = get_object_or_404(TechExecutionProjectReview, id=review_id)
+    review    = get_object_or_404(TechExecutionProjectReview, id=review_id, is_deleted=False)
+    comments  = request.data.get("comments", review.comments)
 
-    # Safety net — always safe to call (does nothing if already initialized)
-    ensure_review_initialized(
-        review.project, org_id, "tech", review.month, review.year
-    )
-
-    weightage_id  = request.data.get("weightage")
-    comments      = request.data.get("comments", review.comments)
     update_fields = ["comments", "reviewer", "updated_by", "updated_at"]
 
+    weightage_id = request.data.get("weightage")
     if weightage_id:
-        weightage = get_object_or_404(TechWeightage,
-                                      id=weightage_id, org_id=org_id, is_deleted=False)
-        score_pct = _calc_score(
-            weightage.value,
-            review.master_metric.scoring_criteria or 5,
-            review.master_metric.metric_percentage or Decimal("0"),
-        )
+        weightage = get_object_or_404(TechWeightage, id=weightage_id, org_id=org_id, is_deleted=False)
+
+        # Use snapshot values for recalculation — never live master values
+        scoring_criteria  = review.snapshot_scoring_criteria  or 5
+        metric_percentage = review.snapshot_metric_percentage or Decimal("0")
+
+        score_pct = _calc_score(weightage.value, scoring_criteria, metric_percentage)
+
         review.weightage        = weightage
         review.score            = weightage.value
         review.score_percentage = score_pct
@@ -182,6 +151,7 @@ def update_tech_execution_project_review(request, org_id, user_id, review_id):
     review.comments   = comments
     review.reviewer   = request.user
     review.updated_by = request.user
+    # snapshot_* fields are intentionally NOT in update_fields
     review.save(update_fields=list(set(update_fields)))
 
     return build_project_response("TECH-REVIEW-002", data=_serialize(review))
