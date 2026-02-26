@@ -10,7 +10,8 @@ from pulse_app.model.user import User
 from pulse_app.utils.exception_handler import AppException , error_response, success_response
 from django.template.loader import render_to_string
 from django.core.mail import send_mail
-
+import logging
+logger=logging.getLogger(__name__)
 ########### Send activation email ###############
 def invite_user(user, org_name):
     
@@ -54,7 +55,8 @@ def verify_activation(uid, token):
     try:
         decoded_uid = force_str(urlsafe_base64_decode(uid))
         user = User.objects.get(id=decoded_uid)
-    except Exception:
+    except Exception as e:
+        logger.exception("Error decoding UID or fetching user")
         raise AppException("AUTH-031")
     if user.password and user.password.strip() != "":
         raise AppException("AUTH-032")
@@ -84,14 +86,17 @@ def set_password(uid, password, access_token):
         decoded_uid = force_str(urlsafe_base64_decode(uid))
         user = User.objects.get(id=decoded_uid)
     except Exception:
+        logger.exception("Error decoding UID or fetching user")
         raise AppException("AUTH-031")
 
     # Decode JWT
     try:
         payload = jwt.decode(access_token, settings.SECRET_KEY, algorithms=["HS256"])
     except jwt.ExpiredSignatureError:
+        logger.exception("Error decoding UID in set_password")
         raise AppException("AUTH-018")
     except jwt.InvalidTokenError:
+        logger.exception("JWT expired during set_password")
         raise AppException("AUTH-017")
 
     if payload.get("user_id") != str(user.id):

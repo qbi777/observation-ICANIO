@@ -5,7 +5,6 @@ from rest_framework import status
 from django.shortcuts import get_object_or_404
 from pulse_app.model.department import Department
 from pulse_app.model.organisation import Organisation
-from django.shortcuts import get_object_or_404
 from pulse_app.model.user import User
 
 
@@ -30,7 +29,8 @@ from pulse_app.services.user_service import verify_activation
 from pulse_app.services.user_service import set_password
 from rest_framework.permissions import AllowAny
 from pulse_app.services.user_service import invite_user
-
+import logging
+logger = logging.getLogger(__name__)
 ############# USER PERSONAL PROFILE ##############
 
 @api_view(["POST"])
@@ -151,6 +151,7 @@ def university_dropdown(request):
         )
 
     except Exception as e:
+        logger.exception("Error in university_dropdown API")
         raise e
 
 @api_view(['GET'])
@@ -170,6 +171,7 @@ def degree_dropdown(request):
             status=msg["httpStatus"]
         )
     except Exception as e:
+        logger.exception("Error in degree_dropdown API")
         raise e
 
 @api_view(["POST"])
@@ -238,6 +240,7 @@ def create_education_profile(request, org_id):
         )
 
     except Exception as e:
+        logger.exception("Error in creating educational_profile API")
         return error_response("EDU-003", str(e))
 
 
