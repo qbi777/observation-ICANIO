@@ -51,7 +51,7 @@ class AuthService:
                 },
             )
 
-        except AppException:
+        except AppException as e:
             raise
         except Exception as e:
             logger.error(traceback.format_exc())

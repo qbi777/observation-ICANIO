@@ -187,6 +187,7 @@ def custom_exception_handler(exc, context):
                 {
                     "success": False,
                     "message": err["message"],
+                    "code" : exc.code,
                     "data": {},
                 },
                 status=err["httpStatus"],

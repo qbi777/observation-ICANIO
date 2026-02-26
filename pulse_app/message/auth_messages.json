@@ -148,5 +148,59 @@
     "type": "ERROR",
     "message": "Token refresh failed",
     "description": "An unexpected error occurred during token refresh."
-  }
+  },
+  "AUTH-030": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Activation link verified",
+    "description": "User activation link verified successfully."
+  },
+  "AUTH-031": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid or expired activation link",
+    "description": "The activation link is invalid or has expired."
+  },
+  "AUTH-032": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Account already activated",
+    "description": "The account has already been activated."
+  },
+  "AUTH-033": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Password set successfully. Account activated.",
+    "description": "User password has been set and account activated."
+  },
+  "AUTH-040": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "User already activated",
+    "description": "The user account is already activated and cannot receive another invitation."
+  },
+  "AUTH-041": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Password already set",
+    "description": "This user already has a password set."
+  },
+  "AUTH-042": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid user state",
+    "description": "User account is in an inconsistent state. Please contact administrator."
+  },
+  "AUTH-043": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Invitation email sent successfully",
+    "description": "Activation email has been sent to the user."
+  },
+  "AUTH-050": {
+  "httpStatus": 400,
+  "type": "ERROR",
+  "message": "Password too short",
+  "description": "Password must be at least 6 characters."
+}
 }

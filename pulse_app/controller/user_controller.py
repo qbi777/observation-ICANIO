@@ -22,10 +22,16 @@ from pulse_app.model.educational_profile import (
     EducationProfileSchool,
     EducationalProfileCollege
 )
-from pulse_app.serializers.user_serializer import EducationProfileSerializer
+from pulse_app.serializers.user_serializer import EducationProfileSerializer, VerifyActivationSerializer, SetPasswordSerializer
 from pulse_app.utils.exception_handler import success_response, error_response
 from pulse_app.model.user import User
-############# USER PERSONAL PROFILE ##############3
+from pulse_app.services.user_service import verify_activation
+from pulse_app.services.user_service import set_password
+from rest_framework.permissions import AllowAny
+from pulse_app.services.user_service import invite_user
+import logging
+logger = logging.getLogger(__name__)
+############# USER PERSONAL PROFILE ##############
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -40,8 +46,15 @@ def create_personal_profile(request, org_id):
     )
 
     if serializer.is_valid():
-        user, profile = serializer.save()
+        organisation = get_object_or_404(
+            Organisation,
+            id=org_id,
+            is_deleted=False,
+            is_active=True
+        )
 
+        user, profile = serializer.save()
+        invite_user(user, organisation.name)
         return Response(
             {
                 "success": True,
@@ -138,6 +151,7 @@ def university_dropdown(request):
         )
 
     except Exception as e:
+        logger.exception("Error in university_dropdown API")
         raise e
 
 @api_view(['GET'])
@@ -157,6 +171,7 @@ def degree_dropdown(request):
             status=msg["httpStatus"]
         )
     except Exception as e:
+        logger.exception("Error in degree_dropdown API")
         raise e
 
 @api_view(["POST"])
@@ -225,4 +240,43 @@ def create_education_profile(request, org_id):
         )
 
     except Exception as e:
+        logger.exception("Error in creating educational_profile API")
         return error_response("EDU-003", str(e))
+
+
+############### Verify Activation API ########################
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def verify_activation_api(request):
+    
+    serializer = VerifyActivationSerializer(data=request.data)
+
+    if not serializer.is_valid():
+        return error_response("AUTH-001", serializer.errors)
+
+    data = verify_activation(
+        serializer.validated_data["uid"],
+        serializer.validated_data["token"]
+    )
+
+    return success_response("AUTH-030", data)
+
+################# Set Password API ######################333
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def set_password_api(request):
+    
+    serializer = SetPasswordSerializer(data=request.data)
+
+    if not serializer.is_valid():
+        return error_response("AUTH-001", serializer.errors)
+
+    set_password(
+        serializer.validated_data["uid"],
+        serializer.validated_data["password"],
+        serializer.validated_data["access_token"]
+    )
+
+    return success_response("AUTH-033")

@@ -75,9 +75,12 @@ class PersonalProfileCreateSerializer(serializers.Serializer):
                 role=role,
                 reporting_to_id=validated_data.get("reporting_to"),
                 reporting_allowed=validated_data["reporting_allowed"],
-                created_by=logged_in_user
+                created_by=logged_in_user,
+                is_active=False 
             )
-
+            
+            #new_user.set_unusable_password()
+            #new_user.save()
             #  Create Personal Profile
             profile = PersonalProfile.objects.create(
                 user=new_user,
@@ -176,3 +179,18 @@ class CollegeSerializer(serializers.Serializer):
 class EducationProfileSerializer(serializers.Serializer):
     schools = SchoolSerializer(many=True)
     colleges = CollegeSerializer(many=True)
+    
+
+class VerifyActivationSerializer(serializers.Serializer):
+    uid = serializers.CharField(required=True)
+    token = serializers.CharField(required=True)
+
+class SetPasswordSerializer(serializers.Serializer):
+    uid = serializers.CharField(required=True)
+    password = serializers.CharField(required=True, min_length=8)
+    access_token = serializers.CharField(required=True)
+
+    def validate_password(self, value):
+        if len(value) < 8:
+            raise serializers.ValidationError("Password must be at least 8 characters.")
+        return value
