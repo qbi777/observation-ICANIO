@@ -7,7 +7,8 @@ from pulse_app.model.department import Department
 from pulse_app.model.organisation import Organisation
 from pulse_app.model.user import User
 
-from django.db.models import Q, Sum
+from django.db.models import Q, Sum, Value
+from django.db.models.functions import Coalesce
 from math import ceil
 from pulse_app.model.experience_profile import ExperienceProfile
 
@@ -27,7 +28,6 @@ from pulse_app.model.educational_profile import (
 )
 from pulse_app.serializers.user_serializer import EducationProfileSerializer
 from pulse_app.utils.exception_handler import success_response, error_response
-from pulse_app.model.user import User
 ############# USER PERSONAL PROFILE ##############
 
 @api_view(["POST"])
@@ -238,8 +238,11 @@ def list_users(request, org_id):
     filter_data = body.get("filter", {})
 
     search = filter_data.get("search", "")
-    role_id = filter_data.get("role_id", "")
-    experience = filter_data.get("experience", "")
+    designation_id = filter_data.get("designation_id", "")
+
+    # Slider-based experience
+    min_exp = filter_data.get("min_experience")
+    max_exp = filter_data.get("max_experience")
 
     page_size = int(body.get("page_size", 10))
     page_number = int(body.get("page_number", 1))
@@ -248,6 +251,8 @@ def list_users(request, org_id):
         organization_id=org_id,
         is_deleted=False,
         is_active=True
+    ).prefetch_related(
+        "personal_profile__designation"
     )
 
     # Search
@@ -255,32 +260,31 @@ def list_users(request, org_id):
         queryset = queryset.filter(
             Q(first_name__icontains=search) |
             Q(last_name__icontains=search) |
-            Q(email__icontains=search)
+            Q(personal_profile__designation__name__icontains=search)
         )
 
-    # Role filter
-    if role_id:
-        queryset = queryset.filter(role_id=role_id)
-
-    # Experience filter
-    if experience:
-        queryset = queryset.annotate(
-            total_exp=Sum("experiences__years_exp")
+    # Designation Filter
+    if designation_id:
+        queryset = queryset.filter(
+            personal_profile__designation_id=designation_id
         )
 
-        if experience == "0-2":
-            queryset = queryset.filter(total_exp__gte=0, total_exp__lte=2)
-        elif experience == "2-5":
-            queryset = queryset.filter(total_exp__gte=2, total_exp__lte=5)
-        elif experience == "5-10":
-            queryset = queryset.filter(total_exp__gte=5, total_exp__lte=10)
-        elif experience == "10+":
-            queryset = queryset.filter(total_exp__gte=10)
+    # Experience Annotation
+    queryset = queryset.annotate(
+        total_exp=Coalesce(Sum("experiences__years_exp"), Value(0))
+    )
 
-    queryset = queryset.distinct()
+    # 🎚 Slider Filtering
+    if min_exp is not None:
+        queryset = queryset.filter(total_exp__gte=min_exp)
+
+    if max_exp is not None:
+        queryset = queryset.filter(total_exp__lte=max_exp)
+
+    queryset = queryset.distinct().order_by("-created_at")
 
     total_records = queryset.count()
-    total_page = ceil(total_records / page_size) if page_size else 1
+    total_pages = ceil(total_records / page_size) if page_size else 1
 
     queryset = queryset.order_by("-created_at")
 
@@ -291,16 +295,18 @@ def list_users(request, org_id):
     data = []
 
     for user in queryset:
-        total_exp = ExperienceProfile.objects.filter(
-            user=user
-        ).aggregate(Sum("years_exp"))["years_exp__sum"] or 0
+
+        profile = user.personal_profile.first()  # because FK (many)
 
         data.append({
             "id": str(user.id),
             "name": f"{user.first_name} {user.last_name}",
-            "email": user.email,
-            "role": user.role.name if user.role else None,
-            "total_experience": total_exp
+            "designation": (
+                profile.designation.name
+                if profile and profile.designation
+                else None
+            ),
+            "total_experience": user.total_exp
         })
 
     return Response(
@@ -308,10 +314,10 @@ def list_users(request, org_id):
             "success": True,
             "message": "Users fetched successfully" if total_records else "No users found",
             "total_records": total_records,
+            "total_pages": total_pages,
+            "page": page_number,
             "page_size": page_size,
-            "page_number": page_number,
-            "total_page": total_page,
-            "data": data
+            "results": data
         },
         status=status.HTTP_200_OK
     )
