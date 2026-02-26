@@ -7,7 +7,7 @@ from pulse_app.model.department import Department
 from pulse_app.model.organisation import Organisation
 from pulse_app.model.user import User
 
-from django.db.models import Q, Sum, Value
+from django.db.models import Q, Sum, FloatField,Value
 from django.db.models.functions import Coalesce
 from math import ceil
 from pulse_app.model.experience_profile import ExperienceProfile
@@ -240,9 +240,8 @@ def list_users(request, org_id):
     search = filter_data.get("search", "")
     designation_id = filter_data.get("designation_id", "")
 
-    # Slider-based experience
-    min_exp = filter_data.get("min_experience")
-    max_exp = filter_data.get("max_experience")
+    # Single slider experience value
+    experience = filter_data.get("experience")
 
     page_size = int(body.get("page_size", 10))
     page_number = int(body.get("page_number", 1))
@@ -269,24 +268,23 @@ def list_users(request, org_id):
             personal_profile__designation_id=designation_id
         )
 
-    # Experience Annotation
+    # Experience Annotation (Float support)
     queryset = queryset.annotate(
-        total_exp=Coalesce(Sum("experiences__years_exp"), Value(0))
+        total_exp=Coalesce(
+            Sum("experiences__years_exp"),
+            Value(0),
+            output_field=FloatField()
+        )
     )
 
-    # 🎚 Slider Filtering
-    if min_exp is not None:
-        queryset = queryset.filter(total_exp__gte=min_exp)
-
-    if max_exp is not None:
-        queryset = queryset.filter(total_exp__lte=max_exp)
+    # Exact Decimal Match
+    if experience is not None and experience != "":
+        queryset = queryset.filter(total_exp=float(experience))
 
     queryset = queryset.distinct().order_by("-created_at")
 
     total_records = queryset.count()
     total_pages = ceil(total_records / page_size) if page_size else 1
-
-    queryset = queryset.order_by("-created_at")
 
     start = (page_number - 1) * page_size
     end = start + page_size
@@ -295,8 +293,7 @@ def list_users(request, org_id):
     data = []
 
     for user in queryset:
-
-        profile = user.personal_profile.first()  # because FK (many)
+        profile = user.personal_profile.first()
 
         data.append({
             "id": str(user.id),
