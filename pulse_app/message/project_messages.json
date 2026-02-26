@@ -171,7 +171,101 @@
       "DEVOPS-CHECKLIST-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Checklist already exists", "description": "A checklist with this name already exists" },
       "DEVOPS-CHECKLIST-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the checklist", "description": "Unexpected server error" },
     
-      "DEVOPS-REVIEW-003": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Review deleted successfully", "description": "Review deleted" }
+      "DEVOPS-REVIEW-003": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Review deleted successfully", "description": "Review deleted" },
+
+
+      
+        "PE-REVIEW-001": {
+          "httpStatus": 201,
+          "type": "SUCCESS",
+          "message": "Project Execution Review saved successfully",
+          "description": "Review created or updated with score calculated"
+        },
+        "PE-REVIEW-002": {
+          "httpStatus": 200,
+          "type": "SUCCESS",
+          "message": "Project Execution Review updated successfully",
+          "description": "Review status and score updated"
+        },
+        "PE-REVIEW-ERROR": {
+          "httpStatus": 400,
+          "type": "ERROR",
+          "message": "Invalid review data",
+          "description": "status must be yes or no"
+        },
+        "DEVOPS-REVIEW-001": {
+          "httpStatus": 201,
+          "type": "SUCCESS",
+          "message": "DevOps Execution Review saved successfully",
+          "description": "Review created or updated with score calculated"
+        },
+        "DEVOPS-REVIEW-002": {
+          "httpStatus": 200,
+          "type": "SUCCESS",
+          "message": "DevOps Execution Review updated successfully",
+          "description": "Review status and score updated"
+        },
+        "DEVOPS-REVIEW-ERROR": {
+          "httpStatus": 400,
+          "type": "ERROR",
+          "message": "Invalid review data",
+          "description": "status must be Yes or No"
+        },
+        "TECH-WEIGHTAGE-LIST": {
+          "httpStatus": 200,
+          "type": "SUCCESS",
+          "message": "Tech Weightage list fetched successfully",
+          "description": "Returns all weightage options for the org"
+        },
+        "TECH-WEIGHTAGE-001": {
+          "httpStatus": 201,
+          "type": "SUCCESS",
+          "message": "Tech Weightage created successfully",
+          "description": "New weightage entry created"
+        },
+        "TECH-WEIGHTAGE-002": {
+          "httpStatus": 200,
+          "type": "SUCCESS",
+          "message": "Tech Weightage updated successfully",
+          "description": "Weightage label updated"
+        },
+        "TECH-WEIGHTAGE-003": {
+          "httpStatus": 200,
+          "type": "SUCCESS",
+          "message": "Tech Weightage deleted successfully",
+          "description": "Weightage soft deleted"
+        },
+        "TECH-WEIGHTAGE-DUPLICATE": {
+          "httpStatus": 409,
+          "type": "ERROR",
+          "message": "Weightage value already exists",
+          "description": "A weightage with this value already exists for this org"
+        },
+        "TECH-WEIGHTAGE-ERROR": {
+          "httpStatus": 400,
+          "type": "ERROR",
+          "message": "Invalid weightage data",
+          "description": "Validation error on weightage request"
+        },
+        "TECH-REVIEW-001": {
+          "httpStatus": 201,
+          "type": "SUCCESS",
+          "message": "Tech Execution Review saved successfully",
+          "description": "Review created or updated with score_percentage calculated"
+        },
+        "TECH-REVIEW-002": {
+          "httpStatus": 200,
+          "type": "SUCCESS",
+          "message": "Tech Execution Review updated successfully",
+          "description": "Review updated, score_percentage recalculated"
+        },
+        "TECH-REVIEW-ERROR": {
+          "httpStatus": 400,
+          "type": "ERROR",
+          "message": "Invalid review data",
+          "description": "Missing required field or invalid weightage id"
+        }
+      
     
   
 }

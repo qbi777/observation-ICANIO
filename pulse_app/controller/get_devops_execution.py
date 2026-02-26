@@ -419,3 +419,105 @@ def delete_devops_review(request, org_id, user_id, review_id):
     review.delete()
 
     return build_project_response("DEVOPS-REVIEW-003", data={"id": str(review_id)})
+
+# pulse_app/controller/migrate_devops_audit_items.py
+"""
+ONE-TIME migration endpoint.
+
+POST /api/v1/admin/migrate-devops-audit-items
+Header: X-Confirm-Delete: yes
+
+Problem: DevOpsAuditItemMaster table is empty because audit_items were previously
+stored directly in DevOpsReview rows (old system). The new sync populates
+DevOpsAuditItemMaster, but if sync hasn't been run yet OR old data exists,
+this migration copies all distinct audit_items from DevOpsReview → DevOpsAuditItemMaster.
+
+Run this ONCE after deploying the new code if you have existing DevOpsReview data.
+After this, run POST /sync/devops-execution to keep it fresh from CSV.
+"""
+
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from pulse_app.model.devops_models import Checklist, DevOpsReview, DevOpsAuditItemMaster
+from pulse_app.model.organisation import Organisation
+
+
+def get_org_id():
+    org = Organisation.objects.filter(is_deleted=False).first()
+    return org.id if org else None
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def migrate_devops_audit_items(request):
+    """
+    POST /api/v1/admin/migrate-devops-audit-items
+    Header: X-Confirm-Delete: yes
+
+    Reads all distinct (checklist, audit_item) combinations from DevOpsReview
+    and upserts them into DevOpsAuditItemMaster.
+    Safe to run multiple times (idempotent).
+    """
+    if request.META.get("HTTP_X_CONFIRM_DELETE", "").strip().lower() != "yes":
+        return Response({
+            "success": False,
+            "message": "Confirmation header missing.",
+            "hint":    "Add header → X-Confirm-Delete: yes",
+        }, status=400)
+
+    org_id = get_org_id()
+    if not org_id:
+        return Response({"success": False, "message": "No active organisation found."}, status=500)
+
+    # Get all distinct checklist + audit_item combinations from existing DevOpsReview rows
+    existing_pairs = (
+        DevOpsReview.objects
+        .values("checklist_id", "audit_item")
+        .distinct()
+    )
+
+    created_count = 0
+    skipped_count = 0
+
+    for pair in existing_pairs:
+        checklist_id = pair["checklist_id"]
+        audit_item   = pair["audit_item"]
+
+        if not audit_item or not checklist_id:
+            skipped_count += 1
+            continue
+
+        try:
+            checklist = Checklist.objects.get(id=checklist_id)
+        except Checklist.DoesNotExist:
+            skipped_count += 1
+            continue
+
+        _, created = DevOpsAuditItemMaster.objects.get_or_create(
+            checklist=checklist,
+            audit_item=audit_item,
+            defaults={
+                "org_id":     org_id,
+                "is_deleted": False,
+            }
+        )
+        if created:
+            created_count += 1
+        else:
+            skipped_count += 1
+
+    # Also fix org_id on any existing rows
+    DevOpsAuditItemMaster.objects.filter(org_id__isnull=True).update(org_id=org_id)
+
+    total_master = DevOpsAuditItemMaster.objects.filter(is_deleted=False).count()
+
+    return Response({
+        "success":      True,
+        "message":      "DevOps audit items migrated to DevOpsAuditItemMaster.",
+        "created":      created_count,
+        "already_existed": skipped_count,
+        "total_in_master": total_master,
+        "next_step":    "Run POST /sync/devops-execution to keep master fresh from CSV.",
+    })
