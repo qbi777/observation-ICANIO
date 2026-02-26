@@ -45,6 +45,8 @@ def send_invitation_email(user, organization_name):
         recipient_list=[user.email],
         html_message=html_content,
     )
+    print("Email sending to:", user.email)
+
 
 #################### Verify activation ####################
     
@@ -54,7 +56,7 @@ def verify_activation(uid, token):
         user = User.objects.get(id=decoded_uid)
     except Exception:
         raise AppException("AUTH-031")
-    if user.is_active and user.has_usable_password():
+    if user.password and user.password.strip() != "":
         raise AppException("AUTH-032")
     token_generator = PasswordResetTokenGenerator()
     if not token_generator.check_token(user, token):
@@ -94,7 +96,9 @@ def set_password(uid, password, access_token):
 
     if payload.get("user_id") != str(user.id):
         raise AppException("AUTH-017")
-
+    
+    if len(password) < 6:
+        raise AppException("AUTH-050")   # Create message: Password too short
     user.set_password(password)
     user.is_active = True
     user.is_firstlogin = False

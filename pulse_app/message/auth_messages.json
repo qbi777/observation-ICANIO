@@ -196,5 +196,11 @@
     "type": "SUCCESS",
     "message": "Invitation email sent successfully",
     "description": "Activation email has been sent to the user."
-  }
+  },
+  "AUTH-050": {
+  "httpStatus": 400,
+  "type": "ERROR",
+  "message": "Password too short",
+  "description": "Password must be at least 6 characters."
+}
 }

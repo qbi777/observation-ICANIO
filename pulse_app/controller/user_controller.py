@@ -5,6 +5,7 @@ from rest_framework import status
 from django.shortcuts import get_object_or_404
 from pulse_app.model.department import Department
 from pulse_app.model.organisation import Organisation
+from django.shortcuts import get_object_or_404
 from pulse_app.model.user import User
 
 
@@ -28,6 +29,8 @@ from pulse_app.model.user import User
 from pulse_app.services.user_service import verify_activation
 from pulse_app.services.user_service import set_password
 from rest_framework.permissions import AllowAny
+from pulse_app.services.user_service import invite_user
+
 ############# USER PERSONAL PROFILE ##############
 
 @api_view(["POST"])
@@ -43,8 +46,15 @@ def create_personal_profile(request, org_id):
     )
 
     if serializer.is_valid():
-        user, profile = serializer.save()
+        organisation = get_object_or_404(
+            Organisation,
+            id=org_id,
+            is_deleted=False,
+            is_active=True
+        )
 
+        user, profile = serializer.save()
+        invite_user(user, organisation.name)
         return Response(
             {
                 "success": True,
