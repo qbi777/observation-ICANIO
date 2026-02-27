@@ -7,9 +7,9 @@ class Command(BaseCommand):
     help = "Seed Delivery Manager system user"
 
     def handle(self, *args, **kwargs):
-        ROLE_ID = uuid.UUID("2b60c8c2-896a-4192-8e69-d3477f4d3c13")
-        ORG_ID = uuid.UUID("0d479f55-8f2a-4ac7-bb1d-54cd9d13ddfb")
-        SYSTEM_USER_ID = uuid.UUID("7aaca572-3e4e-4634-b74b-56f7b32e8b47")
+        ROLE_ID = uuid.UUID("3ab470d2-9a6a-40c3-bfc5-2d2f46e248fb")
+        ORG_ID = uuid.UUID("61ea5785-7c96-4c60-a4ae-815232d91c6c")
+        SYSTEM_USER_ID = uuid.UUID("2908724a-73f3-4533-931f-312203ca1aba")
 
         role = Role.objects.get(id=ROLE_ID)
         organisation = Organisation.objects.get(id=ORG_ID)

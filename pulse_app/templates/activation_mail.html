@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; background:#f5f5f5; padding:20px;">
+
+<div style="max-width:600px; margin:auto; background:white; padding:30px; border-radius:8px;">
+
+    <div style="background:linear-gradient(to right,#1e3c72,#2a5298);
+                padding:20px;
+                text-align:center;
+                color:white;
+                font-size:22px;
+                font-weight:bold;">
+        Welcome!
+    </div>
+
+    <h3 style="margin-top:20px;">You've Been Invited!</h3>
+
+    <p>Hello {{ name }},</p>
+
+    <p>
+        Great news! You have been invited to join
+        <strong>{{ organization_name }}</strong>
+    </p>
+
+    <div style="background:#f0f4ff;
+                padding:15px;
+                margin-top:20px;
+                border-left:4px solid #2a5298;">
+        <p><strong>Your Account Details:</strong></p>
+        <p>Email: {{ email }}</p>
+    </div>
+
+    <div style="text-align:center; margin-top:30px;">
+        <a href="{{ activation_link }}"
+           style="padding:12px 25px;
+                  background:linear-gradient(to right,#1e3c72,#2a5298);
+                  color:white;
+                  text-decoration:none;
+                  border-radius:5px;
+                  font-weight:bold;">
+            Get Started
+        </a>
+    </div>
+
+</div>
+
+</body>
+</html>

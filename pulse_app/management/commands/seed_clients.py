@@ -8,8 +8,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
 
-        ORGANIZATION_ID = uuid.UUID("0d479f55-8f2a-4ac7-bb1d-54cd9d13ddfb")
-        SYSTEM_USER_ID = uuid.UUID("7aaca572-3e4e-4634-b74b-56f7b32e8b47")
+        ORGANIZATION_ID = uuid.UUID("61ea5785-7c96-4c60-a4ae-815232d91c6c")
+        SYSTEM_USER_ID = uuid.UUID("2908724a-73f3-4533-931f-312203ca1aba")
 
         # Fetch related objects
         try:

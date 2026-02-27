@@ -1,8 +1,16 @@
+# pulse_app/controller/sync_tech_execution.py
 """
-pulse_app/controller/sync_tech_execution.py
 POST /api/v1/sync/tech-execution
 
-Also corrects any wrong org_id in existing rows to match the Organisation table.
+CSV columns used:
+  Category      → TechExecutionMasterCategory.name
+  Sub Category  → TechExecutionMasterMetric.sub_category
+  Metric        → TechExecutionMasterMetric.metric_percentage  (e.g. "10%")
+
+NOT seeded from CSV (user fills manually):
+  weight_percentage  → saved as 0
+  scoring_criteria   → saved as 0
+  score              → saved as 0
 """
 
 import csv
@@ -27,13 +35,16 @@ CSV_PATH = os.path.join(
 def get_org_id():
     org = Organisation.objects.filter(is_deleted=False).first()
     if not org:
-        raise ValueError("No active organisation found in the database.")
+        raise ValueError("No active organisation found.")
     return org.id
 
 
 def to_decimal(value, default=Decimal("0")):
     try:
-        return Decimal(str(value).replace("%", "").strip())
+        cleaned = str(value).replace("%", "").strip()
+        if not cleaned:
+            return default
+        return Decimal(cleaned)
     except (InvalidOperation, ValueError):
         return default
 
@@ -45,23 +56,27 @@ def parse_tech_csv():
     with open(CSV_PATH, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            cat          = row.get("Category", "").strip()
-            sub          = row.get("Sub Category", "").strip()
-            weight_raw   = row.get("Weight (%)", "0").strip()
-            criteria_raw = row.get("Scoring Criteria (0-5)", "0").strip()
+            cat        = row.get("Category", "").strip()
+            sub        = row.get("Sub Category", "").strip()
+            metric_raw = row.get("Metric", "").strip()   # ← "10%", "5%" etc.
 
+            # Skip summary/footer rows (no sub_category)
             if not sub:
                 continue
+
+            # Carry forward category name when blank
             if cat:
                 current_category = cat
             if not current_category:
                 continue
 
             rows.append({
-                "category": current_category,
-                "sub":      sub,
-                "weight":   to_decimal(weight_raw),
-                "criteria": int(criteria_raw) if criteria_raw.isdigit() else 0,
+                "category":          current_category,
+                "sub_category":      sub,
+                "metric_percentage": to_decimal(metric_raw),   # from CSV "Metric" col
+                # weight_percentage and scoring_criteria are left to user — seed as 0
+                "weight_percentage": 0,
+                "scoring_criteria":  0,
             })
 
     return rows
@@ -71,82 +86,75 @@ def parse_tech_csv():
 @permission_classes([IsAuthenticated])
 def sync_tech_execution(request):
     try:
-        org_id = get_org_id()
-    except ValueError as e:
-        return Response({"success": False, "error": str(e)}, status=400)
-
-    try:
         rows = parse_tech_csv()
     except FileNotFoundError:
-        return Response(
-            {"success": False, "error": "tech_execution.csv not found in seeds folder."},
-            status=500
-        )
+        return Response({"success": False, "error": "tech_execution.csv not found in seeds/"}, status=500)
+
+    try:
+        org_id = get_org_id()
+    except ValueError as e:
+        return Response({"success": False, "error": str(e)}, status=500)
+
+    # Fix any existing rows that have wrong/null org_id
+    TechExecutionMasterCategory.objects.exclude(org_id=org_id).update(org_id=org_id)
+    TechExecutionMasterMetric.objects.exclude(org_id=org_id).update(org_id=org_id)
 
     stats = {
-        "categories": {"created": 0, "updated": 0, "org_id_fixed": 0},
-        "metrics":    {"created": 0, "updated": 0, "org_id_fixed": 0},
+        "categories": {"created": 0, "updated": 0},
+        "metrics":    {"created": 0, "updated": 0},
     }
-
-    # ── Fix wrong org_id on ALL existing category rows first ─────────────────
-    wrong_cats = TechExecutionMasterCategory.objects.exclude(org_id=org_id)
-    if wrong_cats.exists():
-        fixed = wrong_cats.update(org_id=org_id)
-        stats["categories"]["org_id_fixed"] += fixed
-
-    # ── Fix wrong org_id on ALL existing metric rows first ───────────────────
-    wrong_metrics = TechExecutionMasterMetric.objects.exclude(org_id=org_id)
-    if wrong_metrics.exists():
-        fixed = wrong_metrics.update(org_id=org_id)
-        stats["metrics"]["org_id_fixed"] += fixed
 
     # ── Categories ────────────────────────────────────────────────────────────
     category_names = list(dict.fromkeys(r["category"] for r in rows))
     category_map   = {}
 
     for name in category_names:
-        existing = TechExecutionMasterCategory.objects.filter(name=name).first()
-        if existing:
-            existing.save(update_fields=["updated_at"])
+        obj = TechExecutionMasterCategory.objects.filter(name=name).first()
+        if obj:
+            if obj.org_id != org_id:
+                obj.org_id = org_id
+                obj.save(update_fields=["org_id", "updated_at"])
             stats["categories"]["updated"] += 1
-            category_map[name] = existing
         else:
             obj = TechExecutionMasterCategory.objects.create(
                 name=name,
                 org_id=org_id,
-                is_deleted=False
+                is_deleted=False,
             )
             stats["categories"]["created"] += 1
-            category_map[name] = obj
+        category_map[name] = obj
 
     # ── Metrics ───────────────────────────────────────────────────────────────
     for r in rows:
-        cat_obj  = category_map[r["category"]]
+        cat_obj = category_map[r["category"]]
+
         existing = TechExecutionMasterMetric.objects.filter(
             category=cat_obj,
-            sub_category=r["sub"]
+            sub_category=r["sub_category"],
         ).first()
 
         if existing:
-            existing.metric_percentage = r["weight"]
-            existing.scoring_criteria  = r["criteria"]
-            existing.save(update_fields=["metric_percentage", "scoring_criteria", "updated_at"])
+            # Only update metric_percentage from CSV — never overwrite user-set fields
+            existing.metric_percentage = r["metric_percentage"]
+            existing.org_id = org_id
+            existing.save(update_fields=["metric_percentage", "org_id", "updated_at"])
             stats["metrics"]["updated"] += 1
         else:
             TechExecutionMasterMetric.objects.create(
                 category=cat_obj,
-                sub_category=r["sub"],
+                sub_category=r["sub_category"],
                 org_id=org_id,
-                metric_percentage=r["weight"],
-                weight_percentage=0,
-                scoring_criteria=r["criteria"],
-                is_deleted=False
+                metric_percentage=r["metric_percentage"],
+                weight_percentage=0,   # user fills this
+                scoring_criteria=0,    # user fills this
+                is_deleted=False,
             )
             stats["metrics"]["created"] += 1
 
     return Response({
         "success": True,
         "org_id":  str(org_id),
-        "message": "Tech Execution master tables synced and org_id corrected successfully.",
+        "message": "Tech Execution synced successfully.",
         "stats":   stats,
+        "note":    "weight_percentage and scoring_criteria are left as 0 for user to fill manually.",
     })
