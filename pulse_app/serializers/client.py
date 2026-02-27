@@ -9,7 +9,7 @@ from pulse_app.utils.exception_handler import AppException
 import uuid
 
 class ClientCreateSerializer(serializers.ModelSerializer):
-    region_id = serializers.UUIDField(write_only=True)
+    region = serializers.UUIDField(write_only=True)
     managed_by = serializers.UUIDField(write_only=True)
     user_id = serializers.UUIDField(write_only=True, required=True)
     
