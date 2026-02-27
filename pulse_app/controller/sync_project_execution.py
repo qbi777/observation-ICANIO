@@ -1,8 +1,20 @@
+# pulse_app/controller/sync_project_execution.py
 """
-pulse_app/controller/sync_project_execution.py
 POST /api/v1/sync/project-execution
 
-Also corrects any wrong org_id in existing rows to match the Organisation table.
+CSV structure (project_execution.csv):
+  S. No       → marks a new Category row (e.g. "1", "2")
+  Checklist   → Category name (e.g. "Initiation & Planning Phase")
+  Outcome     → ProjectExecutionOutcome.name
+  Sub-Outcome → ProjectExecutionSubOutcome.name (can be empty)
+  Weightage   → Category-level weight% (only on category rows)
+  Weightage Breakup → weight_percentage on Outcome or SubOutcome
+                      THIS is the key field for score calculation
+
+NOT seeded from CSV (reviewer fills):
+  status         → None
+  score          → 0
+  weighted_score → 0
 """
 
 import csv
@@ -30,14 +42,14 @@ CSV_PATH = os.path.join(
 def get_org_id():
     org = Organisation.objects.filter(is_deleted=False).first()
     if not org:
-        raise ValueError("No active organisation found in the database.")
+        raise ValueError("No active organisation found.")
     return org.id
 
 
 def to_decimal(value, default=Decimal("0")):
     try:
         cleaned = str(value).replace("%", "").strip()
-        if cleaned in ("", "-"):
+        if not cleaned:
             return default
         return Decimal(cleaned)
     except (InvalidOperation, ValueError):
@@ -45,163 +57,171 @@ def to_decimal(value, default=Decimal("0")):
 
 
 def parse_project_csv():
-    rows              = []
-    current_checklist = None
-    category_weights  = {}
+    """
+    Parse project_execution.csv into structured category/outcome/sub-outcome rows.
+
+    Row types:
+      - Category row:    S.No is set, Outcome is empty  → new category
+      - Outcome row:     Outcome is set, Sub-Outcome empty
+      - Sub-Outcome row: Sub-Outcome is set
+    """
+    parsed = []  # list of dicts
+    current_category = None
+    current_outcome  = None
 
     with open(CSV_PATH, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         for row in reader:
+            sno         = row.get("S. No", "").strip()
             checklist   = row.get("Checklist", "").strip()
             outcome     = row.get("Outcome", "").strip()
             sub_outcome = row.get("Sub-Outcome", "").strip()
-            weightage   = row.get("Weightage", "").strip()
-            breakup     = row.get("Weightage Breakup", "").strip()
+            weightage   = row.get("Weightage", "").strip()          # category-level
+            wb          = row.get("Weightage Breakup", "").strip()  # outcome/sub level
 
+            # ── Category row ──────────────────────────────────────────────────
+            if sno and sno.isdigit() and checklist and not outcome:
+                current_category = {
+                    "name":             checklist,
+                    "weight_percentage": to_decimal(weightage),
+                    "type":             "category",
+                }
+                current_outcome = None
+                parsed.append(current_category)
+                continue
+
+            # Skip footer/summary rows
             if not checklist and not outcome:
                 continue
-            if checklist and not outcome:
-                current_checklist = checklist
-                category_weights[checklist] = to_decimal(weightage)
-                continue
-            if checklist:
-                current_checklist = checklist
-            if not current_checklist or not outcome:
+
+            # ── Outcome row ───────────────────────────────────────────────────
+            if outcome and not sub_outcome:
+                current_outcome = {
+                    "type":             "outcome",
+                    "category_name":    checklist or (current_category["name"] if current_category else ""),
+                    "name":             outcome,
+                    "weight_percentage": to_decimal(wb),  # Weightage Breakup
+                }
+                parsed.append(current_outcome)
                 continue
 
-            rows.append({
-                "checklist":   current_checklist,
-                "outcome":     outcome,
-                "sub_outcome": sub_outcome or None,
-                "breakup":     to_decimal(breakup),
-            })
+            # ── Sub-Outcome row ───────────────────────────────────────────────
+            if sub_outcome and current_outcome:
+                parsed.append({
+                    "type":             "sub_outcome",
+                    "category_name":    current_outcome["category_name"],
+                    "outcome_name":     current_outcome["name"],
+                    "name":             sub_outcome,
+                    "weight_percentage": to_decimal(wb),  # Weightage Breakup
+                })
 
-    return rows, category_weights
+    return parsed
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def sync_project_execution(request):
     try:
-        org_id = get_org_id()
-    except ValueError as e:
-        return Response({"success": False, "error": str(e)}, status=400)
+        parsed = parse_project_csv()
+    except FileNotFoundError:
+        return Response({"success": False, "error": "project_execution.csv not found in seeds/"}, status=500)
 
     try:
-        rows, category_weights = parse_project_csv()
-    except FileNotFoundError:
-        return Response(
-            {"success": False, "error": "project_execution.csv not found in seeds folder."},
-            status=500
-        )
+        org_id = get_org_id()
+    except ValueError as e:
+        return Response({"success": False, "error": str(e)}, status=500)
+
+    # Fix any existing rows with wrong org_id
+    ProjectExecutionCategory.objects.exclude(org_id=org_id).update(org_id=org_id)
+    ProjectExecutionOutcome.objects.exclude(org_id=org_id).update(org_id=org_id)
+    ProjectExecutionSubOutcome.objects.exclude(org_id=org_id).update(org_id=org_id)
 
     stats = {
-        "categories":   {"created": 0, "updated": 0, "org_id_fixed": 0},
-        "outcomes":     {"created": 0, "updated": 0, "org_id_fixed": 0},
-        "sub_outcomes": {"created": 0, "updated": 0, "org_id_fixed": 0},
+        "categories":   {"created": 0, "updated": 0},
+        "outcomes":     {"created": 0, "updated": 0},
+        "sub_outcomes": {"created": 0, "updated": 0},
     }
 
-    # ── Fix wrong org_id on ALL existing rows first ───────────────────────────
-    fixed = ProjectExecutionCategory.objects.exclude(org_id=org_id).update(org_id=org_id)
-    stats["categories"]["org_id_fixed"] += fixed
-
-    fixed = ProjectExecutionOutcome.objects.exclude(org_id=org_id).update(org_id=org_id)
-    stats["outcomes"]["org_id_fixed"] += fixed
-
-    fixed = ProjectExecutionSubOutcome.objects.exclude(org_id=org_id).update(org_id=org_id)
-    stats["sub_outcomes"]["org_id_fixed"] += fixed
-
-    # Compute outcome weights
-    outcome_weights = {}
-    for r in rows:
-        key = (r["checklist"], r["outcome"])
-        outcome_weights[key] = outcome_weights.get(key, Decimal("0")) + r["breakup"]
-
-    # ── Categories ────────────────────────────────────────────────────────────
-    category_names = list(dict.fromkeys(r["checklist"] for r in rows))
-    category_map   = {}
-
-    for name in category_names:
-        weight   = category_weights.get(name, Decimal("0"))
-        existing = ProjectExecutionCategory.objects.filter(name=name).first()
-        if existing:
-            existing.weight_percentage = weight
-            existing.save(update_fields=["weight_percentage", "updated_at"])
-            stats["categories"]["updated"] += 1
-            category_map[name] = existing
-        else:
-            obj = ProjectExecutionCategory.objects.create(
-                name=name,
-                org_id=org_id,
-                weight_percentage=weight,
-                is_deleted=False
-            )
-            stats["categories"]["created"] += 1
-            category_map[name] = obj
-
-    # ── Outcomes ──────────────────────────────────────────────────────────────
-    outcome_keys = list(dict.fromkeys((r["checklist"], r["outcome"]) for r in rows))
+    category_map = {}
     outcome_map  = {}
 
-    for (checklist, outcome_name) in outcome_keys:
-        cat_obj  = category_map[checklist]
-        weight   = outcome_weights.get((checklist, outcome_name), Decimal("0"))
-        existing = ProjectExecutionOutcome.objects.filter(
-            category=cat_obj, name=outcome_name
-        ).first()
+    for item in parsed:
 
-        if existing:
-            existing.weight_percentage = weight
-            existing.save(update_fields=["weight_percentage", "updated_at"])
-            stats["outcomes"]["updated"] += 1
-            outcome_map[(checklist, outcome_name)] = existing
-        else:
-            obj = ProjectExecutionOutcome.objects.create(
-                category=cat_obj,
-                name=outcome_name,
-                org_id=org_id,
-                weight_percentage=weight,
-                is_deleted=False
-            )
-            stats["outcomes"]["created"] += 1
-            outcome_map[(checklist, outcome_name)] = obj
+        # ── Category ──────────────────────────────────────────────────────────
+        if item["type"] == "category":
+            obj = ProjectExecutionCategory.objects.filter(
+                org_id=org_id, name=item["name"]
+            ).first()
+            if obj:
+                obj.weight_percentage = item["weight_percentage"]
+                obj.org_id = org_id
+                obj.save(update_fields=["weight_percentage", "org_id", "updated_at"])
+                stats["categories"]["updated"] += 1
+            else:
+                obj = ProjectExecutionCategory.objects.create(
+                    org_id=org_id,
+                    name=item["name"],
+                    weight_percentage=item["weight_percentage"],
+                    is_deleted=False,
+                )
+                stats["categories"]["created"] += 1
+            category_map[item["name"]] = obj
 
-    # ── Sub Outcomes ──────────────────────────────────────────────────────────
-    seen_subs = list(dict.fromkeys(
-        (r["checklist"], r["outcome"], r["sub_outcome"])
-        for r in rows if r["sub_outcome"]
-    ))
+        # ── Outcome ───────────────────────────────────────────────────────────
+        elif item["type"] == "outcome":
+            cat_obj = category_map.get(item["category_name"])
+            if not cat_obj:
+                continue
 
-    for (checklist, outcome_name, sub_name) in seen_subs:
-        outcome_obj = outcome_map[(checklist, outcome_name)]
-        weight = next(
-            (r["breakup"] for r in rows
-             if r["checklist"] == checklist
-             and r["outcome"] == outcome_name
-             and r["sub_outcome"] == sub_name),
-            Decimal("0")
-        )
-        existing = ProjectExecutionSubOutcome.objects.filter(
-            outcome=outcome_obj, name=sub_name
-        ).first()
+            obj = ProjectExecutionOutcome.objects.filter(
+                category=cat_obj, name=item["name"]
+            ).first()
+            if obj:
+                # Weightage Breakup is the critical field — always update
+                obj.weight_percentage = item["weight_percentage"]
+                obj.org_id = org_id
+                obj.save(update_fields=["weight_percentage", "org_id", "updated_at"])
+                stats["outcomes"]["updated"] += 1
+            else:
+                obj = ProjectExecutionOutcome.objects.create(
+                    org_id=org_id,
+                    category=cat_obj,
+                    name=item["name"],
+                    weight_percentage=item["weight_percentage"],
+                    is_deleted=False,
+                )
+                stats["outcomes"]["created"] += 1
+            outcome_map[f"{item['category_name']}::{item['name']}"] = obj
 
-        if existing:
-            existing.weight_percentage = weight
-            existing.save(update_fields=["weight_percentage", "updated_at"])
-            stats["sub_outcomes"]["updated"] += 1
-        else:
-            ProjectExecutionSubOutcome.objects.create(
-                outcome=outcome_obj,
-                name=sub_name,
-                org_id=org_id,
-                weight_percentage=weight,
-                is_deleted=False
-            )
-            stats["sub_outcomes"]["created"] += 1
+        # ── Sub-Outcome ───────────────────────────────────────────────────────
+        elif item["type"] == "sub_outcome":
+            outcome_key = f"{item['category_name']}::{item['outcome_name']}"
+            outcome_obj = outcome_map.get(outcome_key)
+            if not outcome_obj:
+                continue
+
+            obj = ProjectExecutionSubOutcome.objects.filter(
+                outcome=outcome_obj, name=item["name"]
+            ).first()
+            if obj:
+                obj.weight_percentage = item["weight_percentage"]
+                obj.org_id = org_id
+                obj.save(update_fields=["weight_percentage", "org_id", "updated_at"])
+                stats["sub_outcomes"]["updated"] += 1
+            else:
+                ProjectExecutionSubOutcome.objects.create(
+                    org_id=org_id,
+                    outcome=outcome_obj,
+                    name=item["name"],
+                    weight_percentage=item["weight_percentage"],
+                    is_deleted=False,
+                )
+                stats["sub_outcomes"]["created"] += 1
 
     return Response({
         "success": True,
         "org_id":  str(org_id),
-        "message": "Project Execution master tables synced and org_id corrected successfully.",
+        "message": "Project Execution synced successfully.",
         "stats":   stats,
+        "note":    "status, score, weighted_score are left empty for reviewer to fill.",
     })
