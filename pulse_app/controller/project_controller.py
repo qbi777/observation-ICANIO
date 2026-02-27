@@ -152,14 +152,12 @@ def update_project(request, org_id, client_id, user_id, project_id):
         project = Project.objects.select_related(
             "project_type",
             "project_status",
-            "client",
             "delivery_manager"
         ).prefetch_related(
             "resource_requirements__designation",
             "resource_requirements__currency"
         ).filter(
             id=project_id,
-            client_id=client_id,
             organization_id=org_id,
             is_deleted=False
         ).first()

@@ -31,6 +31,7 @@ class ProjectUpdateSerializer(serializers.Serializer):
         instance.start_date = validated_data.get("start_date", instance.start_date)
         instance.end_date = validated_data.get("end_date", instance.end_date)
         instance.updated_by_id = user_id
+        instance.client_id = client_id
 
         instance.save()
 
