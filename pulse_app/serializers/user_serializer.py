@@ -143,7 +143,7 @@ class DegreeDropdownSerializer(serializers.ModelSerializer):
 
 class SchoolSerializer(serializers.Serializer):
     school_name = serializers.CharField()
-    passing_date = serializers.DateField()
+    passing_year = serializers.IntegerField()
     marks = serializers.DecimalField(max_digits=10, decimal_places=2)
     percentage = serializers.DecimalField(max_digits=5, decimal_places=2)
 
