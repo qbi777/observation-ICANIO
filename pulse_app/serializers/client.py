@@ -8,7 +8,7 @@ from pulse_app.constants.validation_codes import ValidationCodes
 from pulse_app.utils.exception_handler import AppException
 import uuid
 
-class ClientCreateSerializer(serializers.ModelSerializer):
+class  ClientCreateSerializer(serializers.ModelSerializer):
     region = serializers.UUIDField(write_only=True)
     managed_by = serializers.UUIDField(write_only=True)
     user_id = serializers.UUIDField(write_only=True, required=True)
@@ -45,7 +45,7 @@ class ClientCreateSerializer(serializers.ModelSerializer):
         return attrs
     def create(self, validated_data):
         # --- handle foreign keys ---
-        region_id = validated_data.pop('region_id', None)
+        region_id = validated_data.pop('region', None)
         managed_by_id = validated_data.pop('managed_by', None)
         user_id = validated_data.pop('user_id', None)   # created_by
 
@@ -54,7 +54,7 @@ class ClientCreateSerializer(serializers.ModelSerializer):
                 region = Region.objects.get(id=region_id)
                 validated_data['region'] = region
             except Region.DoesNotExist:
-                raise serializers.ValidationError({"region_id": "Region not found"})
+                raise serializers.ValidationError({"region": "Region not found"})
 
         if managed_by_id:
             try:
