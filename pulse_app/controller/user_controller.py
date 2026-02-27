@@ -204,7 +204,7 @@ def create_education_profile(request, org_id):
                 obj = EducationProfileSchool.objects.create(
                     user = User.objects.get(id=user_id),
                     school_name=school["school_name"],
-                    passing_date=school["passing_date"],
+                    passing_year=school["passing_year"],
                     marks=school["marks"],
                     percentage=school["percentage"],
                     created_by=request.user,

@@ -89,10 +89,9 @@ class EducationProfileSchool(models.Model):
         help_text="School/Institution name"
     )
     
-    passing_date = models.DateField(
+    passing_year = models.IntegerField(
         null=True,
         blank=True,
-        help_text="Date of passing/completion"
     )
     
     marks = models.DecimalField(
