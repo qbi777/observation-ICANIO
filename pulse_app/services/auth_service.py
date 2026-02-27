@@ -19,26 +19,33 @@ class AuthService:
     @staticmethod
     def login(request):
         try:
+            logger.info("Login request received")
             serializer = LoginSerializer(data=request.data)
             if not serializer.is_valid():
+                logger.warning(f"Validation failed: {serializer.errors}")
                 return validation_error_response(serializer.errors)
 
             email = serializer.validated_data["email"]
+            logger.info(f"Login attempt for email: {email}")
             password = serializer.validated_data["password"]
 
             try:
                 user = User.objects.get(email=email)
             except User.DoesNotExist:
+                logger.warning(f"User not found: {email}")
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
             authenticated_user = authenticate(request, email=email, password=password)
             if not authenticated_user:
+                logger.warning(f"Account disabled: {email}")
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
             if not authenticated_user.is_active:
+                logger.warning(f"Account disabled: {email}")
                 raise AppException(AuthCodes.ACCOUNT_DISABLED)
 
             tokens = JWTTokenUtils.generate_tokens_for_user(authenticated_user)
+            logger.info(f"Login success: {email}")
 
             return success_response(
                 AuthCodes.LOGIN_SUCCESS,
@@ -51,7 +58,9 @@ class AuthService:
                 },
             )
 
-        except AppException as e:
+
+        except AppException:
+            logger.error("AppException occurred in login")
             raise
         except Exception as e:
             logger.error(traceback.format_exc())

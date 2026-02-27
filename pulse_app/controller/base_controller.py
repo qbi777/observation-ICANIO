@@ -2,7 +2,7 @@ from django.urls import path
 from .auth_controller import login
 from .sso_controller import google_sso_login
 from .seed_controller import seed_master_data
-from .employee_seed_controller import seed_employees
+from pulse_app.controller.user_controller import list_users
 from .user_seed_controller import seed_delivery_managers
 from .employee_seed_controller import seed_employees
 from .dropdown_controller import (
@@ -248,6 +248,7 @@ path(
     path("universities/dropdown", university_dropdown, name="university dropdown"),
     path("degrees/dropdown", degree_dropdown, name="degree-dropdown"),
     path("org/<org_id>/educational-profile", create_education_profile, name="educational_profile"),
+    path("users/list/<uuid:org_id>", list_users, name="list_users"),
 
     # ── Tech Execution — Master CRUD ──────────────────────────────────────────
     path("org/<uuid:org_id>/users/<uuid:user_id>/create-tech-execution-master-category",                       create_tech_execution_master_category,  name="create-tech-execution-master-category"),

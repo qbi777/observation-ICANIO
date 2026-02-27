@@ -7,6 +7,10 @@ from pulse_app.model.department import Department
 from pulse_app.model.organisation import Organisation
 from pulse_app.model.user import User
 
+from django.db.models import Q, Sum, FloatField,Value
+from django.db.models.functions import Coalesce
+from math import ceil
+from pulse_app.model.experience_profile import ExperienceProfile
 
 from pulse_app.model.university import University
 from pulse_app.serializers.user_serializer import UniversityDropdownSerializer
@@ -280,3 +284,92 @@ def set_password_api(request):
     )
 
     return success_response("AUTH-033")
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def list_users(request, org_id):
+
+    body = request.data
+    filter_data = body.get("filter", {})
+
+    search = filter_data.get("search", "")
+    designation_id = filter_data.get("designation_id", "")
+
+    # Single slider experience value
+    experience = filter_data.get("experience")
+
+    page_size = int(body.get("page_size", 10))
+    page_number = int(body.get("page_number", 1))
+
+    queryset = User.objects.filter(
+        organization_id=org_id,
+        is_deleted=False,
+        is_active=True
+    ).prefetch_related(
+        "personal_profile__designation"
+    )
+
+    # Search
+    if search:
+        queryset = queryset.filter(
+            Q(first_name__icontains=search) |
+            Q(last_name__icontains=search) |
+            Q(personal_profile__designation__name__icontains=search)
+        )
+
+    # Designation Filter
+    if designation_id:
+        queryset = queryset.filter(
+            personal_profile__designation_id=designation_id
+        )
+
+    # Experience Annotation (Float support)
+    queryset = queryset.annotate(
+        total_exp=Coalesce(
+            Sum("experiences__years_exp"),
+            Value(0),
+            output_field=FloatField()
+        )
+    )
+
+    # Exact Decimal Match
+    if experience is not None and experience != "":
+        queryset = queryset.filter(total_exp=float(experience))
+
+    queryset = queryset.distinct().order_by("-created_at")
+
+    total_records = queryset.count()
+    total_pages = ceil(total_records / page_size) if page_size else 1
+
+    start = (page_number - 1) * page_size
+    end = start + page_size
+    queryset = queryset[start:end]
+
+    data = []
+
+    for user in queryset:
+        profile = user.personal_profile.first()
+
+        data.append({
+            "id": str(user.id),
+            "name": f"{user.first_name} {user.last_name}",
+            "designation": (
+                profile.designation.name
+                if profile and profile.designation
+                else None
+            ),
+            "total_experience": user.total_exp
+        })
+
+    return Response(
+        {
+            "success": True,
+            "message": "Users fetched successfully" if total_records else "No users found",
+            "total_records": total_records,
+            "total_pages": total_pages,
+            "page": page_number,
+            "page_size": page_size,
+            "results": data
+        },
+        status=status.HTTP_200_OK
+    )

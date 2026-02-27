@@ -57,12 +57,21 @@ def verify_activation(uid, token):
         user = User.objects.get(id=decoded_uid)
     except Exception as e:
         logger.exception("Error decoding UID or fetching user")
-        raise AppException("AUTH-031")
+        raise AppException("AUTH-006")
     if user.password and user.password.strip() != "":
-        raise AppException("AUTH-032")
+        data = {
+            "is_activated": True,
+            "is_expired" : False
+            }
+        raise AppException("AUTH-032", data=data)
+    
     token_generator = PasswordResetTokenGenerator()
     if not token_generator.check_token(user, token):
-        raise AppException("AUTH-031")
+        data = {
+            "is_activated": False,  
+            "is_expired":True
+        }
+        raise AppException("AUTH-031", data=data)
 
     # Generate temporary JWT (10 min)
     payload = {

@@ -46,9 +46,11 @@ class SSOService:
     @staticmethod
     def google_login(request, auth_code: str, redirect_uri: str):
         try:
+            logger.info("Google SSO login request received")
             # Validate redirect_uri against allowed list
             allowed_uris = [uri.strip() for uri in settings.GOOGLE_REDIRECT_URIS]
             if redirect_uri not in allowed_uris:
+                logger.warning(f"Invalid redirect URI: {redirect_uri}")
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
             token_response = requests.post(
@@ -64,12 +66,16 @@ class SSOService:
             )
 
             if token_response.status_code != 200:
+                logger.error(f"Token exchange failed: {token_response.text}")
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
+
+            logger.info("Token exchange successful")
 
             token_data = token_response.json()
 
             id_token_str = token_data.get("id_token")
             if not id_token_str:
+                logger.warning("ID token missing in response")
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
             payload = id_token.verify_oauth2_token(
@@ -79,19 +85,24 @@ class SSOService:
             )
 
             if not payload.get("email_verified"):
+                logger.warning(f"Email not verified: {payload.get('email')}")
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
             email = payload.get("email")
             if not email:
+                logger.warning("Email missing in SSO payload")
                 raise AppException(AuthCodes.INVALID_CREDENTIALS)
 
             user = SSOService._get_user_for_sso(email)
+            logger.info(f"SSO login success: {email}")
             return SSOService._build_response(user)
 
         except AppException:
             raise
         except ValueError:
+            logger.warning("Invalid SSO token")
             raise AppException(AuthCodes.INVALID_CREDENTIALS)
         except Exception:
+            logger.error("SSO login failed due to unexpected error")
             logger.error(traceback.format_exc())
             raise AppException(AuthCodes.LOGIN_FAILED)

@@ -18,8 +18,9 @@ from rest_framework import status
 class AppException(Exception):
     """Custom exception for application-specific errors with error codes"""
 
-    def __init__(self, code):
+    def __init__(self, code,data=None):
         self.code = code
+        self.data = data
         super().__init__(code)
 
 
@@ -188,7 +189,7 @@ def custom_exception_handler(exc, context):
                     "success": False,
                     "message": err["message"],
                     "code" : exc.code,
-                    "data": {},
+                    "data": exc.data if exc.data is not None else {},
                 },
                 status=err["httpStatus"],
             )
