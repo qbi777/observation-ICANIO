@@ -2,15 +2,13 @@ import logging
 import traceback
 from django.contrib.auth import authenticate, get_user_model
 from pulse_app.serializers.auth_serializers import LoginSerializer
-from pulse_app.utils.exception_handler import AppException
-from pulse_app.utils.jwt_utils import JWTTokenUtils
-from pulse_app.constants.auth_codes import AuthCodes
-from ..utils.exception_handler import (
+from pulse_app.utils.exception_handler import (
     AppException,
     success_response,
     validation_error_response,
 )
-# from pulse_app.utils.response import success_response, validation_error_response
+from pulse_app.utils.jwt_utils import JWTTokenUtils
+from pulse_app.constants.auth_codes import AuthCodes
 
 logger = logging.getLogger(__name__)
 User = get_user_model()

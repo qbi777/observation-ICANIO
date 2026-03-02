@@ -18,15 +18,24 @@ class PulseAppConfig(AppConfig):
         message_dir = os.path.join(os.path.dirname(__file__), "message")
         all_messages = {}
 
-        # Load both auth_messages.json and validation_messages.json
-        json_files = ["auth_messages.json", "validation_messages.json","user_messages.json"]
-
+        # Load all message JSON files into one place (single source for common response handler)
+        json_files = [
+            "auth_messages.json",
+            "validation_messages.json",
+            "user_messages.json",
+            "project_messages.json",
+            "tech_weightage_messages.json",
+            "client_messages.json",
+        ]
         for json_file in json_files:
             file_path = os.path.join(message_dir, json_file)
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
                     loaded_data = json.load(f)
-                    all_messages.update(loaded_data)
+                    # Only merge dict entries (some files have string values)
+                    for k, v in loaded_data.items():
+                        if isinstance(v, dict):
+                            all_messages[k] = v
                     print(f"✓ Loaded {json_file}")
             except FileNotFoundError:
                 print(f" WARNING: {json_file} not found at {file_path}")

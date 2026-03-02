@@ -116,4 +116,4 @@ def set_password(uid, password, access_token):
     user.set_password(password)
     user.is_active = True
     user.is_firstlogin = False
-    user.save() 
+    user.save()

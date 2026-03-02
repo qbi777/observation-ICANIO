@@ -1,6 +1,9 @@
+import logging
+
+from django.conf import settings
 from rest_framework.views import exception_handler
 from rest_framework.response import Response
-from django.conf import settings
+from rest_framework import status
 from rest_framework_simplejwt.exceptions import (
     InvalidToken,
     TokenError,
@@ -10,10 +13,8 @@ from rest_framework.exceptions import (
     AuthenticationFailed as DRFAuthenticationFailed,
     NotAuthenticated,
 )
-import json
-import os
-from rest_framework.response import Response
-from rest_framework import status
+
+logger = logging.getLogger(__name__)
 
 class AppException(Exception):
     """Custom exception for application-specific errors with error codes"""
@@ -25,36 +26,56 @@ class AppException(Exception):
 
 
 def get_error(code):
-    """Retrieve error details from settings by error code"""
-    errors = settings.ERROR_MESSAGES.get(code)
-    return errors
+    """Retrieve error details from settings by error code."""
+    return getattr(settings, "ERROR_MESSAGES", {}).get(code)
 
 
 def get_success_message(code):
-    """Retrieve success message details from settings by message code"""
-    messages = settings.SUCCESS_MESSAGES.get(code)
-    return messages
+    """Retrieve success message details from settings by message code."""
+    return getattr(settings, "SUCCESS_MESSAGES", {}).get(code)
+
+
+def api_response(code, data=None, errors=None):
+    """
+    Single common response builder: looks up code in SUCCESS_MESSAGES or ERROR_MESSAGES.
+    Use this for consistent response format and so logging can be added in one place.
+    """
+    msg = get_success_message(code) or get_error(code)
+    if msg:
+        is_success = msg.get("type") == "SUCCESS"
+        payload = {
+            "success": is_success,
+            "code": code,
+            "message": msg.get("message", "OK" if is_success else "Error"),
+            "data": data if data is not None else {},
+        }
+        if not is_success and errors is not None:
+            payload["errors"] = str(errors) if not isinstance(errors, dict) else errors
+        status_code = msg.get("httpStatus", status.HTTP_200_OK if is_success else status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response(payload, status=status_code)
+    # Unknown code: treat as error
+    logger.warning("Unknown response code: %s", code)
+    return Response(
+        {"success": False, "code": code, "message": "Something went wrong", "data": data or {}},
+        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
 
 
 def success_response(code, data=None):
     """
-    Create a standardized success response with code, type, and message
-
-    Args:
-        code: Success message code (e.g., "USER-011")
-        data: Optional data to include in response
-
-    Returns:
-        Response object with standardized success format
+    Create a standardized success response. Use api_response() for codes that may be in project_messages.
     """
     msg = get_success_message(code)
-
-    response_data = {
-        "success": True,
-        "message": msg["message"],
-        "data": data if data is not None else {},
-    }
-    return Response(response_data, status=msg["httpStatus"])
+    if not msg:
+        logger.warning("Success code not in SUCCESS_MESSAGES: %s", code)
+        return Response(
+            {"success": True, "message": "Success", "data": data or {}},
+            status=status.HTTP_200_OK,
+        )
+    return Response(
+        {"success": True, "message": msg["message"], "data": data if data is not None else {}},
+        status=msg.get("httpStatus", status.HTTP_200_OK),
+    )
 
 
 def format_validation_errors(serializer_errors):
@@ -178,28 +199,27 @@ def validation_error_response(serializer_errors):
 
 
 def custom_exception_handler(exc, context):
-    """Custom exception handler for Django REST Framework with consistent format"""
-
-    # Handle custom AppException
+    """
+    Global exception handler: use AppException for domain errors; all responses and logging in one place.
+    """
+    # Handle custom AppException (single place to add logging for app exceptions)
     if isinstance(exc, AppException):
+        logger.info("AppException: code=%s, data=%s", exc.code, getattr(exc, "data", None))
         err = get_error(exc.code)
         if err:
             return Response(
                 {
                     "success": False,
-                    "message": err["message"],
-                    "code" : exc.code,
+                    "code": exc.code,
+                    "message": err.get("message", "Error"),
                     "data": exc.data if exc.data is not None else {},
                 },
-                status=err["httpStatus"],
+                status=err.get("httpStatus", status.HTTP_400_BAD_REQUEST),
             )
+        logger.warning("AppException code not in ERROR_MESSAGES: %s", exc.code)
         return Response(
-            {
-                "success": False,
-                "message": "Unknown Error",
-                "data": {},
-            },
-            status=500,
+            {"success": False, "code": exc.code, "message": "Unknown Error", "data": {}},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
     try:
@@ -258,26 +278,26 @@ def custom_exception_handler(exc, context):
                 status=err["httpStatus"],
             )
 
-    # Default DRF exception handler for other exceptions
-    return exception_handler(exc, context)
+    # Unhandled: delegate to DRF and optionally log (single place for exception logging)
+    response = exception_handler(exc, context)
+    if response is None:
+        logger.exception("Unhandled exception in API view: %s", exc)
+    return response
 
 
 def get_message(code):
-    return settings.ERROR_MESSAGES.get(code, {
-        "message": "Something went wrong"
-    })
+    return get_error(code) or {"message": "Something went wrong", "httpStatus": 500}
 
 
 def error_response(code, error=None):
+    """Common error response; use api_response() for codes from project_messages."""
     msg = get_message(code)
-
-    return Response(
-        {
-            "success": False,
-            "code": code,
-            "message": msg.get("message", "Error"),
-            "description": msg.get("description", ""),
-            "errors": str(error)
-        },
-        status=msg.get("httpStatus", 500)
-    )
+    payload = {
+        "success": False,
+        "code": code,
+        "message": msg.get("message", "Error"),
+        "data": {},
+    }
+    if error is not None:
+        payload["errors"] = str(error) if not isinstance(error, dict) else error
+    return Response(payload, status=msg.get("httpStatus", 500))

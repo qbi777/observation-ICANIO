@@ -1,17 +1,17 @@
 from django.db.models import Q
 from math import ceil
-from pulse_app.models import Project
+from pulse_app.model import Project
 from pulse_app.serializers.project_hub_serializer import ProjectHubSerializer
 
 
-def get_projects_hub_service(request, org_id):
-
-    body = request.data
-
+def get_projects_hub_service(body, org_id):
+    """
+    Business logic for projects hub list. Accepts only required data (body dict, org_id).
+    body: dict with optional keys: page, page_size, filter (search, client_id, project_id, status_id).
+    """
     page = int(body.get("page", 1))
     page_size = int(body.get("page_size", 10))
-
-    filters = body.get("filter", {})
+    filters = body.get("filter") or {}
 
     search = filters.get("search")
     client_id = filters.get("client_id")

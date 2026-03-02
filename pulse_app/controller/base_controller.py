@@ -4,11 +4,9 @@
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
-from .auth_controller import login
-from .sso_controller import google_sso_login
-from .seed_controller import seed_master_data
-from pulse_app.controller.user_controller import list_users
-from .user_seed_controller import seed_delivery_managers
+from .auth_controller import login, google_sso_login
+from .seed import seed_master_data
+from pulse_app.controller.user_controller import list_users, seed_delivery_managers, seed_employees
 
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
@@ -22,11 +20,13 @@ from .dropdown_controller import (
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
-from .client_controller import create_client
-from .client_list_controller import list_clients
-from .client_view_controller import view_client
-from .client_update_controller import update_client
-from .client_delete_controller import delete_client
+from .client_controller import (
+    create_client,
+    list_clients,
+    view_client,
+    update_client,
+    delete_client,
+)
 
 # ── Region / Role ─────────────────────────────────────────────────────────────
 from .region_controller import list_regions
@@ -42,22 +42,29 @@ from .project_controller import (
     get_projects_hub,
     get_project_dropdown,
     get_org_project_dropdown,
-)
-from .employee_seed_controller import seed_employees
-# ── Resource Allocation ───────────────────────────────────────────────────────
-from .resource_allocation_controller import (
+    add_or_update_reviewer,
+    get_add_reviewer,
     get_project_resource_allocation_detail,
     save_resource_allocation,
     extend_resource_allocation,
+    get_project_consolidation,
+    get_org_consolidation,
+    get_project_execution,
+    create_or_update_project_execution_review,
+    update_project_execution_review,
+    create_project_execution_category,
+    update_project_execution_category,
+    delete_project_execution_category,
+    create_project_execution_outcome,
+    update_project_execution_outcome,
+    delete_project_execution_outcome,
+    create_project_execution_sub_outcome,
+    update_project_execution_sub_outcome,
+    delete_project_execution_sub_outcome,
 )
-
 # ── People Dropdowns ──────────────────────────────────────────────────────────
 from .tech_lead_controller import tech_lead
 from .devops_controller import devops_dropdown
-
-# ── Project Reviewer ──────────────────────────────────────────────────────────
-from .project_reviewer_controller import add_or_update_reviewer
-from .view_project_reviewer import get_add_reviewer
 
 # ── User / Profile ────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import (
@@ -77,8 +84,8 @@ from .tech_weightage_controller import (
     delete_tech_weightage,
 )
 
-# ── Tech Execution — Master CRUD + GET ───────────────────────────────────────
-from .tech_execution_master_controller import (
+# ── Tech Execution ───────────────────────────────────────────────────────────
+from .tech_execution_controller import (
     create_tech_execution_master_category,
     create_tech_execution_master_metric,
     update_tech_execution_master_category,
@@ -87,60 +94,32 @@ from .tech_execution_master_controller import (
     delete_tech_execution_master_metric,
     delete_tech_execution_project_review,
     get_project_tech_execution,
-)
-
-# ── Tech Execution — Review POST (no review_id) + PUT (by review_id) ─────────
-from .tech_execution_project_review_controller import (
     create_or_update_tech_execution_review,
     update_tech_execution_project_review,
 )
 
-# ── Project Execution — Master CRUD ───────────────────────────────────────────
-from .get_project_execution import (
-    create_project_execution_category,
-    update_project_execution_category,
-    delete_project_execution_category,
-    create_project_execution_outcome,
-    update_project_execution_outcome,
-    delete_project_execution_outcome,
-    create_project_execution_sub_outcome,
-    update_project_execution_sub_outcome,
-    delete_project_execution_sub_outcome,
-)
-
-# ── Project Execution — GET + Review POST/PUT ─────────────────────────────────
-from .get_project_execution import get_project_execution
-from .get_project_execution import (
-    create_or_update_project_execution_review,
-    update_project_execution_review,
-)
-
-# ── DevOps — Master CRUD ──────────────────────────────────────────────────────
-from .get_devops_execution import (
+# ── DevOps ────────────────────────────────────────────────────────────────────
+from .devops_controller import (
+    devops_dropdown,
+    get_devops_execution,
     create_devops_checklist,
     update_devops_checklist,
     delete_devops_checklist,
     delete_devops_review,
-)
-
-# ── DevOps — GET + Review POST/PUT ────────────────────────────────────────────
-from .get_devops_execution import get_devops_execution
-from .get_devops_execution import (
     create_or_update_devops_execution_review,
     update_devops_execution_review,
+    migrate_devops_audit_items,
 )
 
-# ── Sync ──────────────────────────────────────────────────────────────────────
-from pulse_app.controller.sync_tech_execution import sync_tech_execution
-from pulse_app.controller.sync_project_execution import sync_project_execution
-from pulse_app.controller.sync_devops_execution import sync_devops_execution
+# ── Seed (CSV sync + master/review clear from seed folder) ──────────────────────
+from .seed import (
+    sync_tech_execution,
+    sync_project_execution,
+    sync_devops_execution,
+    clear_master_data,
+    clear_review_data,
+)
 
-# ── Admin Clear + Migrate ─────────────────────────────────────────────────────
-from pulse_app.controller.sync_master_delete import clear_master_data, clear_review_data
-from pulse_app.controller.get_devops_execution import migrate_devops_audit_items
-
-# ── Consolidation ─────────────────────────────────────────────────────────────
-from pulse_app.controller.get_consolidation import get_project_consolidation, get_org_consolidation
 
 
 # =============================================================================
@@ -277,10 +256,10 @@ urlpatterns = [
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops-execution-review/<uuid:review_id>",
          update_devops_execution_review, name="update-devops-execution-review"),
 
-    # ── Sync ──────────────────────────────────────────────────────────────────
-    path("sync/tech-execution",    sync_tech_execution,    name="sync-tech-execution"),
-    path("sync/project-execution", sync_project_execution, name="sync-project-execution"),
-    path("sync/devops-execution",  sync_devops_execution,  name="sync-devops-execution"),
+    # ── Seed (CSV sync endpoints) ─────────────────────────────────────────────
+    path("seed/tech-execution",    sync_tech_execution,    name="seed-tech-execution"),
+    path("seed/project-execution", sync_project_execution, name="seed-project-execution"),
+    path("seed/devops-execution",  sync_devops_execution,  name="seed-devops-execution"),
 
     # ── Admin ─────────────────────────────────────────────────────────────────
     path("admin/clear-master-data",          clear_master_data,           name="clear-master-data"),
