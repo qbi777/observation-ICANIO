@@ -181,6 +181,110 @@ class EducationProfileSerializer(serializers.Serializer):
     colleges = CollegeSerializer(many=True)
     
 
+# ─────────────────────────────────────────────────────────────
+#  UNIFIED USER SERIALIZERS
+# ─────────────────────────────────────────────────────────────
+
+# ── Personal ──────────────────────────────────────────────────
+
+class UserPersonalSerializer(serializers.Serializer):
+    """Used inside unified POST/PUT for personal section."""
+    employee_id       = serializers.CharField(required=False, allow_blank=True)
+    first_name        = serializers.CharField(required=False)
+    last_name         = serializers.CharField(required=False)
+    email             = serializers.EmailField(required=False)
+    phone_number      = serializers.CharField(required=False, allow_blank=True)
+    date_of_birth     = serializers.DateField(required=False, allow_null=True)
+    gender            = serializers.CharField(required=False, allow_blank=True)
+    department_id     = serializers.UUIDField(required=False, allow_null=True)
+    designation_id    = serializers.UUIDField(required=False, allow_null=True)
+    role_id           = serializers.UUIDField(required=False, allow_null=True)
+    reporting_to      = serializers.UUIDField(required=False, allow_null=True)
+    reporting_allowed = serializers.BooleanField(required=False)
+
+    def validate_email(self, value):
+        """Only check uniqueness on create (no instance means new user)."""
+        instance_user_id = self.context.get("user_id")
+        qs = User.objects.filter(email=value)
+        if instance_user_id:
+            qs = qs.exclude(id=instance_user_id)
+        if qs.exists():
+            raise serializers.ValidationError("User with this email already exists.")
+        return value
+
+
+# ── Education ─────────────────────────────────────────────────
+
+class UnifiedSchoolSerializer(serializers.Serializer):
+    id           = serializers.UUIDField(required=False, allow_null=True)   # present on update
+    school_name  = serializers.CharField()
+    passing_year = serializers.IntegerField()
+    marks        = serializers.DecimalField(max_digits=10, decimal_places=2)
+    percentage   = serializers.DecimalField(max_digits=5,  decimal_places=2)
+
+class UnifiedCollegeSerializer(serializers.Serializer):
+    id                     = serializers.UUIDField(required=False, allow_null=True)
+    college_name           = serializers.CharField()
+    university_id          = serializers.UUIDField(required=False, allow_null=True)
+    custom_university_name = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    degree_id              = serializers.UUIDField(required=False, allow_null=True)
+    custom_degree_name     = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    passing_year           = serializers.IntegerField()
+    marks                  = serializers.DecimalField(max_digits=10, decimal_places=2, required=False, allow_null=True)
+    percentage             = serializers.DecimalField(max_digits=5,  decimal_places=2)
+
+    def validate(self, data):
+        if not data.get("university_id") and not data.get("custom_university_name"):
+            raise serializers.ValidationError("Provide university_id or custom_university_name.")
+        if not data.get("degree_id") and not data.get("custom_degree_name"):
+            raise serializers.ValidationError("Provide degree_id or custom_degree_name.")
+        return data
+
+class UserEducationSerializer(serializers.Serializer):
+    """Used inside unified POST/PUT for education section."""
+    schools  = UnifiedSchoolSerializer(many=True, required=False, default=list)
+    colleges = UnifiedCollegeSerializer(many=True, required=False, default=list)
+
+
+# ── Skill ─────────────────────────────────────────────────────
+
+class UnifiedCertificationSerializer(serializers.Serializer):
+    id                 = serializers.UUIDField(required=False, allow_null=True)
+    certification_name = serializers.CharField()
+    year_of_completion = serializers.IntegerField()
+
+class UserSkillSerializer(serializers.Serializer):
+    """Used inside unified POST/PUT for skill section."""
+    primary_skill     = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    primary_skill_exp = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
+    secondary_skill   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    other_skills      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    total_experience  = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
+    current_role      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    profile_summary   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    linkedin_url      = serializers.URLField(required=False, allow_blank=True, allow_null=True)
+    github_url        = serializers.URLField(required=False, allow_blank=True, allow_null=True)
+    other_profile_url = serializers.URLField(required=False, allow_blank=True, allow_null=True)
+    certifications    = UnifiedCertificationSerializer(many=True, required=False, default=list)
+
+
+# ── Root unified serializer ───────────────────────────────────
+
+class UnifiedUserSerializer(serializers.Serializer):
+    """
+    Root serializer for POST /user and PUT /user/{id}.
+    All three sections are optional — send only what you have.
+    """
+    personal  = UserPersonalSerializer(required=False)
+    education = UserEducationSerializer(required=False)
+    skill     = UserSkillSerializer(required=False)
+
+    def validate(self, data):
+        if not data:
+            raise serializers.ValidationError("At least one section (personal, education, skill) must be provided.")
+        return data
+    
+
 class VerifyActivationSerializer(serializers.Serializer):
     uid = serializers.CharField(required=True)
     token = serializers.CharField(required=True)
@@ -194,3 +298,21 @@ class SetPasswordSerializer(serializers.Serializer):
         if len(value) < 8:
             raise serializers.ValidationError("Password must be at least 8 characters.")
         return value
+    
+class CertificationSerializer(serializers.Serializer):
+    certification_name = serializers.CharField()
+    year_of_completion = serializers.IntegerField()
+
+
+class SkillProfileSerializer(serializers.Serializer):
+    primary_skill     = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    primary_skill_exp = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
+    secondary_skill   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    other_skills      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    total_experience  = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
+    current_role      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    profile_summary   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    linkedin_url      = serializers.URLField(required=False, allow_blank=True, allow_null=True)
+    github_url        = serializers.URLField(required=False, allow_blank=True, allow_null=True)
+    other_profile_url = serializers.URLField(required=False, allow_blank=True, allow_null=True)
+    certifications    = CertificationSerializer(many=True, required=False, default=list)
