@@ -143,6 +143,9 @@ from pulse_app.controller.get_devops_execution import migrate_devops_audit_items
 from pulse_app.controller.get_consolidation import get_project_consolidation, get_org_consolidation
 
 
+#from pulse_app.controller.user_controller import create_skill_profile, get_skill_profile
+from pulse_app.controller.user_controller import create_user, get_user, update_user, delete_user
+
 # =============================================================================
 # URL PATTERNS — one clean list, no duplicates
 # =============================================================================
@@ -202,12 +205,23 @@ urlpatterns = [
     path("project/<uuid:project_id>/view-add-reviewer",  get_add_reviewer,       name="get_add_reviewer"),
 
     # ── User / Profile ────────────────────────────────────────────────────────
+    
+
+    # ── Unified User CRUD ──────────────────────────────────────────
+    path("org/<uuid:org_id>/user/create",                create_user,   name="create_user"),
+    path("org/<uuid:org_id>/user/<uuid:user_id>/get", get_user,      name="get_user"),
+    path("org/<uuid:org_id>/user/<uuid:user_id>/update", update_user,   name="update_user"),   # PUT
+    path("org/<uuid:org_id>/user/<uuid:user_id>/delete", delete_user,   name="delete_user"),   # DELETE
+
     path("org/<uuid:org_id>/departments-designations/dropdown", dept_desig,               name="departments_designations_dropdown"),
     path("org/<uuid:org_id>/reporting-to/dropdown",             reporting_to,             name="reporting_to_dropdown"),
     path("org/<uuid:org_id>/personal-profile",                  create_personal_profile,  name="create_personal_profile"),
     path("universities/dropdown",                               university_dropdown,      name="university-dropdown"),
     path("degrees/dropdown",                                    degree_dropdown,          name="degree-dropdown"),
     path("org/<org_id>/educational-profile",                    create_education_profile, name="educational_profile"),
+    
+    #path("org/<uuid:org_id>/skill-profile",              create_skill_profile, name="create_skill_profile"),
+    #path("org/<uuid:org_id>/skill-profile/<uuid:user_id>", get_skill_profile,   name="get_skill_profile"),
 
     # ── Tech Weightage Dropdown ───────────────────────────────────────────────
     path("org/<uuid:org_id>/tech-weightage",                                                  list_tech_weightage,   name="list-tech-weightage"),

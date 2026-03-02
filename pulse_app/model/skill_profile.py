@@ -21,23 +21,33 @@ class SkillSet(models.Model):
     )
     
     # Skills - storing as text fields
-    primary_skills = models.TextField(
-        null=True,
-        blank=True,
-        help_text="Primary skills (comma-separated or JSON)"
+    # Inside SkillSet model, replace/extend the skills section:
+
+    primary_skill = models.CharField(
+        max_length=255,
+        null=True, blank=True,
+        help_text="Primary skill name"
     )
-    
-    secondary_skills = models.TextField(
-        null=True,
-        blank=True,
-        help_text="Secondary skills (comma-separated or JSON)"
+    primary_skill_exp = models.DecimalField(
+        max_digits=4, decimal_places=1,
+        null=True, blank=True,
+        help_text="Years of experience in primary skill"
     )
-    
-    other_skills = models.TextField(
-        null=True,
-        blank=True,
-        help_text="Other skills (comma-separated or JSON)"
+    secondary_skills = models.TextField(null=True, blank=True)
+    other_skills     = models.TextField(null=True, blank=True)
+
+    # Experience section
+    total_experience = models.DecimalField(
+        max_digits=4, decimal_places=1,
+        null=True, blank=True
     )
+    current_role     = models.CharField(max_length=255, null=True, blank=True)
+    profile_summary  = models.TextField(null=True, blank=True)
+
+    # Profile links
+    linkedin_url      = models.URLField(max_length=500, null=True, blank=True)
+    github_url        = models.URLField(max_length=500, null=True, blank=True)
+    other_profile_url = models.URLField(max_length=500, null=True, blank=True)
     
     # Audit Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
