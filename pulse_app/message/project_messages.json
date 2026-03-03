@@ -2,32 +2,84 @@
   "PROJECT_CREATED_SUCCESS": "Project created successfully",
   "PROJECT_CREATE_FAILED": "Project creation failed",
   "PROJECT_VALIDATION_ERROR": "Invalid project data",
-
   "PROJECT-001": {
     "httpStatus": 201,
     "type": "SUCCESS",
     "message": "Project created successfully",
     "description": "Project master record created"
   },
+  "PROJECT-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project details fetched successfully",
+    "description": "Project details fetched successfully"
+  },
+  "PROJECT-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project updated successfully",
+    "description": "Project updated successfully"
+  },
   "PROJECT-004": {
-    "httpStatus": 400,
-    "type": "ERROR",
-    "message": "Validation error",
-    "description": "Invalid project data"
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project deleted successfully",
+    "description": "Project deleted successfully"
   },
-  "PROJECT-VALIDATION-ERROR": {
-    "httpStatus": 400,
-    "type": "ERROR",
-    "message": "Validation error",
-    "description": "Project name already exists or invalid data"
-  },
-  "PROJECT-ERROR": {
+  "PROJECT-005": {
     "httpStatus": 500,
     "type": "ERROR",
     "message": "Something went wrong",
     "description": "Unexpected server error"
   },
-
+  "PROJECT-NOT-FOUND": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Project not found",
+    "description": "No project found for the given ID"
+  },
+  "REVIEWER-CREATED": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Reviewer assigned successfully",
+    "description": "Project reviewer created"
+  },
+  "REVIEWER-UPDATED": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Reviewer updated successfully",
+    "description": "Project reviewer updated"
+  },
+  "REVIEWER-NOT-FOUND": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Reviewer user not found",
+    "description": "One or more reviewer users could not be found"
+  },
+  "USER-NOT-FOUND": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "User not found",
+    "description": "No user found for the given ID"
+  },
+  "RESOURCE-ALLOCATION-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid resource allocation data",
+    "description": "Validation failed on resource allocation payload"
+  },
+  "ORGANISATION_NOT_FOUND": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Organisation not found",
+    "description": "No active organisation found"
+  },
+  "DEVOPS-MIGRATE-ERROR": {
+    "httpStatus": 403,
+    "type": "ERROR",
+    "message": "Migration not confirmed",
+    "description": "Add header X-Confirm-Delete: yes to confirm this migration"
+  },
   "TECH-CATEGORY-001": {
     "httpStatus": 201,
     "type": "SUCCESS",
@@ -58,7 +110,6 @@
     "message": "Something went wrong with the category",
     "description": "Unexpected server error"
   },
-
   "TECH-METRIC-001": {
     "httpStatus": 201,
     "type": "SUCCESS",
@@ -95,7 +146,6 @@
     "message": "Something went wrong with the metric",
     "description": "Unexpected server error"
   },
-
   "TECH-REVIEW-001": {
     "httpStatus": 201,
     "type": "SUCCESS",
@@ -120,153 +170,244 @@
     "message": "Something went wrong with the review",
     "description": "Unexpected server error"
   },
-  
-    "PROJECT-EXECUTION-REVIEW-002": {
-      "httpStatus": 200,
-      "type": "SUCCESS",
-      "message": "Project Execution Review updated successfully",
-      "description": "Review status and score saved"
-    },
-    "PROJECT-EXECUTION-REVIEW-ERROR": {
-      "httpStatus": 400,
-      "type": "ERROR",
-      "message": "Invalid review data",
-      "description": "status must be yes or no"
-    },
-    "DEVOPS-REVIEW-002": {
-      "httpStatus": 200,
-      "type": "SUCCESS",
-      "message": "DevOps Execution Review updated successfully",
-      "description": "Review status and score saved"
-    },
-    "DEVOPS-REVIEW-ERROR": {
-      "httpStatus": 400,
-      "type": "ERROR",
-      "message": "Invalid review data",
-      "description": "status must be Yes or No"
-    },
-
-    
-      "PE-CATEGORY-001": { "httpStatus": 201, "type": "SUCCESS", "message": "Project Execution Category created successfully", "description": "Category created" },
-      "PE-CATEGORY-002": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Category updated successfully", "description": "Category updated" },
-      "PE-CATEGORY-003": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Category deleted successfully", "description": "Category soft deleted" },
-      "PE-CATEGORY-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Category already exists", "description": "A category with this name already exists" },
-      "PE-CATEGORY-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the category", "description": "Unexpected server error" },
-    
-      "PE-OUTCOME-001": { "httpStatus": 201, "type": "SUCCESS", "message": "Project Execution Outcome created successfully", "description": "Outcome created" },
-      "PE-OUTCOME-002": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Outcome updated successfully", "description": "Outcome updated" },
-      "PE-OUTCOME-003": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Outcome deleted successfully", "description": "Outcome soft deleted" },
-      "PE-OUTCOME-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Outcome already exists", "description": "An outcome with this name already exists under this category" },
-      "PE-OUTCOME-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the outcome", "description": "Unexpected server error" },
-    
-      "PE-SUB-OUTCOME-001": { "httpStatus": 201, "type": "SUCCESS", "message": "Project Execution Sub-Outcome created successfully", "description": "Sub-outcome created" },
-      "PE-SUB-OUTCOME-002": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Sub-Outcome updated successfully", "description": "Sub-outcome updated" },
-      "PE-SUB-OUTCOME-003": { "httpStatus": 200, "type": "SUCCESS", "message": "Project Execution Sub-Outcome deleted successfully", "description": "Sub-outcome soft deleted" },
-      "PE-SUB-OUTCOME-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Sub-outcome already exists", "description": "A sub-outcome with this name already exists under this outcome" },
-      "PE-SUB-OUTCOME-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the sub-outcome", "description": "Unexpected server error" },
-    
-      "DEVOPS-CHECKLIST-001": { "httpStatus": 201, "type": "SUCCESS", "message": "DevOps Checklist created successfully", "description": "Checklist created" },
-      "DEVOPS-CHECKLIST-002": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Checklist updated successfully", "description": "Checklist updated" },
-      "DEVOPS-CHECKLIST-003": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Checklist deleted successfully", "description": "Checklist soft deleted" },
-      "DEVOPS-CHECKLIST-DUPLICATE": { "httpStatus": 409, "type": "ERROR", "message": "Checklist already exists", "description": "A checklist with this name already exists" },
-      "DEVOPS-CHECKLIST-ERROR": { "httpStatus": 500, "type": "ERROR", "message": "Something went wrong with the checklist", "description": "Unexpected server error" },
-    
-      "DEVOPS-REVIEW-003": { "httpStatus": 200, "type": "SUCCESS", "message": "DevOps Review deleted successfully", "description": "Review deleted" },
-
-
-      
-        "PE-REVIEW-001": {
-          "httpStatus": 201,
-          "type": "SUCCESS",
-          "message": "Project Execution Review saved successfully",
-          "description": "Review created or updated with score calculated"
-        },
-        "PE-REVIEW-002": {
-          "httpStatus": 200,
-          "type": "SUCCESS",
-          "message": "Project Execution Review updated successfully",
-          "description": "Review status and score updated"
-        },
-        "PE-REVIEW-ERROR": {
-          "httpStatus": 400,
-          "type": "ERROR",
-          "message": "Invalid review data",
-          "description": "status must be yes or no"
-        },
-        "DEVOPS-REVIEW-001": {
-          "httpStatus": 201,
-          "type": "SUCCESS",
-          "message": "DevOps Execution Review saved successfully",
-          "description": "Review created or updated with score calculated"
-        },
-        "DEVOPS-REVIEW-002": {
-          "httpStatus": 200,
-          "type": "SUCCESS",
-          "message": "DevOps Execution Review updated successfully",
-          "description": "Review status and score updated"
-        },
-        "DEVOPS-REVIEW-ERROR": {
-          "httpStatus": 400,
-          "type": "ERROR",
-          "message": "Invalid review data",
-          "description": "status must be Yes or No"
-        },
-        "TECH-WEIGHTAGE-LIST": {
-          "httpStatus": 200,
-          "type": "SUCCESS",
-          "message": "Tech Weightage list fetched successfully",
-          "description": "Returns all weightage options for the org"
-        },
-        "TECH-WEIGHTAGE-001": {
-          "httpStatus": 201,
-          "type": "SUCCESS",
-          "message": "Tech Weightage created successfully",
-          "description": "New weightage entry created"
-        },
-        "TECH-WEIGHTAGE-002": {
-          "httpStatus": 200,
-          "type": "SUCCESS",
-          "message": "Tech Weightage updated successfully",
-          "description": "Weightage label updated"
-        },
-        "TECH-WEIGHTAGE-003": {
-          "httpStatus": 200,
-          "type": "SUCCESS",
-          "message": "Tech Weightage deleted successfully",
-          "description": "Weightage soft deleted"
-        },
-        "TECH-WEIGHTAGE-DUPLICATE": {
-          "httpStatus": 409,
-          "type": "ERROR",
-          "message": "Weightage value already exists",
-          "description": "A weightage with this value already exists for this org"
-        },
-        "TECH-WEIGHTAGE-ERROR": {
-          "httpStatus": 400,
-          "type": "ERROR",
-          "message": "Invalid weightage data",
-          "description": "Validation error on weightage request"
-        },
-        "TECH-REVIEW-001": {
-          "httpStatus": 201,
-          "type": "SUCCESS",
-          "message": "Tech Execution Review saved successfully",
-          "description": "Review created or updated with score_percentage calculated"
-        },
-        "TECH-REVIEW-002": {
-          "httpStatus": 200,
-          "type": "SUCCESS",
-          "message": "Tech Execution Review updated successfully",
-          "description": "Review updated, score_percentage recalculated"
-        },
-        "TECH-REVIEW-ERROR": {
-          "httpStatus": 400,
-          "type": "ERROR",
-          "message": "Invalid review data",
-          "description": "Missing required field or invalid weightage id"
-        }
-      
-    
-  
+  "PROJECT-EXECUTION-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Review updated successfully",
+    "description": "Review status and score saved"
+  },
+  "PROJECT-EXECUTION-REVIEW-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid review data",
+    "description": "status must be yes or no"
+  },
+  "DEVOPS-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps Execution Review updated successfully",
+    "description": "Review status and score saved"
+  },
+  "DEVOPS-REVIEW-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid review data",
+    "description": "status must be Yes or No"
+  },
+  "PE-CATEGORY-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project Execution Category created successfully",
+    "description": "Category created"
+  },
+  "PE-CATEGORY-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Category updated successfully",
+    "description": "Category updated"
+  },
+  "PE-CATEGORY-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Category deleted successfully",
+    "description": "Category soft deleted"
+  },
+  "PE-CATEGORY-DUPLICATE": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Category already exists",
+    "description": "A category with this name already exists"
+  },
+  "PE-CATEGORY-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong with the category",
+    "description": "Unexpected server error"
+  },
+  "PE-OUTCOME-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project Execution Outcome created successfully",
+    "description": "Outcome created"
+  },
+  "PE-OUTCOME-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Outcome updated successfully",
+    "description": "Outcome updated"
+  },
+  "PE-OUTCOME-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Outcome deleted successfully",
+    "description": "Outcome soft deleted"
+  },
+  "PE-OUTCOME-DUPLICATE": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Outcome already exists",
+    "description": "An outcome with this name already exists under this category"
+  },
+  "PE-OUTCOME-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong with the outcome",
+    "description": "Unexpected server error"
+  },
+  "PE-SUB-OUTCOME-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project Execution Sub-Outcome created successfully",
+    "description": "Sub-outcome created"
+  },
+  "PE-SUB-OUTCOME-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Sub-Outcome updated successfully",
+    "description": "Sub-outcome updated"
+  },
+  "PE-SUB-OUTCOME-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Sub-Outcome deleted successfully",
+    "description": "Sub-outcome soft deleted"
+  },
+  "PE-SUB-OUTCOME-DUPLICATE": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Sub-outcome already exists",
+    "description": "A sub-outcome with this name already exists under this outcome"
+  },
+  "PE-SUB-OUTCOME-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong with the sub-outcome",
+    "description": "Unexpected server error"
+  },
+  "DEVOPS-CHECKLIST-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "DevOps Checklist created successfully",
+    "description": "Checklist created"
+  },
+  "DEVOPS-CHECKLIST-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps Checklist updated successfully",
+    "description": "Checklist updated"
+  },
+  "DEVOPS-CHECKLIST-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps Checklist deleted successfully",
+    "description": "Checklist soft deleted"
+  },
+  "DEVOPS-CHECKLIST-DUPLICATE": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Checklist already exists",
+    "description": "A checklist with this name already exists"
+  },
+  "DEVOPS-CHECKLIST-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong with the checklist",
+    "description": "Unexpected server error"
+  },
+  "DEVOPS-REVIEW-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps Review deleted successfully",
+    "description": "Review deleted"
+  },
+  "PE-REVIEW-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project Execution Review saved successfully",
+    "description": "Review created or updated with score calculated"
+  },
+  "PE-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project Execution Review updated successfully",
+    "description": "Review status and score updated"
+  },
+  "PE-REVIEW-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid review data",
+    "description": "status must be yes or no"
+  },
+  "DEVOPS-REVIEW-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "DevOps Execution Review saved successfully",
+    "description": "Review created or updated with score calculated"
+  },
+  "DEVOPS-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps Execution Review updated successfully",
+    "description": "Review status and score updated"
+  },
+  "DEVOPS-REVIEW-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid review data",
+    "description": "status must be Yes or No"
+  },
+  "TECH-WEIGHTAGE-LIST": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Weightage list fetched successfully",
+    "description": "Returns all weightage options for the org"
+  },
+  "TECH-WEIGHTAGE-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech Weightage created successfully",
+    "description": "New weightage entry created"
+  },
+  "TECH-WEIGHTAGE-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Weightage updated successfully",
+    "description": "Weightage label updated"
+  },
+  "TECH-WEIGHTAGE-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Weightage deleted successfully",
+    "description": "Weightage soft deleted"
+  },
+  "TECH-WEIGHTAGE-DUPLICATE": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Weightage value already exists",
+    "description": "A weightage with this value already exists for this org"
+  },
+  "TECH-WEIGHTAGE-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid weightage data",
+    "description": "Validation error on weightage request"
+  },
+  "TECH-REVIEW-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech Execution Review saved successfully",
+    "description": "Review created or updated with score_percentage calculated"
+  },
+  "TECH-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech Execution Review updated successfully",
+    "description": "Review updated, score_percentage recalculated"
+  },
+  "TECH-REVIEW-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid review data",
+    "description": "Missing required field or invalid weightage id"
+  }
 }
-

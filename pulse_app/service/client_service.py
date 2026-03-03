@@ -2,6 +2,7 @@
 Client service: all client-related business logic and DB access.
 Controllers only validate and call these methods; no request/Response here.
 """
+import logging
 from math import ceil
 
 from django.db.models import Q, Count
@@ -11,6 +12,8 @@ from pulse_app.model.user import User
 from pulse_app.model.region import Region
 from pulse_app.model.organisation import Organisation
 from pulse_app.utils.exception_handler import AppException
+
+logger = logging.getLogger(__name__)
 
 
 class ClientService:
@@ -104,7 +107,8 @@ class ClientService:
     @staticmethod
     def get_client_detail(client_id):
         """
-        Get a single client by id. Returns dict suitable for response or None if not found.
+        Get a single client by id. Returns dict suitable for response.
+        Raises AppException if not found.
         """
         client = (
             Client.objects.filter(
@@ -117,7 +121,7 @@ class ClientService:
             .first()
         )
         if not client:
-            return None
+            raise AppException("CLIENT-NOT-FOUND")
         return {
             "id": client.id,
             "name": client.name,
@@ -142,7 +146,8 @@ class ClientService:
     @staticmethod
     def update_client(client_id, org_id, validated_data, updated_by_id):
         """
-        Update a client. Returns updated Client instance or None if not found.
+        Update a client. Returns updated Client instance.
+        Raises AppException if not found.
         Resolves region and managed_by UUIDs to model instances.
         """
         client = Client.objects.filter(
@@ -152,7 +157,7 @@ class ClientService:
             is_active=True,
         ).first()
         if not client:
-            return None
+            raise AppException("CLIENT-NOT-FOUND")
 
         data = dict(validated_data)
         update_fields = list(data.keys())

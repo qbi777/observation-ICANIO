@@ -7,6 +7,36 @@
     "message": "Client created successfully",
     "description": "Client master record created"
   },
+  "CLIENT-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Clients fetched successfully",
+    "description": "Paginated list of clients returned"
+  },
+  "CLIENT-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Client details fetched successfully",
+    "description": "Client detail returned"
+  },
+  "CLIENT-UPDATE-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Client updated successfully",
+    "description": "Client record updated"
+  },
+  "CLIENT-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Client deleted successfully",
+    "description": "Client soft deleted"
+  },
+  "CLIENT-NOT-FOUND": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Client not found",
+    "description": "No client found for the given ID"
+  },
   "CLIENT-004": {
     "httpStatus": 400,
     "type": "ERROR",

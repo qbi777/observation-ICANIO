@@ -41,6 +41,24 @@
     "message": "Failed to process user",
     "description": "An unexpected server error occurred."
   },
+  "USER-NOT-FOUND": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "User not found",
+    "description": "No user found for the given ID"
+  },
+  "USER-DROPDOWN-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Data fetched successfully",
+    "description": "Dropdown list returned successfully"
+  },
+  "PROJECT-DROPDOWN-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Data fetched successfully",
+    "description": "Project dropdown list returned successfully"
+  },
   "DEGREE-001": {
     "httpStatus": 200,
     "type": "SUCCESS",
@@ -84,10 +102,10 @@
     "description": "An unexpected error occurred while saving the education profile."
   },
   "SKILL-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Skill profile saved successfully",
-  "description": "The skill and experience details were saved successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Skill profile saved successfully",
+    "description": "The skill and experience details were saved successfully."
   },
   "SKILL-002": {
     "httpStatus": 400,
@@ -107,8 +125,6 @@
     "message": "Skill profile fetched successfully",
     "description": "The skill profile was retrieved successfully."
   },
-
-
   "PP-001": {
     "httpStatus": 201,
     "type": "SUCCESS",

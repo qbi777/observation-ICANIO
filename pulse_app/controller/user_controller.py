@@ -1,14 +1,15 @@
 """
-User controller: HTTP only — validate request, call service, return response.
+pulse_app/controller/user_controller.py
+
+Thin HTTP layer for user endpoints.
+All business/DB logic lives in the service layer.
+AppException raised in services is caught by custom_exception_handler.
 """
 import logging
 
-from rest_framework import status
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.response import Response
-
-from django.conf import settings
 
 from pulse_app.serializers.user_serializer import (
     PersonalProfileCreateSerializer,
@@ -17,6 +18,7 @@ from pulse_app.serializers.user_serializer import (
     EducationProfileSerializer,
     VerifyActivationSerializer,
     SetPasswordSerializer,
+    UnifiedUserSerializer,
 )
 from pulse_app.serializers.user_request_serializers import (
     ListUsersRequestSerializer,
@@ -26,14 +28,122 @@ from pulse_app.service.user_service import invite_user, verify_activation, set_p
 from pulse_app.service.user_profile_service import UserProfileService
 from pulse_app.service.user_seed_service import UserSeedService
 from pulse_app.service.employee_seed_service import EmployeeSeedService
+from pulse_app.service.unified_user_service import UnifiedUserService
 from pulse_app.utils.verification import verify_secret_key
-from pulse_app.utils.exception_handler import success_response, error_response
+from pulse_app.utils.exception_handler import (
+    AppException,
+    success_response,
+    error_response,
+    validation_error_response,
+    api_response,
+)
 
 logger = logging.getLogger(__name__)
 
-VALIDATION_FAILED = "Validation failed"
+
+# ═══════════════════════════════════════════════════════════════
+#  UNIFIED USER CRUD
+# ═══════════════════════════════════════════════════════════════
+
+@extend_schema(
+    summary="Create User",
+    description=(
+        "Create a user with any combination of sections (personal, education, skill). "
+        "personal.email is required. Each section is optional — send only what you have."
+    ),
+    request=UnifiedUserSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def create_user(request, org_id):
+    """Validate body → delegate to UnifiedUserService.create_user → return response."""
+    serializer = UnifiedUserSerializer(data=request.data, context={"request": request})
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info("create_user called org=%s by user=%s", org_id, request.user.id)
+    data = UnifiedUserService.create_user(org_id, serializer.validated_data, request.user)
+    return success_response("USER-001", data)
 
 
+@extend_schema(
+    summary="Get User",
+    description="Fetch full user profile — personal + education + skill in one response.",
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_user(request, org_id, user_id):
+    """Delegate to UnifiedUserService.get_user — raises AppException if not found."""
+    logger.info("get_user called user_id=%s org=%s", user_id, org_id)
+    data = UnifiedUserService.get_user(org_id, user_id)
+    return success_response("USER-002", data)
+
+
+@extend_schema(
+    summary="Update User",
+    description="Update all sections. Send only the sections you want to update. Education is fully replaced when sent.",
+    request=UnifiedUserSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["PUT"])
+@permission_classes([IsAuthenticated])
+def update_user(request, org_id, user_id):
+    """Validate body → delegate to UnifiedUserService.update_user → return response."""
+    serializer = UnifiedUserSerializer(
+        data=request.data, context={"request": request, "user_id": user_id}
+    )
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info("update_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
+    data = UnifiedUserService.update_user(org_id, user_id, serializer.validated_data, request.user)
+    return success_response("USER-003", data)
+
+
+@extend_schema(
+    summary="Delete User",
+    description="Soft-delete a user by setting is_deleted=True.",
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_user(request, org_id, user_id):
+    """Delegate to UnifiedUserService.delete_user — raises AppException if not found."""
+    logger.info("delete_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
+    data = UnifiedUserService.delete_user(org_id, user_id, request.user)
+    return success_response("USER-004", data)
+
+
+# ═══════════════════════════════════════════════════════════════
+#  USER PROFILE — PERSONAL / EDUCATION / DROPDOWN
+# ═══════════════════════════════════════════════════════════════
+
+@extend_schema(
+    summary="Create Personal Profile",
+    description="Create a personal profile for an existing user in the organisation.",
+    request=PersonalProfileCreateSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_personal_profile(request, org_id):
@@ -41,120 +151,157 @@ def create_personal_profile(request, org_id):
         data=request.data, context={"request": request, "org_id": org_id}
     )
     if not serializer.is_valid():
-        return Response(
-            {"success": False, "message": serializer.errors},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    try:
-        user, profile, org_name = UserProfileService.create_personal_profile(
-            org_id, serializer.validated_data, request.user
-        )
-        invite_user(user, org_name)
-        return Response(
-            {
-                "success": True,
-                "message": "Personal profile created successfully",
-                "data": {
-                    "user_id": str(user.id),
-                    "profile_id": str(profile.id),
-                    "name": f"{user.first_name} {user.last_name}",
-                    "email": user.email,
-                },
-            },
-            status=status.HTTP_201_CREATED,
-        )
-    except ValueError as e:
-        return Response(
-            {"success": False, "message": str(e)},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+        return validation_error_response(serializer.errors)
+
+    logger.info("create_personal_profile org=%s by user=%s", org_id, request.user.id)
+    user, profile, org_name = UserProfileService.create_personal_profile(
+        org_id, serializer.validated_data, request.user
+    )
+    invite_user(user, org_name)
+    return success_response("USER-001", data={
+        "user_id": str(user.id),
+        "profile_id": str(profile.id),
+        "name": f"{user.first_name} {user.last_name}",
+        "email": user.email,
+    })
 
 
+@extend_schema(
+    summary="Departments & Designations Dropdown",
+    description="Get all departments with their designations for an organisation.",
+    tags=["Dropdown"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dept_desig(request, org_id):
     departments = UserProfileService.get_departments_designations(org_id)
-    serializer = DepartmentDesignationSerializer(
-        departments, many=True, context={"org_id": org_id}
-    )
-    return Response(
-        {"success": True, "message": "Dept with designations fetched successfully", "data": serializer.data},
-        status=status.HTTP_200_OK,
-    )
+    serializer = DepartmentDesignationSerializer(departments, many=True, context={"org_id": org_id})
+    return success_response("USER-002", data=serializer.data)
 
 
+@extend_schema(
+    summary="Reporting-To Dropdown",
+    description="Get list of users that can be set as reporting manager.",
+    tags=["Dropdown"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def reporting_to(request, org_id):
     users = UserProfileService.get_reporting_to_users(org_id)
     serializer = ReportingToDropdownSerializer(users, many=True)
-    return Response(
-        {"success": True, "message": "Reporting users fetched successfully", "data": serializer.data},
-        status=status.HTTP_200_OK,
-    )
+    return success_response("USER-002", data=serializer.data)
 
 
+@extend_schema(
+    summary="Universities Dropdown",
+    description="Get all universities for education profile.",
+    tags=["Dropdown"],
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def university_dropdown(request):
-    try:
-        universities = UserProfileService.get_universities()
-        msg = settings.SUCCESS_MESSAGES.get("UNIV-001", {"message": "Success", "httpStatus": 200})
-        return Response(
-            {"success": True, "message": msg.get("message", "Success"), "data": universities},
-            status=msg.get("httpStatus", status.HTTP_200_OK),
-        )
-    except Exception as e:
-        logger.exception("Error in university_dropdown API")
-        return Response(
-            {"success": False, "message": str(e)},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
+    logger.info("university_dropdown called by user=%s", request.user.id)
+    universities = UserProfileService.get_universities()
+    return success_response("UNIV-001", data=universities)
 
 
+@extend_schema(
+    summary="Degrees Dropdown",
+    description="Get all degree options for education profile.",
+    tags=["Dropdown"],
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def degree_dropdown(request):
-    try:
-        degrees = UserProfileService.get_degrees()
-        msg = settings.SUCCESS_MESSAGES.get("DEGREE-001", {"message": "Success", "httpStatus": 200})
-        return Response(
-            {"success": True, "message": msg.get("message", "Success"), "data": degrees},
-            status=msg.get("httpStatus", status.HTTP_200_OK),
-        )
-    except Exception as e:
-        logger.exception("Error in degree_dropdown API")
-        return Response(
-            {"success": False, "message": str(e)},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
+    logger.info("degree_dropdown called by user=%s", request.user.id)
+    degrees = UserProfileService.get_degrees()
+    return success_response("DEGREE-001", data=degrees)
 
 
+@extend_schema(
+    summary="Create Education Profile",
+    description="Create education profile (school and/or college records) for a user.",
+    request=EducationProfileSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_education_profile(request, org_id):
     serializer = EducationProfileSerializer(data=request.data)
     if not serializer.is_valid():
-        return error_response("EDU-002", serializer.errors)
+        return validation_error_response(serializer.errors)
+
     user_id = request.data.get("user_id")
     if not user_id:
-        return error_response("EDU-002", "user_id required")
-    try:
-        data = UserProfileService.create_education_profile(
-            user_id, serializer.validated_data, request.user
-        )
-        return success_response("EDU-001", data)
-    except Exception as e:
-        logger.exception("Error in creating educational_profile API")
-        return error_response("EDU-003", str(e))
+        raise AppException("USER-400")
+
+    logger.info("create_education_profile for user_id=%s org=%s", user_id, org_id)
+    data = UserProfileService.create_education_profile(user_id, serializer.validated_data, request.user)
+    return success_response("EDU-001", data)
 
 
+# ═══════════════════════════════════════════════════════════════
+#  LIST USERS
+# ═══════════════════════════════════════════════════════════════
+
+@extend_schema(
+    summary="List Users",
+    description="Paginated list of users in an organisation with optional filters.",
+    request=ListUsersRequestSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def list_users(request, org_id):
+    serializer = ListUsersRequestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    filter_params = serializer.get_filter_params()
+    page_size = serializer.validated_data["page_size"]
+    page_number = serializer.validated_data["page_number"]
+
+    logger.info("list_users called org=%s", org_id)
+    result = UserProfileService.list_users(org_id, filter_params, page_size, page_number)
+    return api_response("USER-002", data={
+        "total_records": result["total_records"],
+        "total_pages": result["total_pages"],
+        "page": result["page"],
+        "page_size": result["page_size"],
+        "results": result["results"],
+    })
+
+
+# ═══════════════════════════════════════════════════════════════
+#  AUTH — ACTIVATION / SET PASSWORD
+# ═══════════════════════════════════════════════════════════════
+
+@extend_schema(
+    summary="Verify Activation",
+    description="Verify an account activation link. Returns activation status.",
+    request=VerifyActivationSerializer,
+    tags=["Auth"],
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def verify_activation_api(request):
     serializer = VerifyActivationSerializer(data=request.data)
     if not serializer.is_valid():
-        return error_response("AUTH-001", serializer.errors)
+        return validation_error_response(serializer.errors)
+
+    logger.info("verify_activation_api called")
     data = verify_activation(
         serializer.validated_data["uid"],
         serializer.validated_data["token"],
@@ -162,12 +309,20 @@ def verify_activation_api(request):
     return success_response("AUTH-030", data)
 
 
+@extend_schema(
+    summary="Set Password",
+    description="Set a new password for an activated account.",
+    request=SetPasswordSerializer,
+    tags=["Auth"],
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def set_password_api(request):
     serializer = SetPasswordSerializer(data=request.data)
     if not serializer.is_valid():
-        return error_response("AUTH-001", serializer.errors)
+        return validation_error_response(serializer.errors)
+
+    logger.info("set_password_api called")
     set_password(
         serializer.validated_data["uid"],
         serializer.validated_data["password"],
@@ -176,633 +331,59 @@ def set_password_api(request):
     return success_response("AUTH-033")
 
 
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def list_users(request, org_id):
-    serializer = ListUsersRequestSerializer(data=request.data)
-    if not serializer.is_valid():
-        return Response(
-            {"success": False, "message": VALIDATION_FAILED, "errors": serializer.errors},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    filter_params = serializer.get_filter_params()
-    page_size = serializer.validated_data["page_size"]
-    page_number = serializer.validated_data["page_number"]
-    result = UserProfileService.list_users(org_id, filter_params, page_size, page_number)
-    return Response(
-        {
-            "success": True,
-            "message": "Users fetched successfully" if result["total_records"] else "No users found",
-            "total_records": result["total_records"],
-            "total_pages": result["total_pages"],
-            "page": result["page"],
-            "page_size": result["page_size"],
-            "results": result["results"],
-        },
-        status=status.HTTP_200_OK,
-    )
+# ═══════════════════════════════════════════════════════════════
+#  SEED ENDPOINTS
+# ═══════════════════════════════════════════════════════════════
 
-
+@extend_schema(
+    summary="Seed Delivery Managers",
+    description="Seed delivery manager users from CSV. Requires secret key.",
+    tags=["Seed"],
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def seed_delivery_managers(request):
     is_valid, error_response_obj = verify_secret_key(request)
     if not is_valid:
         return error_response_obj
+
     serializer = SeedRequestSerializer(data=request.data or {})
     serializer.is_valid()
     organization_id = serializer.validated_data.get("organization_id")
-    logger.info(f"Starting Delivery Manager seeding for organization: {organization_id or 'default'}")
+
+    logger.info("seed_delivery_managers started org=%s", organization_id or "default")
     result = UserSeedService.seed_delivery_managers(organization_id=organization_id)
+
     if result["success"]:
-        logger.info(f"Delivery Manager seeding completed successfully: {result}")
-        return Response(
-            {"success": True, "message": "Delivery Manager seeding completed successfully", "data": result},
-            status=status.HTTP_200_OK,
-        )
-    logger.warning(f"Delivery Manager seeding failed: {result}")
-    return Response(
-        {"success": False, "message": "Delivery Manager seeding failed", "data": result},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
+        logger.info("seed_delivery_managers completed: %s", result)
+        return success_response("USER-002", data=result)
+
+    logger.warning("seed_delivery_managers failed: %s", result)
+    raise AppException("USER-500")
 
 
+@extend_schema(
+    summary="Seed Employees",
+    description="Seed employee users from CSV. Requires secret key.",
+    tags=["Seed"],
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def seed_employees(request):
     is_valid, error_response_obj = verify_secret_key(request)
     if not is_valid:
         return error_response_obj
+
     serializer = SeedRequestSerializer(data=request.data or {})
     serializer.is_valid()
     organization_id = serializer.validated_data.get("organization_id")
-    logger.info(f"Starting Employee seeding for organization: {organization_id or 'default'}")
+
+    logger.info("seed_employees started org=%s", organization_id or "default")
     result = EmployeeSeedService.seed_employees(organization_id=organization_id)
+
     if result["success"]:
-        logger.info(f"Employee seeding completed successfully: {result}")
-        return Response(
-            {"success": True, "message": "Employee seeding completed successfully", "data": result},
-            status=status.HTTP_200_OK,
-        )
-    logger.warning(f"Employee seeding failed: {result}")
-    return Response(
-        {"success": False, "message": "Employee seeding failed", "data": result},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
+        logger.info("seed_employees completed: %s", result)
+        return success_response("USER-002", data=result)
 
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework.response import Response
-from rest_framework import status
-from django.shortcuts import get_object_or_404
-from django.db.models import Q, Sum, FloatField, Value
-from django.db.models.functions import Coalesce
-from django.db import transaction
-from django.conf import settings
-from datetime import date
-from math import ceil
-import logging
-
-from pulse_app.model.organisation import Organisation
-from pulse_app.model.department import Department
-from pulse_app.model.designation_role import Designation       # ← Designation here
-from pulse_app.model.role import Role                          # ← Role here
-from pulse_app.model.user import User
-from pulse_app.model.university import University
-from pulse_app.model.degree import Degree
-from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
-from pulse_app.model.skill_profile import SkillSet, Certification
-from pulse_app.model.experience_profile import ExperienceProfile
-from pulse_app.model.personal_profile import PersonalProfile   # ← verify this path is correct
-
-from pulse_app.serializers.user_serializer import (
-    DepartmentDesignationSerializer,
-    PersonalProfileCreateSerializer,
-    ReportingToDropdownSerializer,
-    UniversityDropdownSerializer,
-    DegreeDropdownSerializer,
-    EducationProfileSerializer,
-    VerifyActivationSerializer,
-    SetPasswordSerializer,
-    SkillProfileSerializer,
-    UnifiedUserSerializer,
-)
-from pulse_app.utils.exception_handler import success_response, error_response
-from pulse_app.services.user_service import verify_activation, set_password, invite_user
-
-logger = logging.getLogger(__name__)
-from pulse_app.serializers.user_serializer import UnifiedUserSerializer
-from pulse_app.model.role import Role
-from pulse_app.model.designation_role import Designation
-from pulse_app.model.personal_profile import PersonalProfile  # adjust import to your actual path
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework.response import Response
-from rest_framework import status
-from django.shortcuts import get_object_or_404
-from django.db.models import Q, Sum, FloatField, Value
-from django.db.models.functions import Coalesce
-from django.db import transaction
-from django.conf import settings
-from datetime import date                          # ← was missing
-from math import ceil
-import logging
-
-from pulse_app.model.organisation import Organisation
-from pulse_app.model.department import Department
-from pulse_app.model.user import User
-from pulse_app.model.university import University
-from pulse_app.model.degree import Degree
-from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
-from pulse_app.model.skill_profile import SkillSet, Certification
-from pulse_app.model.experience_profile import ExperienceProfile
-
-# ↓ Fix this — open designation_role.py and use the exact class names you see there
-from pulse_app.model.designation_role import Designation   # for PersonalProfile FK
-# If Role is a separate model, import it separately — e.g.:
-# from pulse_app.model.role import Role
-# If Role IS the same as Designation, just alias it:
-# from pulse_app.model.designation_role import Designation as Role
-
-# ↓ Fix this — check your actual personal_profile model path
-from pulse_app.model.personal_profile import PersonalProfile
-
-from pulse_app.serializers.user_serializer import (
-    DepartmentDesignationSerializer,
-    PersonalProfileCreateSerializer,
-    ReportingToDropdownSerializer,
-    UniversityDropdownSerializer,
-    DegreeDropdownSerializer,
-    EducationProfileSerializer,
-    VerifyActivationSerializer,
-    SetPasswordSerializer,
-    SkillProfileSerializer,
-    UnifiedUserSerializer,
-)
-from pulse_app.utils.exception_handler import success_response, error_response
-from pulse_app.services.user_service import verify_activation, set_password, invite_user
-
-logger = logging.getLogger(__name__)
-# ═══════════════════════════════════════════════════════════════
-#  UNIFIED USER CRUD
-# ═══════════════════════════════════════════════════════════════
-
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def create_user(request, org_id):
-    """
-    Create a user with any combination of sections.
-    POST /org/{org_id}/user
-    Body: { "personal": {...}, "education": {...}, "skill": {...} }
-    Each section is optional — send only what you have at this step.
-    personal.email is required to create the User row itself.
-    """
-    try:
-        serializer = UnifiedUserSerializer(
-            data=request.data,
-            context={"request": request}
-        )
-        if not serializer.is_valid():
-            return error_response("USER-400", serializer.errors)
-
-        data     = serializer.validated_data
-        personal = data.get("personal", {})
-        education = data.get("education", {})
-        skill    = data.get("skill", {})
-
-        # email is mandatory to create the User row
-        if not personal.get("email"):
-            return error_response("USER-400", {"personal": {"email": "Email is required to create a user."}})
-
-        organisation = get_object_or_404(Organisation, id=org_id, is_deleted=False, is_active=True)
-
-        with transaction.atomic():
-
-            # ── 1. Create User ──────────────────────────────────────
-            role = None
-            if personal.get("role_id"):
-                try:
-                    role = Role.objects.get(id=personal["role_id"])
-                except Role.DoesNotExist:
-                    return error_response("USER-400", {"personal": {"role_id": "Invalid role ID."}})
-
-            new_user = User.objects.create(
-                first_name        = personal.get("first_name", ""),
-                last_name         = personal.get("last_name", ""),
-                email             = personal["email"],
-                organization_id   = org_id,
-                role              = role,
-                reporting_to_id   = personal.get("reporting_to"),
-                reporting_allowed = personal.get("reporting_allowed", False),
-                created_by        = request.user,
-                is_active         = False,
-            )
-
-            # ── 2. Create PersonalProfile (if personal data provided) ─
-            profile = None
-            if personal:
-                department  = None
-                designation = None
-
-                if personal.get("department_id"):
-                    try:
-                        department = Department.objects.get(id=personal["department_id"])
-                    except Department.DoesNotExist:
-                        return error_response("USER-400", {"personal": {"department_id": "Invalid department ID."}})
-
-                if personal.get("designation_id"):
-                    try:
-                        designation = Designation.objects.get(id=personal["designation_id"])
-                    except Designation.DoesNotExist:
-                        return error_response("USER-400", {"personal": {"designation_id": "Invalid designation ID."}})
-
-                profile = PersonalProfile.objects.create(
-                    user         = new_user,
-                    employee_id  = personal.get("employee_id"),
-                    phone_number = personal.get("phone_number"),
-                    gender       = personal.get("gender"),
-                    date_of_birth= personal.get("date_of_birth"),
-                    department   = department,
-                    designation  = designation,
-                    hire_date    = date.today(),
-                    created_by   = request.user,
-                )
-
-            # ── 3. Create Education (if provided) ─────────────────────
-            school_ids, college_ids = [], []
-            if education:
-                for s in education.get("schools", []):
-                    obj = EducationProfileSchool.objects.create(
-                        user         = new_user,
-                        school_name  = s["school_name"],
-                        passing_year = s["passing_year"],
-                        marks        = s["marks"],
-                        percentage   = s["percentage"],
-                        created_by   = request.user,
-                        updated_by   = request.user,
-                    )
-                    school_ids.append(str(obj.id))
-
-                for c in education.get("colleges", []):
-                    obj = EducationalProfileCollege.objects.create(
-                        user                   = new_user,
-                        college_name           = c["college_name"],
-                        university_id          = c.get("university_id"),
-                        custom_university_name = c.get("custom_university_name"),
-                        degree_id              = c.get("degree_id"),
-                        custom_degree_name     = c.get("custom_degree_name"),
-                        passing_year           = c["passing_year"],
-                        marks                  = c.get("marks"),
-                        percentage             = c["percentage"],
-                        created_by             = request.user,
-                        updated_by             = request.user,
-                    )
-                    college_ids.append(str(obj.id))
-
-            # ── 4. Create Skill (if provided) ─────────────────────────
-            skillset_id, cert_ids = None, []
-            if skill:
-                skillset = SkillSet.objects.create(
-                    user             = new_user,
-                    primary_skill    = skill.get("primary_skill"),
-                    primary_skill_exp= skill.get("primary_skill_exp"),
-                    secondary_skills = skill.get("secondary_skill"),
-                    other_skills     = skill.get("other_skills"),
-                    total_experience = skill.get("total_experience"),
-                    current_role     = skill.get("current_role"),
-                    profile_summary  = skill.get("profile_summary"),
-                    linkedin_url     = skill.get("linkedin_url"),
-                    github_url       = skill.get("github_url"),
-                    other_profile_url= skill.get("other_profile_url"),
-                    created_by       = request.user,
-                    updated_by       = request.user,
-                )
-                skillset_id = str(skillset.id)
-
-                for cert in skill.get("certifications", []):
-                    obj = Certification.objects.create(
-                        user               = new_user,
-                        certification_name = cert["certification_name"],
-                        year_of_completion = cert["year_of_completion"],
-                        created_by         = request.user,
-                        updated_by         = request.user,
-                    )
-                    cert_ids.append(str(obj.id))
-
-        # ── Set stepper based on what was completed ────────────────
-        if skill:
-            new_user.stepper = 4
-        elif education:
-            new_user.stepper = 3
-        elif personal:
-            # personal complete = all core fields filled
-            new_user.stepper = 2
-        else:
-            new_user.stepper = 1
-        new_user.save(update_fields=["stepper"])
-
-        # Send invite only if personal section was provided
-        if personal:
-            invite_user(new_user, organisation.name)
-
-        return success_response("USER-001", {
-            "user_id":      str(new_user.id),
-            "name":         f"{new_user.first_name} {new_user.last_name}",
-            "email":        new_user.email,
-            "stepper":      new_user.stepper,
-            "sections_saved": {
-                "personal":  bool(personal),
-                "education": bool(education),
-                "skill":     bool(skill),
-            },
-            "education": {
-                "schools":  school_ids,
-                "colleges": college_ids,
-            },
-            "skill": {
-                "skillset_id":    skillset_id,
-                "certifications": cert_ids,
-            }
-        })
-
-    except Exception as e:
-        logger.exception("Error in create_user")
-        return error_response("USER-500", str(e))
-
-
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def get_user(request, org_id, user_id):
-    """
-    Fetch full user profile — personal + education + skill in one response.
-    GET /org/{org_id}/user/{user_id}
-    """
-    try:
-        try:
-            user = User.objects.prefetch_related(
-                "personal_profile__department",
-                "personal_profile__designation",
-                "role",
-            ).get(id=user_id, organization_id=org_id, is_deleted=False)
-        except User.DoesNotExist:
-            return error_response("USER-404", "User not found")
-
-        # ── Personal ──────────────────────────────────────────────
-        profile = user.personal_profile.first()
-        personal_data = {
-            "employee_id":       profile.employee_id if profile else None,
-            "first_name":        user.first_name,
-            "last_name":         user.last_name,
-            "email":             user.email,
-            "phone_number":      profile.phone_number if profile else None,
-            "date_of_birth":     str(profile.date_of_birth) if profile and profile.date_of_birth else None,
-            "gender":            profile.gender if profile else None,
-            "department":        {"id": str(profile.department.id), "name": profile.department.name} if profile and profile.department else None,
-            "designation":       {"id": str(profile.designation.id), "name": profile.designation.name} if profile and profile.designation else None,
-            "role":              {"id": str(user.role.id), "name": user.role.name} if user.role else None,
-            "reporting_to":      str(user.reporting_to_id) if user.reporting_to_id else None,
-            "reporting_allowed": user.reporting_allowed,
-            "hire_date":         str(profile.hire_date) if profile and profile.hire_date else None,
-            "is_active":         user.is_active,
-        }
-
-        # ── Education ─────────────────────────────────────────────
-        schools = list(
-            EducationProfileSchool.objects.filter(user=user)
-            .values("id", "school_name", "passing_year", "marks", "percentage")
-        )
-        colleges = []
-        for c in EducationalProfileCollege.objects.filter(user=user).select_related("university", "degree"):
-            colleges.append({
-                "id":                     str(c.id),
-                "college_name":           c.college_name,
-                "university":             {"id": str(c.university.id), "name": c.university.name} if c.university else None,
-                "custom_university_name": c.custom_university_name,
-                "degree":                 {"id": str(c.degree.id), "name": c.degree.name} if c.degree else None,
-                "custom_degree_name":     c.custom_degree_name,
-                "passing_year":           c.passing_year,
-                "marks":                  str(c.marks) if c.marks else None,
-                "percentage":             str(c.percentage),
-            })
-
-        # ── Skill ─────────────────────────────────────────────────
-        skill_data   = {}
-        cert_data    = []
-        try:
-            s = SkillSet.objects.get(user=user)
-            skill_data = {
-                "primary_skill":     s.primary_skill,
-                "primary_skill_exp": str(s.primary_skill_exp) if s.primary_skill_exp else None,
-                "secondary_skill":   s.secondary_skills,
-                "other_skills":      s.other_skills,
-                "total_experience":  str(s.total_experience) if s.total_experience else None,
-                "current_role":      s.current_role,
-                "profile_summary":   s.profile_summary,
-                "linkedin_url":      s.linkedin_url,
-                "github_url":        s.github_url,
-                "other_profile_url": s.other_profile_url,
-            }
-        except SkillSet.DoesNotExist:
-            pass
-
-        cert_data = list(
-            Certification.objects.filter(user=user)
-            .values("id", "certification_name", "year_of_completion")
-        )
-
-        return success_response("USER-002", {
-            "id":       str(user.id),
-            "stepper":  user.stepper,
-            "personal": personal_data,
-            "education": {
-                "schools":  schools,
-                "colleges": colleges,
-            },
-            "skill": {
-                **skill_data,
-                "certifications": cert_data,
-            }
-        })
-
-    except Exception as e:
-        logger.exception("Error in get_user")
-        return error_response("USER-500", str(e))
-
-
-@api_view(["PUT"])
-@permission_classes([IsAuthenticated])
-def update_user(request, org_id, user_id):
-    """
-    Update all sections together in one call.
-    PUT /org/{org_id}/user/{user_id}
-    Body: { "personal": {...}, "education": {...}, "skill": {...} }
-    Send only the sections you want to update.
-    For education: send the full list — it will replace existing records.
-    """
-    try:
-        try:
-            user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
-        except User.DoesNotExist:
-            return error_response("USER-404", "User not found")
-
-        serializer = UnifiedUserSerializer(
-            data=request.data,
-            context={"request": request, "user_id": user_id}
-        )
-        if not serializer.is_valid():
-            return error_response("USER-400", serializer.errors)
-
-        data      = serializer.validated_data
-        personal  = data.get("personal", {})
-        education = data.get("education", {})
-        skill     = data.get("skill", {})
-
-        with transaction.atomic():
-
-            # ── 1. Update User + PersonalProfile ──────────────────
-            if personal:
-                # User-level fields
-                if "first_name"        in personal: user.first_name = personal["first_name"]
-                if "last_name"         in personal: user.last_name  = personal["last_name"]
-                if "reporting_to"      in personal: user.reporting_to_id = personal["reporting_to"]
-                if "reporting_allowed" in personal: user.reporting_allowed = personal["reporting_allowed"]
-
-                if personal.get("role_id"):
-                    try:
-                        user.role = Role.objects.get(id=personal["role_id"])
-                    except Role.DoesNotExist:
-                        return error_response("USER-400", {"personal": {"role_id": "Invalid role ID."}})
-
-                user.updated_by = request.user
-                user.save()
-
-                # PersonalProfile-level fields
-                profile = user.personal_profile.first()
-                if profile:
-                    for field in ["employee_id", "phone_number", "gender", "date_of_birth"]:
-                        if field in personal:
-                            setattr(profile, field, personal[field])
-                    if personal.get("department_id"):
-                        try:
-                            profile.department = Department.objects.get(id=personal["department_id"])
-                        except Department.DoesNotExist:
-                            return error_response("USER-400", {"personal": {"department_id": "Invalid department ID."}})
-                    if personal.get("designation_id"):
-                        try:
-                            profile.designation = Designation.objects.get(id=personal["designation_id"])
-                        except Designation.DoesNotExist:
-                            return error_response("USER-400", {"personal": {"designation_id": "Invalid designation ID."}})
-                    profile.updated_by = request.user
-                    profile.save()
-
-            # ── 2. Replace Education ───────────────────────────────
-            # Strategy: if education section sent, full replace
-            if education:
-                EducationProfileSchool.objects.filter(user=user).delete()
-                EducationalProfileCollege.objects.filter(user=user).delete()
-
-                for s in education.get("schools", []):
-                    EducationProfileSchool.objects.create(
-                        user         = user,
-                        school_name  = s["school_name"],
-                        passing_year = s["passing_year"],
-                        marks        = s["marks"],
-                        percentage   = s["percentage"],
-                        created_by   = request.user,
-                        updated_by   = request.user,
-                    )
-
-                for c in education.get("colleges", []):
-                    EducationalProfileCollege.objects.create(
-                        user                   = user,
-                        college_name           = c["college_name"],
-                        university_id          = c.get("university_id"),
-                        custom_university_name = c.get("custom_university_name"),
-                        degree_id              = c.get("degree_id"),
-                        custom_degree_name     = c.get("custom_degree_name"),
-                        passing_year           = c["passing_year"],
-                        marks                  = c.get("marks"),
-                        percentage             = c["percentage"],
-                        created_by             = request.user,
-                        updated_by             = request.user,
-                    )
-
-            # ── 3. Upsert Skill ────────────────────────────────────
-            if skill:
-                SkillSet.objects.update_or_create(
-                    user=user,
-                    defaults={
-                        "primary_skill":     skill.get("primary_skill"),
-                        "primary_skill_exp": skill.get("primary_skill_exp"),
-                        "secondary_skills":  skill.get("secondary_skill"),
-                        "other_skills":      skill.get("other_skills"),
-                        "total_experience":  skill.get("total_experience"),
-                        "current_role":      skill.get("current_role"),
-                        "profile_summary":   skill.get("profile_summary"),
-                        "linkedin_url":      skill.get("linkedin_url"),
-                        "github_url":        skill.get("github_url"),
-                        "other_profile_url": skill.get("other_profile_url"),
-                        "updated_by":        request.user,
-                    }
-                )
-                # Full replace certifications
-                Certification.objects.filter(user=user).delete()
-                for cert in skill.get("certifications", []):
-                    Certification.objects.create(
-                        user               = user,
-                        certification_name = cert["certification_name"],
-                        year_of_completion = cert["year_of_completion"],
-                        created_by         = request.user,
-                        updated_by         = request.user,
-                    )
-
-        # ── Advance stepper — never go backwards ──────────────────
-        if skill and user.stepper < 4:
-            user.stepper = 4
-        elif education and user.stepper < 3:
-            user.stepper = 3
-        elif personal and user.stepper < 2:
-            user.stepper = 2
-        user.save(update_fields=["stepper"])
-
-        return success_response("USER-003", {
-            "user_id": str(user.id),
-            "name":    f"{user.first_name} {user.last_name}",
-            "stepper": user.stepper,
-            "sections_updated": {
-                "personal":  bool(personal),
-                "education": bool(education),
-                "skill":     bool(skill),
-            }
-        })
-
-    except Exception as e:
-        logger.exception("Error in update_user")
-        return error_response("USER-500", str(e))
-
-
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_user(request, org_id, user_id):
-    """
-    Soft delete a user.
-    DELETE /org/{org_id}/user/{user_id}
-    """
-    try:
-        try:
-            user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
-        except User.DoesNotExist:
-            return error_response("USER-404", "User not found")
-
-        user.is_deleted = True
-        user.is_active  = False
-        user.updated_by = request.user
-        user.save()
-
-        return success_response("USER-004", {
-            "user_id": str(user_id),
-        })
-
-    except Exception as e:
-        logger.exception("Error in delete_user")
-        return error_response("USER-500", str(e))
+    logger.warning("seed_employees failed: %s", result)
+    raise AppException("USER-500")
