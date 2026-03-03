@@ -17,6 +17,10 @@ from .dropdown_controller import (
     get_project_status_dropdown,
     get_currency_dropdown,
     home,
+    dept_desig,
+    reporting_to,
+    university_dropdown,
+    degree_dropdown
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
@@ -68,11 +72,11 @@ from .devops_controller import devops_dropdown
 
 # ── User / Profile ────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import (
-    dept_desig,
-    reporting_to,
+    #dept_desig,
+    #reporting_to,
     create_personal_profile,
-    university_dropdown,
-    degree_dropdown,
+    #university_dropdown,
+    #degree_dropdown,
     create_education_profile,
 )
 
@@ -194,7 +198,7 @@ urlpatterns = [
 
     path("org/<uuid:org_id>/departments-designations/dropdown", dept_desig,               name="departments_designations_dropdown"),
     path("org/<uuid:org_id>/reporting-to/dropdown",             reporting_to,             name="reporting_to_dropdown"),
-    path("org/<uuid:org_id>/personal-profile",                  create_personal_profile,  name="create_personal_profile"),
+    #path("org/<uuid:org_id>/personal-profile",                  create_personal_profile,  name="create_personal_profile"),
     path("universities/dropdown",                               university_dropdown,      name="university-dropdown"),
     path("degrees/dropdown",                                    degree_dropdown,          name="degree-dropdown"),
     path("org/<org_id>/educational-profile",                    create_education_profile, name="educational_profile"),
