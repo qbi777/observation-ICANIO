@@ -1,6 +1,4 @@
 {
-  "CLIENT_CREATED_SUCCESS": "Client created successfully",
-  "CLIENT_CREATE_FAILED": "Failed to create client",
   "CLIENT-001": {
     "httpStatus": 201,
     "type": "SUCCESS",
@@ -19,7 +17,7 @@
     "message": "Client details fetched successfully",
     "description": "Client detail returned"
   },
-  "CLIENT-UPDATE-001": {
+  "CLIENT-004": {
     "httpStatus": 200,
     "type": "SUCCESS",
     "message": "Client updated successfully",
@@ -37,10 +35,28 @@
     "message": "Client not found",
     "description": "No client found for the given ID"
   },
-  "CLIENT-004": {
-    "httpStatus": 400,
+  "CLIENT-REGION-404": {
+    "httpStatus": 404,
     "type": "ERROR",
-    "message": "Validation error",
-    "description": "Invalid request data"
+    "message": "Region not found",
+    "description": "No region found for the given ID"
+  },
+  "CLIENT-USER-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "User not found",
+    "description": "No user found for the given ID"
+  },
+  "CLIENT-ORG-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Organisation not found",
+    "description": "No active organisation found for the given ID"
+  },
+  "CLIENT-DM-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Delivery manager fetched successfully",
+    "description": "Delivery manager assigned to the client returned"
   }
 }

@@ -8,7 +8,7 @@ import logging
 
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 
 from pulse_app.serializers.client import ClientCreateSerializer
 from pulse_app.serializers.client_list_serializer import ClientListSerializer
@@ -20,10 +20,10 @@ from pulse_app.serializers.client_request_serializers import (
 from pulse_app.service.client_service import ClientService
 from pulse_app.utils.exception_handler import (
     AppException,
-    success_response,
     validation_error_response,
     api_response,
 )
+from pulse_app.constants.client_codes import ClientCodes
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +47,11 @@ def create_client(request):
     organisation_id = request.user.organization_id
     logger.info("create_client called by user=%s org=%s", request.user.id, organisation_id)
 
-    # AppException raised inside service propagates to custom_exception_handler
     client = ClientService.create_client(serializer.validated_data, organisation_id)
     response_serializer = ClientListSerializer(client)
     data = dict(response_serializer.data)
     data["score"] = 100
-    return success_response("CLIENT-001", data=data)
+    return api_response(ClientCodes.Success.CLIENT_CREATED_SUCCESSFULLY, data=data)
 
 
 # ── List Clients ──────────────────────────────────────────────────────────────
@@ -85,13 +84,12 @@ def list_clients(request, org_id):
     for item in data:
         item["score"] = 100
 
-    total_records = result["total_records"]
-    return api_response("CLIENT-002", data={
-        "total_records": total_records,
+    return api_response(ClientCodes.Success.CLIENT_LIST_FETCHED_SUCCESSFULLY, data={
+        "total_records": result["total_records"],
         "page_size": result["page_size"],
         "page_number": result["page_number"],
         "total_page": result["total_page"],
-        "data":data,
+        "data": data,
     })
 
 
@@ -110,9 +108,8 @@ def list_clients(request, org_id):
 def view_client(request, client_id):
     """Fetch single client via ClientService — raises AppException if not found."""
     logger.info("view_client called client_id=%s", client_id)
-    # ClientService.get_client_detail raises AppException("CLIENT-NOT-FOUND") if missing
     data = ClientService.get_client_detail(client_id)
-    return success_response("CLIENT-003", data=[data])
+    return api_response(ClientCodes.Success.CLIENT_DETAIL_FETCHED_SUCCESSFULLY, data=[data])
 
 
 # ── Update Client ─────────────────────────────────────────────────────────────
@@ -137,9 +134,11 @@ def update_client(request, org_id, client_id, user_id):
         return validation_error_response(serializer.errors)
 
     logger.info("update_client called client_id=%s by user=%s", client_id, user_id)
-    # ClientService.update_client raises AppException("CLIENT-NOT-FOUND") if missing
     updated = ClientService.update_client(client_id, org_id, serializer.validated_data, user_id)
-    return success_response("CLIENT-UPDATE-001", data={"client_id": str(updated.id)})
+    return api_response(
+        ClientCodes.Success.CLIENT_UPDATED_SUCCESSFULLY,
+        data={"client_id": str(updated.id)}
+    )
 
 
 # ── Delete Client ─────────────────────────────────────────────────────────────
@@ -163,6 +162,5 @@ def delete_client(request, client_id, *args, **kwargs):
 
     user_id = serializer.validated_data["user_id"]
     logger.info("delete_client called client_id=%s by user=%s", client_id, user_id)
-    # ClientService.delete_client raises AppException on not-found
     ClientService.delete_client(client_id, user_id)
-    return success_response("CLIENT-005")
+    return api_response(ClientCodes.Success.CLIENT_DELETED_SUCCESSFULLY)

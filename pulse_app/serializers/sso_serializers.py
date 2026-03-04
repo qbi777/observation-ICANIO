@@ -8,7 +8,7 @@ class GoogleSSOSerializer(serializers.Serializer):
         allow_blank=False,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank": ValidationCodes.Input.FIELD_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     redirectUri = serializers.CharField(
@@ -16,6 +16,6 @@ class GoogleSSOSerializer(serializers.Serializer):
         allow_blank=False,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank": ValidationCodes.Input.FIELD_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )

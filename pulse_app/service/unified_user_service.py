@@ -21,14 +21,18 @@ from pulse_app.model.skill_profile import SkillSet, Certification
 from pulse_app.service.user_service import invite_user
 from pulse_app.utils.exception_handler import AppException
 
+from pulse_app.service.organisation_service import validate_org
+
 logger = logging.getLogger(__name__)
 
+from ..constants.user_codes import UserCodes
 
 class UnifiedUserService:
     """Handles all CRUD operations for the unified user profile."""
 
     @staticmethod
     def create_user(org_id, validated_data, request_user):
+        validate_org(org_id)
         """
         Create a user with personal, education, and/or skill sections.
         Returns dict with created IDs and metadata.
@@ -39,7 +43,7 @@ class UnifiedUserService:
         skill = validated_data.get("skill", {})
 
         if not personal.get("email"):
-            raise AppException("USER-400")
+            raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
 
         org = Organisation.objects.filter(id=org_id, is_deleted=False, is_active=True).first()
         if not org:
@@ -51,7 +55,7 @@ class UnifiedUserService:
             if personal.get("role_id"):
                 role = Role.objects.filter(id=personal["role_id"]).first()
                 if not role:
-                    raise AppException("USER-400")
+                    raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
 
             new_user = User.objects.create(
                 first_name=personal.get("first_name", ""),
@@ -75,12 +79,12 @@ class UnifiedUserService:
                 if personal.get("department_id"):
                     department = Department.objects.filter(id=personal["department_id"]).first()
                     if not department:
-                        raise AppException("USER-400")
+                        raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
 
                 if personal.get("designation_id"):
                     designation = Designation.objects.filter(id=personal["designation_id"]).first()
                     if not designation:
-                        raise AppException("USER-400")
+                        raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
 
                 profile = PersonalProfile.objects.create(
                     user=new_user,
@@ -185,6 +189,7 @@ class UnifiedUserService:
 
     @staticmethod
     def get_user(org_id, user_id):
+        validate_org(org_id)
         """
         Fetch full user profile — personal + education + skill.
         Returns dict of all sections.
@@ -200,7 +205,7 @@ class UnifiedUserService:
                 "role",
             ).get(id=user_id, organization_id=org_id, is_deleted=False)
         except User.DoesNotExist:
-            raise AppException("USER-404")
+            raise AppException(UserCodes.NotFound.USER_NOT_FOUND)
 
         profile = user.personal_profile.first()
         personal_data = {
@@ -277,6 +282,7 @@ class UnifiedUserService:
 
     @staticmethod
     def update_user(org_id, user_id, validated_data, request_user):
+        validate_org(org_id)
         """
         Update all user sections. Education is fully replaced when sent.
         Returns summary dict.
@@ -288,7 +294,7 @@ class UnifiedUserService:
         try:
             user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
         except User.DoesNotExist:
-            raise AppException("USER-404")
+            raise AppException(UserCodes.NotFound.USER_NOT_FOUND)
 
         personal = validated_data.get("personal", {})
         education = validated_data.get("education", {})
@@ -309,7 +315,7 @@ class UnifiedUserService:
                 if personal.get("role_id"):
                     role = Role.objects.filter(id=personal["role_id"]).first()
                     if not role:
-                        raise AppException("USER-400")
+                        raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
                     user.role = role
 
                 user.updated_by = request_user
@@ -323,12 +329,12 @@ class UnifiedUserService:
                     if personal.get("department_id"):
                         dept = Department.objects.filter(id=personal["department_id"]).first()
                         if not dept:
-                            raise AppException("USER-400")
+                            raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
                         profile.department = dept
                     if personal.get("designation_id"):
                         desig = Designation.objects.filter(id=personal["designation_id"]).first()
                         if not desig:
-                            raise AppException("USER-400")
+                            raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
                         profile.designation = desig
                     profile.updated_by = request_user
                     profile.save()
@@ -417,6 +423,7 @@ class UnifiedUserService:
 
     @staticmethod
     def delete_user(org_id, user_id, request_user):
+        validate_org(org_id)
         """
         Soft-delete a user.
         Raises AppException if user not found.
@@ -424,7 +431,7 @@ class UnifiedUserService:
         try:
             user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
         except User.DoesNotExist:
-            raise AppException("USER-404")
+            raise AppException(UserCodes.NotFound.USER_NOT_FOUND)
 
         user.is_deleted = True
         user.is_active = False

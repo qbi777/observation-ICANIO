@@ -1,70 +1,324 @@
+"""
+pulse_app/service/tech_execution_service.py
+
+All tech execution business logic and DB access.
+Controllers only validate input and call these methods.
+"""
+import logging
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+
+from pulse_app.model.project import Project
+from pulse_app.model.project_review_cycle import ProjectReviewCycle
+from pulse_app.model.project_reviewer import ProjectReviewer
+from pulse_app.model.tech_execution_master_category import TechExecutionMasterCategory
 from pulse_app.model.tech_execution_master_metric import TechExecutionMasterMetric
 from pulse_app.model.tech_execution_project_review import TechExecutionProjectReview
+from pulse_app.model.tech_weightage import TechWeightage
+from pulse_app.utils.exception_handler import AppException
+from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
+from pulse_app.constants.project import ProjectCodes, TechCodes, PECodes, DevOpsCodes
+
+from pulse_app.service.organisation_service import validate_org
+
+logger = logging.getLogger(__name__)
 
 
-def create_tech_execution_for_project(project, user, year=None):
-    """
-    Automatically create Tech Execution review rows for a newly created project.
-    
-    Args:
-        project: Project instance
-        user: User instance (will be assigned as reviewer/created_by)
-        year: Optional year (defaults to current year)
-    """
-    if year is None:
-        year = datetime.now().year
+# ── Helpers ───────────────────────────────────────────────────
 
-    metrics = TechExecutionMasterMetric.objects.filter(is_deleted=False)
-    
-    bulk_data = [
-        TechExecutionProjectReview(
-            project=project,
-            master_metric=metric,
-            master_metric_name=metric.sub_category,  # Denormalize the name
-            reviewer=user,
-            created_by=user,
-            updated_by=user,
-            org_id=project.org_id,  # Assuming project has org_id field
-            year=year,
+def _calc_score(weightage_value, scoring_criteria, metric_percentage):
+    if not scoring_criteria or scoring_criteria == 0:
+        return Decimal("0.00")
+    result = (
+        Decimal(str(weightage_value))
+        / Decimal(str(scoring_criteria))
+        * Decimal(str(metric_percentage))
+    )
+    return result.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _serialize_review(review):
+    return {
+        "id":               str(review.id),
+        "project_id":       str(review.project_id),
+        "master_metric_id": str(review.master_metric_id),
+        "category":         review.snapshot_category_name,
+        "metric":           review.snapshot_sub_category,
+        "metric_percentage": float(review.snapshot_metric_percentage) if review.snapshot_metric_percentage else None,
+        "scoring_criteria": review.snapshot_scoring_criteria,
+        "month":            review.month,
+        "year":             review.year,
+        "weightage": {
+            "id":    str(review.weightage.id),
+            "value": review.weightage.value,
+            "label": review.weightage.label,
+        } if review.weightage else None,
+        "score":            float(review.score),
+        "score_percentage": float(review.score_percentage),
+        "comments":         review.comments,
+    }
+
+
+# ── Category ──────────────────────────────────────────────────
+
+class TechCategoryService:
+
+    @staticmethod
+    def create(org_id, name, user):
+        validate_org(org_id)
+        if not name:
+            raise AppException(TechCodes.TECH_CATEGORY_ERROR)
+        if TechExecutionMasterCategory.objects.filter(org_id=org_id, name=name, is_deleted=False).exists():
+            raise AppException(TechCodes.TECH_CATEGORY_DUPLICATE)
+        with transaction.atomic():
+            category = TechExecutionMasterCategory.objects.create(
+                org_id=org_id, name=name, created_by=user, updated_by=user
+            )
+        logger.info("TechCategoryService.create org=%s name=%s", org_id, name)
+        return {"id": str(category.id), "name": category.name}
+
+    @staticmethod
+    def update(category_id, org_id, name, user):
+        validate_org(org_id)
+        category = get_object_or_404(TechExecutionMasterCategory, id=category_id, is_deleted=False)
+        old_name = category.name
+        if name != old_name:
+            if TechExecutionMasterCategory.objects.filter(
+                org_id=org_id, name=name, is_deleted=False
+            ).exclude(id=category_id).exists():
+                raise AppException(TechCodes.TECH_CATEGORY_DUPLICATE)
+        category.name       = name
+        category.updated_by = user
+        category.save(update_fields=["name", "updated_by", "updated_at"])
+        affected = TechExecutionProjectReview.objects.filter(snapshot_category_name=old_name).count()
+        logger.info("TechCategoryService.update id=%s", category_id)
+        return {
+            "id":   str(category.id),
+            "name": category.name,
+            "snapshot_note": (
+                f"{affected} existing review row(s) still reference '{old_name}' in their snapshots."
+            ) if affected > 0 else None,
+        }
+
+    @staticmethod
+    def delete(category_id, user):
+        category = get_object_or_404(TechExecutionMasterCategory, id=category_id, is_deleted=False)
+        with transaction.atomic():
+            metrics_deleted = TechExecutionMasterMetric.objects.filter(
+                category=category, is_deleted=False
+            ).update(is_deleted=True)
+            category.is_deleted = True
+            category.updated_by = user
+            category.save(update_fields=["is_deleted", "updated_by", "updated_at"])
+        logger.info("TechCategoryService.delete id=%s", category_id)
+        return {
+            "id":              str(category.id),
+            "metrics_deleted": metrics_deleted,
+            "snapshot_note":   "Existing review rows retain their snapshots.",
+        }
+
+
+# ── Metric ────────────────────────────────────────────────────
+
+class TechMetricService:
+
+    @staticmethod
+    def create(org_id, category_id, sub_category, metric_pct, scoring_criteria, weight_pct, user):
+        validate_org(org_id)
+        if not category_id or not sub_category or metric_pct is None:
+            raise AppException(TechCodes.TECH_METRIC_VALIDATION_ERROR)
+        category = get_object_or_404(TechExecutionMasterCategory, id=category_id, is_deleted=False)
+        if TechExecutionMasterMetric.objects.filter(
+            category=category, sub_category=sub_category, is_deleted=False
+        ).exists():
+            raise AppException(TechCodes.TECH_METRIC_DUPLICATE)
+        with transaction.atomic():
+            metric = TechExecutionMasterMetric.objects.create(
+                org_id=org_id, category=category, sub_category=sub_category,
+                metric_percentage=metric_pct, scoring_criteria=scoring_criteria,
+                weight_percentage=weight_pct, created_by=user, updated_by=user,
+            )
+        logger.info("TechMetricService.create category=%s sub=%s", category_id, sub_category)
+        return {
+            "id":               str(metric.id),
+            "category_id":      str(category.id),
+            "sub_category":     metric.sub_category,
+            "metric_percentage": float(metric.metric_percentage),
+            "scoring_criteria": metric.scoring_criteria,
+            "weight_percentage": metric.weight_percentage,
+        }
+
+    @staticmethod
+    def update(metric_id, sub_category, metric_pct, scoring_criteria, weight_pct, user):
+        metric = get_object_or_404(TechExecutionMasterMetric, id=metric_id, is_deleted=False)
+        metric.sub_category      = sub_category
+        metric.metric_percentage = metric_pct
+        metric.scoring_criteria  = scoring_criteria
+        metric.weight_percentage = weight_pct
+        metric.updated_by        = user
+        metric.save(update_fields=["sub_category", "metric_percentage", "scoring_criteria", "weight_percentage", "updated_by", "updated_at"])
+        logger.info("TechMetricService.update id=%s", metric_id)
+        return {
+            "id":               str(metric.id),
+            "category_id":      str(metric.category.id),
+            "sub_category":     metric.sub_category,
+            "metric_percentage": float(metric.metric_percentage),
+            "scoring_criteria": metric.scoring_criteria,
+            "weight_percentage": metric.weight_percentage,
+        }
+
+    @staticmethod
+    def delete(metric_id, user):
+        metric = get_object_or_404(TechExecutionMasterMetric, id=metric_id, is_deleted=False)
+        metric.is_deleted = True
+        metric.updated_by = user
+        metric.save(update_fields=["is_deleted", "updated_by", "updated_at"])
+        logger.info("TechMetricService.delete id=%s", metric_id)
+        return {"id": str(metric.id), "snapshot_note": "Existing review rows retain their snapshots."}
+
+
+# ── Review ────────────────────────────────────────────────────
+
+class TechReviewService:
+
+    @staticmethod
+    def delete_review(review_id, user):
+        review = get_object_or_404(TechExecutionProjectReview, id=review_id, is_deleted=False)
+        review.is_deleted = True
+        review.updated_by = user
+        review.save(update_fields=["is_deleted", "updated_by", "updated_at"])
+        logger.info("TechReviewService.delete id=%s", review_id)
+        return {"id": str(review.id)}
+
+    @staticmethod
+    def upsert_review(project, org_id, master_metric_id, weightage_id, month, year, comments, user):
+        validate_org(org_id)
+        if not all([master_metric_id, weightage_id, month, year]):
+            raise AppException(TechCodes.TECH_REVIEW_ERROR)
+        master_metric = get_object_or_404(TechExecutionMasterMetric, id=master_metric_id, is_deleted=False)
+        weightage     = get_object_or_404(TechWeightage, id=weightage_id, org_id=project.organization_id, is_deleted=False)
+
+        ensure_review_initialized(project, org_id, "tech", month, int(year))
+
+        existing = TechExecutionProjectReview.objects.filter(
+            project=project, master_metric=master_metric, month=month, year=int(year)
+        ).first()
+        scoring_criteria  = (existing.snapshot_scoring_criteria  if existing and existing.snapshot_scoring_criteria  else master_metric.scoring_criteria or 5)
+        metric_percentage = (existing.snapshot_metric_percentage if existing and existing.snapshot_metric_percentage else master_metric.metric_percentage or Decimal("0"))
+        score_pct         = _calc_score(weightage.value, scoring_criteria, metric_percentage)
+
+        review, _ = TechExecutionProjectReview.objects.update_or_create(
+            project=project, master_metric=master_metric, month=month, year=int(year),
+            defaults={
+                "weightage":        weightage,
+                "score":            weightage.value,
+                "score_percentage": score_pct,
+                "comments":         comments,
+                "reviewer":         user,
+                "updated_by":       user,
+            },
         )
-        for metric in metrics
-    ]
-    
-    TechExecutionProjectReview.objects.bulk_create(bulk_data)
+        logger.info("TechReviewService.upsert project=%s metric=%s month=%s", project.id, master_metric_id, month)
+        return _serialize_review(review)
 
+    @staticmethod
+    def update_review(review_id, org_id, weightage_id, comments, user):
+        validate_org(org_id)
+        review        = get_object_or_404(TechExecutionProjectReview, id=review_id, is_deleted=False)
+        update_fields = ["comments", "reviewer", "updated_by", "updated_at"]
 
-def create_tech_execution_for_project_with_month(project, user, month=None, year=None):
-    """
-    Automatically create Tech Execution review rows with specific month and year.
-    
-    Args:
-        project: Project instance
-        user: User instance
-        month: Month name (e.g., "January", defaults to current month)
-        year: Optional year (defaults to current year)
-    """
-    if month is None:
-        month = datetime.now().strftime("%B")
-    
-    if year is None:
-        year = datetime.now().year
+        if weightage_id:
+            weightage         = get_object_or_404(TechWeightage, id=weightage_id, org_id=org_id, is_deleted=False)
+            scoring_criteria  = review.snapshot_scoring_criteria  or 5
+            metric_percentage = review.snapshot_metric_percentage or Decimal("0")
+            score_pct         = _calc_score(weightage.value, scoring_criteria, metric_percentage)
+            review.weightage        = weightage
+            review.score            = weightage.value
+            review.score_percentage = score_pct
+            update_fields          += ["weightage", "score", "score_percentage"]
 
-    metrics = TechExecutionMasterMetric.objects.filter(is_deleted=False)
-    
-    bulk_data = [
-        TechExecutionProjectReview(
-            project=project,
-            master_metric=metric,
-            master_metric_name=metric.sub_category,
-            month=month,
-            year=year,
-            reviewer=user,
-            created_by=user,
-            updated_by=user,
-            org_id=project.org_id,
+        review.comments    = comments
+        review.reviewer    = user
+        review.updated_by  = user
+        review.save(update_fields=list(set(update_fields)))
+        logger.info("TechReviewService.update_review id=%s", review_id)
+        return _serialize_review(review)
+
+    @staticmethod
+    def get_execution_tree(project, org_id, month, year):
+        validate_org(org_id)
+        cycle          = ProjectReviewCycle.objects.filter(
+            project=project, review_type="tech", month=month, year=year
+        ).first()
+        review_started = cycle is not None
+
+        reviewer_obj  = ProjectReviewer.objects.filter(project=project).select_related("tech_execution").first()
+        reviewer_user = reviewer_obj.tech_execution if reviewer_obj else None
+        reviewer_data = (
+            {"id": str(reviewer_user.id), "name": f"{reviewer_user.first_name} {reviewer_user.last_name}".strip()}
+            if reviewer_user else None
         )
-        for metric in metrics
-    ]
-    
-    TechExecutionProjectReview.objects.bulk_create(bulk_data)
+
+        review_map = {}
+        if review_started:
+            reviews    = TechExecutionProjectReview.objects.filter(
+                project=project, month=month, year=year, is_deleted=False
+            ).select_related("weightage")
+            review_map = {str(r.master_metric_id): r for r in reviews}
+
+        categories   = TechExecutionMasterCategory.objects.filter(org_id=org_id, is_deleted=False)
+        total_score  = 0.0
+        data         = []
+
+        for category in categories:
+            metrics      = TechExecutionMasterMetric.objects.filter(category=category, is_deleted=False)
+            metrics_data = []
+            for metric in metrics:
+                review = review_map.get(str(metric.id))
+                if review:
+                    entry = {
+                        "id":               str(metric.id),
+                        "sub_category":     review.snapshot_sub_category or metric.sub_category,
+                        "metric_percentage": float(review.snapshot_metric_percentage) if review.snapshot_metric_percentage is not None else float(metric.metric_percentage),
+                        "scoring_criteria": review.snapshot_scoring_criteria or metric.scoring_criteria,
+                        "category_name":    review.snapshot_category_name or category.name,
+                        "review": {
+                            "id": str(review.id),
+                            "weightage": {
+                                "id":    str(review.weightage.id),
+                                "value": review.weightage.value,
+                                "label": review.weightage.label,
+                            } if review.weightage else None,
+                            "score":            float(review.score),
+                            "score_percentage": float(review.score_percentage),
+                            "comments":         review.comments,
+                        },
+                    }
+                    total_score += float(review.score_percentage)
+                else:
+                    entry = {
+                        "id":               str(metric.id),
+                        "sub_category":     metric.sub_category,
+                        "metric_percentage": float(metric.metric_percentage),
+                        "scoring_criteria": metric.scoring_criteria,
+                        "category_name":    category.name,
+                        "review":           None,
+                    }
+                metrics_data.append(entry)
+            data.append({"id": str(category.id), "name": category.name, "metrics": metrics_data})
+
+        return {
+            "org_id":               str(org_id),
+            "project_id":           str(project.id),
+            "project_name":         project.name,
+            "month":                month,
+            "year":                 year,
+            "review_started":       review_started,
+            "cycle_status":         cycle.status if cycle else None,
+            "reviewer":             reviewer_data,
+            "total_score_percentage": round(total_score, 2),
+            "data":                 data,
+        }

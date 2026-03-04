@@ -40,7 +40,7 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
             organization_id=organisation_id,
             is_deleted=False
         ).exists():
-            raise AppException(ValidationCodes.Input.NAME_EXISTS)
+            raise AppException(ValidationCodes.Input.NAME_ALREADY_EXISTS)
 
         return attrs
     def create(self, validated_data):

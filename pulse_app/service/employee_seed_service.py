@@ -12,6 +12,7 @@ from pulse_app.model.personal_profile import PersonalProfile
 
 logger = logging.getLogger(__name__)
 
+from pulse_app.service.organisation_service import validate_org
 
 class EmployeeSeedService:
     """Service class for seeding employees from CSV files"""
@@ -50,6 +51,7 @@ class EmployeeSeedService:
         Returns:
             dict: Contains success status, inserted/skipped counts, and errors
         """
+        validate_org(organization_id)
         file_path = os.path.join(cls.SEEDS_DIR, 'employee.csv')
         inserted_count = 0
         skipped_count = 0

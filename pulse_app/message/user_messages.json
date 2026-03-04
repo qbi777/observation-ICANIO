@@ -23,6 +23,18 @@
     "message": "User deleted successfully",
     "description": "User has been deactivated."
   },
+  "USER-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Users listed successfully",
+    "description": "Paginated user list returned."
+  },
+  "USER-006": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Seed completed successfully",
+    "description": "Users seeded from source data."
+  },
   "USER-400": {
     "httpStatus": 400,
     "type": "ERROR",
@@ -40,12 +52,6 @@
     "type": "ERROR",
     "message": "Failed to process user",
     "description": "An unexpected server error occurred."
-  },
-  "USER-NOT-FOUND": {
-    "httpStatus": 404,
-    "type": "ERROR",
-    "message": "User not found",
-    "description": "No user found for the given ID"
   },
   "USER-DROPDOWN-001": {
     "httpStatus": 200,
@@ -101,6 +107,30 @@
     "message": "Failed to save education profile",
     "description": "An unexpected error occurred while saving the education profile."
   },
+  "EDU-004": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Education profile fetched successfully",
+    "description": "Education records retrieved."
+  },
+  "EDU-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Education record updated successfully",
+    "description": "Education entry was updated."
+  },
+  "EDU-006": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Education record deleted successfully",
+    "description": "Education entry was removed."
+  },
+  "EDU-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Education record not found",
+    "description": "No education record found for given ID."
+  },
   "SKILL-001": {
     "httpStatus": 201,
     "type": "SUCCESS",
@@ -124,6 +154,18 @@
     "type": "SUCCESS",
     "message": "Skill profile fetched successfully",
     "description": "The skill profile was retrieved successfully."
+  },
+  "SKILL-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Certification deleted successfully",
+    "description": "The certification record was removed."
+  },
+  "SKILL-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Skill profile not found",
+    "description": "No skill profile found for the given user."
   },
   "PP-001": {
     "httpStatus": 201,
@@ -161,40 +203,11 @@
     "message": "Failed to process personal profile",
     "description": "Unexpected server error."
   },
-  "EDU-004": {
+
+  "DROPDOWN-001": {
     "httpStatus": 200,
     "type": "SUCCESS",
-    "message": "Education profile fetched successfully",
-    "description": "Education records retrieved."
-  },
-  "EDU-005": {
-    "httpStatus": 200,
-    "type": "SUCCESS",
-    "message": "Education record updated successfully",
-    "description": "Education entry was updated."
-  },
-  "EDU-006": {
-    "httpStatus": 200,
-    "type": "SUCCESS",
-    "message": "Education record deleted successfully",
-    "description": "Education entry was removed."
-  },
-  "EDU-404": {
-    "httpStatus": 404,
-    "type": "ERROR",
-    "message": "Education record not found",
-    "description": "No education record found for given ID."
-  },
-  "SKILL-005": {
-    "httpStatus": 200,
-    "type": "SUCCESS",
-    "message": "Certification deleted successfully",
-    "description": "The certification record was removed."
-  },
-  "SKILL-404": {
-    "httpStatus": 404,
-    "type": "ERROR",
-    "message": "Skill profile not found",
-    "description": "No skill profile found for the given user."
+    "message": "Data fetched successfully",
+    "description": "Dropdown list returned successfully"
   }
 }

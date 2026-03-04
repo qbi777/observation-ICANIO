@@ -24,12 +24,14 @@ from pulse_app.model.educational_profile import (
     EducationalProfileCollege,
 )
 
+from pulse_app.service.organisation_service import validate_org
 
 class UserProfileService:
     """Business logic for user list, dropdowns, and education profile."""
 
     @staticmethod
     def create_personal_profile(org_id, validated_data, created_by):
+        validate_org(org_id)
         """Create user and personal profile. Returns (user, profile). Raises ValidationError on invalid FKs."""
         with transaction.atomic():
             role = Role.objects.filter(id=validated_data["role_id"]).first()
@@ -67,37 +69,10 @@ class UserProfileService:
             org_name = Organisation.objects.filter(id=org_id).values_list("name", flat=True).first() or ""
             return new_user, profile, org_name
 
-    @staticmethod
-    def get_departments_designations(org_id):
-        """Return departments with designations for org (for serializer)."""
-        organisation = get_object_or_404(Organisation, id=org_id)
-        return Department.objects.filter(
-            organization=organisation, is_deleted=False
-        ).order_by("name")
-
-    @staticmethod
-    def get_reporting_to_users(org_id):
-        """Return users allowed for reporting dropdown."""
-        organisation = get_object_or_404(Organisation, id=org_id)
-        return User.objects.filter(
-            organization=organisation,
-            reporting_allowed=True,
-            is_deleted=False,
-            is_active=True,
-        ).order_by("first_name")
-
-    @staticmethod
-    def get_universities():
-        """Return all universities as values list (id, name)."""
-        return list(University.objects.all().values("id", "name"))
-
-    @staticmethod
-    def get_degrees():
-        """Return all degrees as values list (id, name)."""
-        return list(Degree.objects.all().values("id", "name"))
 
     @staticmethod
     def list_users(org_id, filter_params, page_size, page_number):
+        validate_org(org_id)
         """
         List users with search, designation filter, experience filter, pagination.
         Returns dict: queryset (sliced), total_records, total_pages, page, page_size, results (list of dicts).

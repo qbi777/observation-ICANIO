@@ -12,13 +12,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from pulse_app.serializers.user_serializer import (
-    PersonalProfileCreateSerializer,
-    
+    UnifiedUserSerializer,
     ReportingToDropdownSerializer,
-    EducationProfileSerializer,
     VerifyActivationSerializer,
     SetPasswordSerializer,
-    UnifiedUserSerializer,
 )
 from pulse_app.serializers.user_request_serializers import (
     ListUsersRequestSerializer,
@@ -35,15 +32,14 @@ from pulse_app.utils.exception_handler import (
     success_response,
     error_response,
     validation_error_response,
-    api_response,
 )
+from pulse_app.constants.user_codes import UserCodes
+from pulse_app.constants.auth_codes import AuthCodes
 
 logger = logging.getLogger(__name__)
 
 
-# ═══════════════════════════════════════════════════════════════
-#  UNIFIED USER CRUD
-# ═══════════════════════════════════════════════════════════════
+# ── User CRUD ─────────────────────────────────────────────────────────────────
 
 @extend_schema(
     summary="Create User",
@@ -60,14 +56,14 @@ logger = logging.getLogger(__name__)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_user(request, org_id):
-    """Validate body → delegate to UnifiedUserService.create_user → return response."""
+    """Validate body → UnifiedUserService.create_user → return response."""
     serializer = UnifiedUserSerializer(data=request.data, context={"request": request})
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
     logger.info("create_user called org=%s by user=%s", org_id, request.user.id)
     data = UnifiedUserService.create_user(org_id, serializer.validated_data, request.user)
-    return success_response("USER-001", data)
+    return success_response(UserCodes.Success.USER_CREATED_SUCCESSFULLY, data)
 
 
 @extend_schema(
@@ -75,7 +71,7 @@ def create_user(request, org_id):
     description="Fetch full user profile — personal + education + skill in one response.",
     tags=["User"],
     parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
         OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
     ],
 )
@@ -85,23 +81,23 @@ def get_user(request, org_id, user_id):
     """Delegate to UnifiedUserService.get_user — raises AppException if not found."""
     logger.info("get_user called user_id=%s org=%s", user_id, org_id)
     data = UnifiedUserService.get_user(org_id, user_id)
-    return success_response("USER-002", data)
+    return success_response(UserCodes.Success.USER_FETCHED_SUCCESSFULLY, data)
 
 
 @extend_schema(
     summary="Update User",
-    description="Update all sections. Send only the sections you want to update. Education is fully replaced when sent.",
+    description="Update all sections. Send only the sections you want to update.",
     request=UnifiedUserSerializer,
     tags=["User"],
     parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
         OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
     ],
 )
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def update_user(request, org_id, user_id):
-    """Validate body → delegate to UnifiedUserService.update_user → return response."""
+    """Validate body → UnifiedUserService.update_user → return response."""
     serializer = UnifiedUserSerializer(
         data=request.data, context={"request": request, "user_id": user_id}
     )
@@ -110,7 +106,7 @@ def update_user(request, org_id, user_id):
 
     logger.info("update_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
     data = UnifiedUserService.update_user(org_id, user_id, serializer.validated_data, request.user)
-    return success_response("USER-003", data)
+    return success_response(UserCodes.Success.USER_UPDATED_SUCCESSFULLY, data)
 
 
 @extend_schema(
@@ -118,7 +114,7 @@ def update_user(request, org_id, user_id):
     description="Soft-delete a user by setting is_deleted=True.",
     tags=["User"],
     parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
         OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
     ],
 )
@@ -128,71 +124,10 @@ def delete_user(request, org_id, user_id):
     """Delegate to UnifiedUserService.delete_user — raises AppException if not found."""
     logger.info("delete_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
     data = UnifiedUserService.delete_user(org_id, user_id, request.user)
-    return success_response("USER-004", data)
+    return success_response(UserCodes.Success.USER_DELETED_SUCCESSFULLY, data)
 
 
-# ═══════════════════════════════════════════════════════════════
-#  USER PROFILE — PERSONAL / EDUCATION / DROPDOWN
-# ═══════════════════════════════════════════════════════════════
-# updated to dropdown_controller.py
-@extend_schema(
-    summary="Create Personal Profile",
-    description="Create a personal profile for an existing user in the organisation.",
-    request=PersonalProfileCreateSerializer,
-    tags=["User"],
-    parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def create_personal_profile(request, org_id):
-    serializer = PersonalProfileCreateSerializer(
-        data=request.data, context={"request": request, "org_id": org_id}
-    )
-    if not serializer.is_valid():
-        return validation_error_response(serializer.errors)
-
-    logger.info("create_personal_profile org=%s by user=%s", org_id, request.user.id)
-    user, profile, org_name = UserProfileService.create_personal_profile(
-        org_id, serializer.validated_data, request.user
-    )
-    invite_user(user, org_name)
-    return success_response("USER-001", data={
-        "user_id": str(user.id),
-        "profile_id": str(profile.id),
-        "name": f"{user.first_name} {user.last_name}",
-        "email": user.email,
-    })
-
-@extend_schema(
-    summary="Create Education Profile",
-    description="Create education profile (school and/or college records) for a user.",
-    request=EducationProfileSerializer,
-    tags=["User"],
-    parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def create_education_profile(request, org_id):
-    serializer = EducationProfileSerializer(data=request.data)
-    if not serializer.is_valid():
-        return validation_error_response(serializer.errors)
-
-    user_id = request.data.get("user_id")
-    if not user_id:
-        raise AppException("USER-400")
-
-    logger.info("create_education_profile for user_id=%s org=%s", user_id, org_id)
-    data = UserProfileService.create_education_profile(user_id, serializer.validated_data, request.user)
-    return success_response("EDU-001", data)
-
-
-# ═══════════════════════════════════════════════════════════════
-#  LIST USERS
-# ═══════════════════════════════════════════════════════════════
+# ── List Users ────────────────────────────────────────────────────────────────
 
 @extend_schema(
     summary="List Users",
@@ -210,24 +145,17 @@ def list_users(request, org_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    filter_params = serializer.get_filter_params()
-    page_size = serializer.validated_data["page_size"]
-    page_number = serializer.validated_data["page_number"]
-
     logger.info("list_users called org=%s", org_id)
-    result = UserProfileService.list_users(org_id, filter_params, page_size, page_number)
-    return api_response("USER-002", data={
-        "total_records": result["total_records"],
-        "total_pages": result["total_pages"],
-        "page": result["page"],
-        "page_size": result["page_size"],
-        "results": result["results"],
-    })
+    result = UserProfileService.list_users(
+        org_id,
+        serializer.get_filter_params(),
+        serializer.validated_data["page_size"],
+        serializer.validated_data["page_number"],
+    )
+    return success_response(UserCodes.Success.USER_LIST_FETCHED_SUCCESSFULLY, data=result)
 
 
-# ═══════════════════════════════════════════════════════════════
-#  AUTH — ACTIVATION / SET PASSWORD
-# ═══════════════════════════════════════════════════════════════
+# ── Auth — Activation / Set Password ─────────────────────────────────────────
 
 @extend_schema(
     summary="Verify Activation",
@@ -247,7 +175,7 @@ def verify_activation_api(request):
         serializer.validated_data["uid"],
         serializer.validated_data["token"],
     )
-    return success_response("AUTH-030", data)
+    return success_response(AuthCodes.Success.ActivationVerified, data)
 
 
 @extend_schema(
@@ -269,12 +197,10 @@ def set_password_api(request):
         serializer.validated_data["password"],
         serializer.validated_data["access_token"],
     )
-    return success_response("AUTH-033")
+    return success_response(AuthCodes.Success.PasswordSet)
 
 
-# ═══════════════════════════════════════════════════════════════
-#  SEED ENDPOINTS
-# ═══════════════════════════════════════════════════════════════
+# ── Seed Endpoints ────────────────────────────────────────────────────────────
 
 @extend_schema(
     summary="Seed Delivery Managers",
@@ -297,10 +223,10 @@ def seed_delivery_managers(request):
 
     if result["success"]:
         logger.info("seed_delivery_managers completed: %s", result)
-        return success_response("USER-002", data=result)
+        return success_response(UserCodes.Success.USER_SEEDED_SUCCESSFULLY, data=result)
 
     logger.warning("seed_delivery_managers failed: %s", result)
-    raise AppException("USER-500")
+    raise AppException(UserCodes.ServerError.USER_SERVER_ERROR)
 
 
 @extend_schema(
@@ -324,7 +250,7 @@ def seed_employees(request):
 
     if result["success"]:
         logger.info("seed_employees completed: %s", result)
-        return success_response("USER-002", data=result)
+        return success_response(UserCodes.Success.USER_SEEDED_SUCCESSFULLY, data=result)
 
     logger.warning("seed_employees failed: %s", result)
-    raise AppException("USER-500")
+    raise AppException(UserCodes.ServerError.USER_SERVER_ERROR)

@@ -1,8 +1,8 @@
 """
 pulse_app/controller/dropdown_controller.py
 
-Thin HTTP layer for all dropdown/lookup endpoints.
-All errors propagate via AppException to custom_exception_handler.
+Thin HTTP layer for ALL dropdown/lookup endpoints.
+Region, role, tech lead, devops — all consolidated here.
 """
 import logging
 
@@ -11,7 +11,13 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
-from pulse_app.serializers.dropdown_serializers import SimpleDropdownSerializer
+from pulse_app.serializers.dropdown_serializers import (
+    SimpleDropdownSerializer,
+    DepartmentDesignationSerializer,
+    ReportingToDropdownSerializer,
+    UserNameDropdownSerializer,
+    CurrencyDropdownSerializer,
+)
 from pulse_app.service.dropdown_service import (
     get_project_type_dropdown_service,
     get_client_dropdown_service,
@@ -19,197 +25,200 @@ from pulse_app.service.dropdown_service import (
     get_designation_dropdown_service,
     get_project_status_dropdown_service,
     get_currency_dropdown_service,
+    get_departments_designations_service,
+    get_reporting_to_service,
+    get_university_dropdown_service,
+    get_degree_dropdown_service,
+    get_regions_dropdown_service,
+    get_roles_dropdown_service,
+    get_tech_leads_service,
+    get_devops_users_service,
+    get_client_delivery_manager_service,
 )
-from pulse_app.utils.exception_handler import success_response
+from pulse_app.constants.user_codes import UserCodes
+from pulse_app.constants.client_codes import ClientCodes
+from pulse_app.utils.exception_handler import success_response, AppException
 
 logger = logging.getLogger(__name__)
-from pulse_app.serializers.user_serializer import (
-    PersonalProfileCreateSerializer,
-    ReportingToDropdownSerializer
-    )
-from pulse_app.utils.exception_handler import (
-    AppException,
-    success_response,
-    error_response,
-    validation_error_response,
-    api_response,
-)
-from pulse_app.service.user_service import invite_user, verify_activation, set_password
 
-# ── Home ──────────────────────────────────────────────────────────────────────
+
+# ── Home ──────────────────────────────────────────────────────
 
 def home(request):
     return JsonResponse({"success": True, "message": "Pulse API is running."})
 
 
-# ── Project Type Dropdown ─────────────────────────────────────────────────────
+# ── Project Type ──────────────────────────────────────────────
 
-@extend_schema(
-    summary="Project Types Dropdown",
-    description="Get all project types for an organisation.",
-    tags=["Dropdown"],
-    parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
+@extend_schema(summary="Project Types Dropdown", tags=["Dropdown"],
+    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_project_type_dropdown(request, org_id):
     logger.info("get_project_type_dropdown org=%s", org_id)
     data = get_project_type_dropdown_service(org_id)
-    serializer = SimpleDropdownSerializer(data, many=True)
-    return success_response("PROJECT-DROPDOWN-001", data=serializer.data)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=SimpleDropdownSerializer(data, many=True).data)
 
 
-# ── Client Dropdown ───────────────────────────────────────────────────────────
+# ── Client ────────────────────────────────────────────────────
 
-@extend_schema(
-    summary="Clients Dropdown",
-    description="Get all clients for an organisation.",
-    tags=["Dropdown"],
-    parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
+@extend_schema(summary="Clients Dropdown", tags=["Dropdown"],
+    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_client_dropdown(request, org_id):
     logger.info("get_client_dropdown org=%s", org_id)
     data = get_client_dropdown_service(org_id)
-    serializer = SimpleDropdownSerializer(data, many=True)
-    return success_response("CLIENT-DROPDOWN-001", data=serializer.data)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=SimpleDropdownSerializer(data, many=True).data)
 
 
-# ── Delivery Manager Dropdown ─────────────────────────────────────────────────
+# ── Delivery Manager ──────────────────────────────────────────
 
-@extend_schema(
-    summary="Delivery Managers Dropdown",
-    description="Get all delivery managers for an organisation.",
-    tags=["Dropdown"],
-    parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
+@extend_schema(summary="Delivery Managers Dropdown", tags=["Dropdown"],
+    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_delivery_manager_dropdown(request, org_id):
     logger.info("get_delivery_manager_dropdown org=%s", org_id)
     data = get_delivery_manager_dropdown_service(org_id)
-    serializer = SimpleDropdownSerializer(data, many=True)
-    return success_response("USER-DROPDOWN-001", data=serializer.data)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=SimpleDropdownSerializer(data, many=True).data)
 
 
-# ── Designation Dropdown ──────────────────────────────────────────────────────
+# ── Designation ───────────────────────────────────────────────
 
-@extend_schema(
-    summary="Designations Dropdown",
-    description="Get all designations (global, not org-scoped).",
-    tags=["Dropdown"],
-)
+@extend_schema(summary="Designations Dropdown", tags=["Dropdown"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_designation_dropdown(request):
     logger.info("get_designation_dropdown called")
     data = get_designation_dropdown_service()
-    serializer = SimpleDropdownSerializer(data, many=True)
-    return success_response("USER-DROPDOWN-001", data=serializer.data)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=SimpleDropdownSerializer(data, many=True).data)
 
 
-# ── Project Status Dropdown ───────────────────────────────────────────────────
+# ── Project Status ────────────────────────────────────────────
 
-@extend_schema(
-    summary="Project Status Dropdown",
-    description="Get all project status options.",
-    tags=["Dropdown"],
-)
+@extend_schema(summary="Project Status Dropdown", tags=["Dropdown"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_project_status_dropdown(request):
     logger.info("get_project_status_dropdown called")
     data = get_project_status_dropdown_service()
-    serializer = SimpleDropdownSerializer(data, many=True)
-    return success_response("PROJECT-DROPDOWN-001", data=serializer.data)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=SimpleDropdownSerializer(data, many=True).data)
 
 
-# ── Currency Dropdown ─────────────────────────────────────────────────────────
+# ── Currency ──────────────────────────────────────────────────
 
-@extend_schema(
-    summary="Currencies Dropdown",
-    description="Get all currencies available in the system.",
-    tags=["Dropdown"],
-)
+@extend_schema(summary="Currencies Dropdown", tags=["Dropdown"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_currency_dropdown(request):
     logger.info("get_currency_dropdown called")
-    currencies = get_currency_dropdown_service()
-    return success_response("PROJECT-DROPDOWN-001", data=currencies)
+    data = get_currency_dropdown_service()
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=CurrencyDropdownSerializer(data, many=True).data)
 
 
+# ── Departments + Designations ────────────────────────────────
 
-
-# ═══════════════════════════════════════════════════════════════
-#  USER PROFILE — PERSONAL / EDUCATION / DROPDOWN
-# ═══════════════════════════════════════════════════════════════
-
-from pulse_app.serializers.user_serializer import DepartmentDesignationSerializer
-from pulse_app.service.user_profile_service import UserProfileService
-
-@extend_schema(
-    summary="Departments & Designations Dropdown",
-    description="Get all departments with their designations for an organisation.",
-    tags=["Dropdown"],
-    parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
+@extend_schema(summary="Departments & Designations Dropdown", tags=["Dropdown"],
+    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dept_desig(request, org_id):
-    departments = UserProfileService.get_departments_designations(org_id)
-    serializer = DepartmentDesignationSerializer(departments, many=True, context={"org_id": org_id})
-    return success_response("USER-002", data=serializer.data)
+    logger.info("dept_desig org=%s", org_id)
+    departments = get_departments_designations_service(org_id)
+    serializer  = DepartmentDesignationSerializer(departments, many=True, context={"org_id": org_id})
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=serializer.data)
 
 
+# ── Reporting-To ──────────────────────────────────────────────
 
-
-@extend_schema(
-    summary="Reporting-To Dropdown",
-    description="Get list of users that can be set as reporting manager.",
-    tags=["Dropdown"],
-    parameters=[
-        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
+@extend_schema(summary="Reporting-To Dropdown", tags=["Dropdown"],
+    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def reporting_to(request, org_id):
-    users = UserProfileService.get_reporting_to_users(org_id)
+    logger.info("reporting_to org=%s", org_id)
+    users      = get_reporting_to_service(org_id)
     serializer = ReportingToDropdownSerializer(users, many=True)
-    return success_response("USER-002", data=serializer.data)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=serializer.data)
 
 
-@extend_schema(
-    summary="Universities Dropdown",
-    description="Get all universities for education profile.",
-    tags=["Dropdown"],
-)
+# ── Universities ──────────────────────────────────────────────
+
+@extend_schema(summary="Universities Dropdown", tags=["Dropdown"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def university_dropdown(request):
-    logger.info("university_dropdown called by user=%s", request.user.id)
-    universities = UserProfileService.get_universities()
-    return success_response("UNIV-001", data=universities)
+    logger.info("university_dropdown called")
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=get_university_dropdown_service())
 
 
-@extend_schema(
-    summary="Degrees Dropdown",
-    description="Get all degree options for education profile.",
-    tags=["Dropdown"],
-)
+# ── Degrees ───────────────────────────────────────────────────
+
+@extend_schema(summary="Degrees Dropdown", tags=["Dropdown"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def degree_dropdown(request):
-    logger.info("degree_dropdown called by user=%s", request.user.id)
-    degrees = UserProfileService.get_degrees()
-    return success_response("DEGREE-001", data=degrees)
+    logger.info("degree_dropdown called")
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=get_degree_dropdown_service())
+
+
+# ── Regions ───────────────────────────────────────────────────
+
+@extend_schema(summary="Regions Dropdown", tags=["Dropdown"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def list_regions(request):
+    logger.info("list_regions called")
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=get_regions_dropdown_service())
+
+
+# ── Roles ─────────────────────────────────────────────────────
+
+@extend_schema(summary="Roles Dropdown", tags=["Dropdown"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def list_roles(request):
+    logger.info("list_roles called")
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=get_roles_dropdown_service())
+
+
+# ── Tech Lead ─────────────────────────────────────────────────
+
+@extend_schema(summary="Tech Lead Dropdown", tags=["Dropdown"],
+    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def tech_lead(request, org_id):
+    logger.info("tech_lead dropdown org=%s", org_id)
+    users      = get_tech_leads_service(org_id)
+    serializer = UserNameDropdownSerializer(users, many=True)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=serializer.data)
+
+
+# ── DevOps Members ────────────────────────────────────────────
+
+@extend_schema(summary="DevOps Reviewer Dropdown", tags=["Dropdown"],
+    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def devops_dropdown(request, org_id):
+    logger.info("devops_dropdown org=%s", org_id)
+    users      = get_devops_users_service(org_id)
+    serializer = UserNameDropdownSerializer(users, many=True)
+    return success_response(UserCodes.Success.DROPDOWN_FETCHED_SUCCESSFULLY, data=serializer.data)
+
+
+# ── Client Delivery Manager ───────────────────────────────────
+
+@extend_schema(summary="Get Client Delivery Manager", tags=["Dropdown"],
+    parameters=[
+        OpenApiParameter("org_id",    OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("client_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_client_delivery_manager(request, org_id, client_id):
+    logger.info("get_client_delivery_manager org=%s client=%s", org_id, client_id)
+    manager = get_client_delivery_manager_service(org_id, client_id)
+    return success_response(ClientCodes.Success.DELIVERY_MANAGER_FETCHED_SUCCESSFULLY, data={"delivery_manager": manager})
