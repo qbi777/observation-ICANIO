@@ -7,7 +7,6 @@ Synchronised with auth_messages.json
 
 class AuthCodes:
 
-    # ── Success ───────────────────────────────────────────────────────────────
     class Success:
         LOGIN_COMPLETED_SUCCESSFULLY        = "AUTH-020"
         PASSWORD_RESET_SUCCESSFULLY         = "AUTH-022"
@@ -18,14 +17,15 @@ class AuthCodes:
         PASSWORD_SET_SUCCESSFULLY           = "AUTH-033"
         INVITATION_SENT_SUCCESSFULLY        = "AUTH-043"
 
-    # ── Error ─────────────────────────────────────────────────────────────────
-    class Error:
+    class NotFound:
+        USER_NOT_FOUND                      = "AUTH-006"
+
+    class Validation:
         INVALID_CREDENTIALS                 = "AUTH-001"
         ACCOUNT_LOCKED                      = "AUTH-002"
         ACCOUNT_DISABLED                    = "AUTH-003"
         NO_ROLE_ASSIGNED                    = "AUTH-004"
         INVALID_INPUT                       = "AUTH-005"
-        USER_NOT_FOUND                      = "AUTH-006"
         INVALID_RESET_TOKEN                 = "AUTH-012"
         TOKEN_ALREADY_USED                  = "AUTH-013"
         TOKEN_EXPIRED                       = "AUTH-014"
@@ -39,7 +39,6 @@ class AuthCodes:
         PASSWORD_TOO_SHORT                  = "AUTH-050"
         LOGIN_FAILED                        = "AUTH-024"
 
-    # ── Warning ───────────────────────────────────────────────────────────────
     class Warning:
         SAME_PASSWORD_AS_CURRENT            = "AUTH-009"
         TOKEN_EXPIRED_WARNING               = "AUTH-018"

@@ -120,8 +120,8 @@ class VerifyActivationSerializer(serializers.Serializer):
 
 
 class SetPasswordSerializer(serializers.Serializer):
-    uid          = serializers.CharField(required=True)
-    password     = serializers.CharField(required=True, min_length=6)
+    uid = serializers.CharField(required=True)
+    password = serializers.CharField(required=True, min_length=6)
     access_token = serializers.CharField(required=True)
 
     def validate_password(self, value):

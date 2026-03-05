@@ -43,7 +43,7 @@ class UnifiedUserService:
         skill = validated_data.get("skill", {})
 
         if not personal.get("email"):
-            raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
+            raise AppException(UserCodes.Validation.INVALID_USER_DATA)
 
         org = Organisation.objects.filter(id=org_id, is_deleted=False, is_active=True).first()
         if not org:
@@ -55,7 +55,7 @@ class UnifiedUserService:
             if personal.get("role_id"):
                 role = Role.objects.filter(id=personal["role_id"]).first()
                 if not role:
-                    raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
+                    raise AppException(UserCodes.Validation.INVALID_USER_DATA)
 
             new_user = User.objects.create(
                 first_name=personal.get("first_name", ""),
@@ -79,12 +79,12 @@ class UnifiedUserService:
                 if personal.get("department_id"):
                     department = Department.objects.filter(id=personal["department_id"]).first()
                     if not department:
-                        raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
+                        raise AppException(UserCodes.Validation.INVALID_USER_DATA)
 
                 if personal.get("designation_id"):
                     designation = Designation.objects.filter(id=personal["designation_id"]).first()
                     if not designation:
-                        raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
+                        raise AppException(UserCodes.Validation.INVALID_USER_DATA)
 
                 profile = PersonalProfile.objects.create(
                     user=new_user,
@@ -315,7 +315,7 @@ class UnifiedUserService:
                 if personal.get("role_id"):
                     role = Role.objects.filter(id=personal["role_id"]).first()
                     if not role:
-                        raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
+                        raise AppException(UserCodes.Validation.INVALID_USER_DATA)
                     user.role = role
 
                 user.updated_by = request_user
@@ -329,12 +329,12 @@ class UnifiedUserService:
                     if personal.get("department_id"):
                         dept = Department.objects.filter(id=personal["department_id"]).first()
                         if not dept:
-                            raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
+                            raise AppException(UserCodes.Validation.INVALID_USER_DATA)
                         profile.department = dept
                     if personal.get("designation_id"):
                         desig = Designation.objects.filter(id=personal["designation_id"]).first()
                         if not desig:
-                            raise AppException(UserCodes.InvalidData.INVALID_USER_DATA)
+                            raise AppException(UserCodes.Validation.INVALID_USER_DATA)
                         profile.designation = desig
                     profile.updated_by = request_user
                     profile.save()

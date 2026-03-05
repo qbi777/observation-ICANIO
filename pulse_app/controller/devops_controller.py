@@ -54,7 +54,7 @@ def get_devops_execution(request, org_id, project_id):
 
     project = Project.objects.filter(id=project_id, is_deleted=False).first()
     if not project:
-        raise AppException(ProjectCodes.PROJECT_NOT_FOUND)
+        raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
 
     invalid = validate_review_period(project, month, year)
     if invalid:
@@ -62,7 +62,7 @@ def get_devops_execution(request, org_id, project_id):
 
     logger.info("get_devops_execution project=%s month=%s year=%s", project_id, month, year)
     data = DevOpsReviewService.get_execution_tree(project, org_id, month, year)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=data)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Create or Update DevOps Review", tags=["DevOps"])
@@ -81,7 +81,7 @@ def create_or_update_devops_execution_review(request, org_id, user_id, project_i
         request.data.get("comment", ""),
         request.user,
     )
-    return build_project_response(DevOpsCodes.DEVOPS_REVIEW_CREATED_SUCCESSFULLY, data=data)
+    return build_project_response(DevOpsCodes.Success.DEVOPS_REVIEW_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update DevOps Review", tags=["DevOps"])
@@ -97,7 +97,7 @@ def update_devops_execution_review(request, org_id, user_id, review_id):
         request.data.get("comment", review.comment),
         request.user,
     )
-    return build_project_response(DevOpsCodes.DEVOPS_REVIEW_UPDATED_SUCCESSFULLY, data=data)
+    return build_project_response(DevOpsCodes.Success.DEVOPS_REVIEW_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete DevOps Review", tags=["DevOps"])
@@ -106,7 +106,7 @@ def update_devops_execution_review(request, org_id, user_id, review_id):
 def delete_devops_review(request, org_id, user_id, review_id):
     logger.info("delete_devops_review id=%s", review_id)
     data = DevOpsReviewService.delete_review(review_id)
-    return build_project_response(DevOpsCodes.DEVOPS_REVIEW_DELETED_SUCCESSFULLY, data=data)
+    return build_project_response(DevOpsCodes.Success.DEVOPS_REVIEW_DELETED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Create DevOps Checklist", tags=["DevOps"])
@@ -120,7 +120,7 @@ def create_devops_checklist(request, org_id, user_id):
         request.data.get("scores", 10),
         request.user,
     )
-    return build_project_response(DevOpsCodes.DEVOPS_CHECKLIST_CREATED_SUCCESSFULLY, data=data)
+    return build_project_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update DevOps Checklist", tags=["DevOps"])
@@ -136,7 +136,7 @@ def update_devops_checklist(request, org_id, user_id, checklist_id):
         request.data.get("scores", checklist.scores),
         request.user,
     )
-    return build_project_response(DevOpsCodes.DEVOPS_CHECKLIST_UPDATED_SUCCESSFULLY, data=data)
+    return build_project_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete DevOps Checklist", tags=["DevOps"])
@@ -145,7 +145,7 @@ def update_devops_checklist(request, org_id, user_id, checklist_id):
 def delete_devops_checklist(request, org_id, user_id, checklist_id):
     logger.info("delete_devops_checklist id=%s", checklist_id)
     data = DevOpsChecklistService.delete(checklist_id, request.user)
-    return build_project_response(DevOpsCodes.DEVOPS_CHECKLIST_DELETED_SUCCESSFULLY, data=data)
+    return build_project_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_DELETED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Migrate DevOps Audit Items", tags=["DevOps"])
@@ -153,13 +153,13 @@ def delete_devops_checklist(request, org_id, user_id, checklist_id):
 @permission_classes([IsAuthenticated])
 def migrate_devops_audit_items(request):
     if request.META.get("HTTP_X_CONFIRM_DELETE", "").strip().lower() != "yes":
-        raise AppException(DevOpsCodes.DEVOPS_MIGRATE_ERROR)
+        raise AppException(DevOpsCodes.Validation.DEVOPS_MIGRATE_ERROR)
 
     from pulse_app.model.organisation import Organisation
     org = Organisation.objects.filter(is_deleted=False).first()
     if not org:
-        raise AppException(ProjectCodes.PROJECT_NOT_FOUND)
+        raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
 
     logger.info("migrate_devops_audit_items started")
     data = DevOpsReviewService.migrate_audit_items(str(org.id))
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=data)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=data)

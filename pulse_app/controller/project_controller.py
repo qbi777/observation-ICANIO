@@ -63,7 +63,7 @@ def create_project(request, org_id, client_id, user_id):
     with transaction.atomic():
         project = serializer.save()
     return build_project_response(
-        ProjectCodes.PROJECT_CREATED_SUCCESSFULLY,
+        ProjectCodes.Success.PROJECT_CREATED_SUCCESSFULLY,
         data={"projectId": str(project.id), "projectName": project.name},
     )
 
@@ -75,7 +75,7 @@ def get_project_detail(request, org_id, project_id):
     logger.info("get_project_detail project=%s org=%s", project_id, org_id)
     project    = ProjectService.get_project_detail(project_id, org_id)
     serializer = ProjectDetailSerializer(project)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=serializer.data)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=serializer.data)
 
 
 @extend_schema(summary="Update Project", request=ProjectUpdateSerializer, tags=["Project"])
@@ -93,7 +93,7 @@ def update_project(request, org_id, client_id, user_id, project_id):
 
     logger.info("update_project project=%s org=%s", project_id, org_id)
     serializer.save()
-    return success_response(ProjectCodes.PROJECT_UPDATED_SUCCESSFULLY, data={"projectId": str(project.id)})
+    return success_response(ProjectCodes.Success.PROJECT_UPDATED_SUCCESSFULLY, data={"projectId": str(project.id)})
 
 
 @extend_schema(summary="Delete Project", tags=["Project"])
@@ -102,7 +102,7 @@ def update_project(request, org_id, client_id, user_id, project_id):
 def delete_project(request, org_id, client_id, user_id, project_id):
     logger.info("delete_project project=%s org=%s by user=%s", project_id, org_id, user_id)
     project = ProjectService.delete_project(project_id, org_id, client_id, user_id)
-    return success_response(ProjectCodes.PROJECT_DELETED_SUCCESSFULLY, data={"projectId": str(project.id)})
+    return success_response(ProjectCodes.Success.PROJECT_DELETED_SUCCESSFULLY, data={"projectId": str(project.id)})
 
 
 # ── Projects Hub & Dropdowns ──────────────────────────────────────────────────
@@ -117,7 +117,7 @@ def get_projects_hub(request, org_id):
 
     logger.info("get_projects_hub org=%s", org_id)
     result = ProjectService.get_projects_hub(serializer.validated_data, org_id)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=result)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=result)
 
 
 @extend_schema(summary="Project Dropdown (by Client)", tags=["Dropdown"])
@@ -125,7 +125,7 @@ def get_projects_hub(request, org_id):
 @permission_classes([IsAuthenticated])
 def get_project_dropdown(request, org_id, client_id):
     logger.info("get_project_dropdown org=%s client=%s", org_id, client_id)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=get_project_dropdown_service(org_id, client_id))
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=get_project_dropdown_service(org_id, client_id))
 
 
 @extend_schema(summary="Organisation Projects Dropdown", tags=["Dropdown"])
@@ -133,7 +133,7 @@ def get_project_dropdown(request, org_id, client_id):
 @permission_classes([IsAuthenticated])
 def get_org_project_dropdown(request, org_id):
     logger.info("get_org_project_dropdown org=%s", org_id)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=get_org_project_dropdown_service(org_id))
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=get_org_project_dropdown_service(org_id))
 
 
 # ── Reviewer ──────────────────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ def get_org_project_dropdown(request, org_id):
 def add_or_update_reviewer(request, project_id):
     project = get_object_or_404(Project, id=project_id, is_deleted=False)
     reviewer_obj, created = ReviewerService.upsert_reviewer(project, request.data)
-    code = ProjectCodes.REVIEWER_CREATED_SUCCESSFULLY if created else ProjectCodes.REVIEWER_UPDATED_SUCCESSFULLY
+    code = ProjectCodes.Success.REVIEWER_CREATED_SUCCESSFULLY if created else ProjectCodes.Success.REVIEWER_UPDATED_SUCCESSFULLY
     return success_response(code, data=ProjectReviewerSerializer(reviewer_obj).data)
 
 
@@ -154,7 +154,7 @@ def add_or_update_reviewer(request, project_id):
 def get_add_reviewer(request, project_id):
     project = get_object_or_404(Project, id=project_id)
     logger.info("get_add_reviewer project=%s", project_id)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=ReviewerService.get_reviewer_data(project))
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=ReviewerService.get_reviewer_data(project))
 
 
 # ── Resource Allocation ───────────────────────────────────────────────────────
@@ -168,27 +168,27 @@ def get_project_resource_allocation_detail(request, org_id, project_id):
         project_id=str(project_id), org_id=str(org_id)
     )
     if overview is None:
-        raise AppException(ProjectCodes.PROJECT_NOT_FOUND)
+        raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
     is_fixed = overview.pop("is_fixed", False)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=[] if is_fixed else overview)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=[] if is_fixed else overview)
 
 
 def _validate_allocations(allocations):
     """Raise AppException if allocation payload is structurally invalid."""
     if not allocations or not isinstance(allocations, list):
-        raise AppException(ProjectCodes.RESOURCE_ALLOCATION_ERROR)
+        raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
     for item in allocations:
         if not item.get("designation_id"):
-            raise AppException(ProjectCodes.RESOURCE_ALLOCATION_ERROR)
+            raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
         users = item.get("users")
         if not users or not isinstance(users, list):
-            raise AppException(ProjectCodes.RESOURCE_ALLOCATION_ERROR)
+            raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
         for user_item in users:
             if not user_item.get("id"):
-                raise AppException(ProjectCodes.RESOURCE_ALLOCATION_ERROR)
+                raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
             for date_entry in user_item.get("allocated_dates") or []:
                 if not date_entry.get("start_date") or not date_entry.get("end_date"):
-                    raise AppException(ProjectCodes.RESOURCE_ALLOCATION_ERROR)
+                    raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
 
 
 @extend_schema(summary="Save Resource Allocation", tags=["Project"])
@@ -203,7 +203,7 @@ def save_resource_allocation(request, org_id, project_id, user_id):
         project_id=str(project_id), org_id=str(org_id),
         allocations=request.data["allocations"], performed_by=performed_by,
     )
-    return success_response(ProjectCodes.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
+    return success_response(ProjectCodes.Success.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
 
 
 @extend_schema(summary="Extend Resource Allocation", tags=["Project"])
@@ -212,10 +212,10 @@ def save_resource_allocation(request, org_id, project_id, user_id):
 def extend_resource_allocation(request, org_id, project_id, user_id):
     extensions = request.data.get("extensions")
     if not extensions or not isinstance(extensions, list):
-        raise AppException(ProjectCodes.RESOURCE_ALLOCATION_ERROR)
+        raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
     for item in extensions:
         if not item.get("assignment_id") or not item.get("start_date") or not item.get("end_date"):
-            raise AppException(ProjectCodes.RESOURCE_ALLOCATION_ERROR)
+            raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
 
     from pulse_app.model.user import User
     performed_by = User.objects.filter(id=str(user_id), is_active=True, is_deleted=False).first()
@@ -224,7 +224,7 @@ def extend_resource_allocation(request, org_id, project_id, user_id):
         project_id=str(project_id), org_id=str(org_id),
         extensions=extensions, performed_by=performed_by,
     )
-    return success_response(ProjectCodes.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
+    return success_response(ProjectCodes.Success.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
 
 
 # ── Consolidation ─────────────────────────────────────────────────────────────
@@ -237,7 +237,7 @@ def get_project_consolidation(request, org_id, project_id):
     month   = request.query_params.get("month", datetime.now().strftime("%B"))
     logger.info("get_project_consolidation project=%s month=%s", project_id, month)
     return success_response(
-        ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY,
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
         data=ConsolidationService.get_project_consolidation(project, org_id, month),
     )
 
@@ -249,7 +249,7 @@ def get_org_consolidation(request, org_id):
     month = request.query_params.get("month", datetime.now().strftime("%B"))
     logger.info("get_org_consolidation org=%s month=%s", org_id, month)
     return success_response(
-        ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY,
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
         data=ConsolidationService.get_org_consolidation(org_id, month),
     )
 
@@ -271,7 +271,7 @@ def get_project_execution(request, org_id, project_id):
 
     logger.info("get_project_execution project=%s month=%s year=%s", project_id, month, year)
     data = ProjectExecutionService.get_execution_tree(project, org_id, month, year)
-    return success_response(ProjectCodes.PROJECT_FETCHED_SUCCESSFULLY, data=data)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=data)
 
 
 # ── Project Execution — Review ────────────────────────────────────────────────
@@ -288,7 +288,7 @@ def create_or_update_project_execution_review(request, org_id, user_id, project_
     comments       = request.data.get("comments", "")
 
     if not outcome_id or not status_val or status_val not in ["yes", "no"] or not month or not year:
-        raise AppException(PECodes.PE_REVIEW_ERROR)
+        raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
 
     project     = get_object_or_404(Project, id=project_id)
     outcome     = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
@@ -298,7 +298,7 @@ def create_or_update_project_execution_review(request, org_id, user_id, project_
     data = ProjectExecutionService.upsert_review(
         project, org_id, outcome, sub_outcome, status_val, month, year, comments, request.user
     )
-    return build_project_response(PECodes.PE_REVIEW_CREATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_REVIEW_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Review", tags=["Project Execution"])
@@ -310,11 +310,11 @@ def update_project_execution_review(request, org_id, user_id, review_id):
     comments   = request.data.get("comments", review.comments)
 
     if status_val not in ["yes", "no"]:
-        raise AppException(PECodes.PE_REVIEW_ERROR)
+        raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
 
     logger.info("update_pe_review review=%s", review_id)
     data = ProjectExecutionService.update_review(review, status_val, comments, request.user)
-    return build_project_response(PECodes.PE_REVIEW_UPDATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_REVIEW_UPDATED_SUCCESSFULLY, data=data)
 
 
 # ── PE Category ───────────────────────────────────────────────────────────────
@@ -331,7 +331,7 @@ def create_project_execution_category(request, org_id, user_id):
             request.data.get("weight_percentage"),
             request.user,
         )
-    return build_project_response(PECodes.PE_CATEGORY_CREATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_CATEGORY_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Category", tags=["Project Execution"])
@@ -346,7 +346,7 @@ def update_project_execution_category(request, org_id, user_id, category_id):
         request.data.get("weight_percentage", category.weight_percentage),
         request.user,
     )
-    return build_project_response(PECodes.PE_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Project Execution Category", tags=["Project Execution"])
@@ -357,7 +357,7 @@ def delete_project_execution_category(request, org_id, user_id, category_id):
     logger.info("delete_pe_category id=%s", category_id)
     with transaction.atomic():
         data = PECategoryService.delete(category, request.user)
-    return build_project_response(PECodes.PE_CATEGORY_DELETED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_CATEGORY_DELETED_SUCCESSFULLY, data=data)
 
 
 # ── PE Outcome ────────────────────────────────────────────────────────────────
@@ -375,7 +375,7 @@ def create_project_execution_outcome(request, org_id, user_id):
             request.data.get("weight_percentage"),
             request.user,
         )
-    return build_project_response(PECodes.PE_OUTCOME_CREATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_OUTCOME_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Outcome", tags=["Project Execution"])
@@ -390,7 +390,7 @@ def update_project_execution_outcome(request, org_id, user_id, outcome_id):
         request.data.get("weight_percentage", outcome.weight_percentage),
         request.user,
     )
-    return build_project_response(PECodes.PE_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Project Execution Outcome", tags=["Project Execution"])
@@ -401,7 +401,7 @@ def delete_project_execution_outcome(request, org_id, user_id, outcome_id):
     logger.info("delete_pe_outcome id=%s", outcome_id)
     with transaction.atomic():
         data = PEOutcomeService.delete(outcome, request.user)
-    return build_project_response(PECodes.PE_OUTCOME_DELETED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_OUTCOME_DELETED_SUCCESSFULLY, data=data)
 
 
 # ── PE Sub-Outcome ────────────────────────────────────────────────────────────
@@ -419,7 +419,7 @@ def create_project_execution_sub_outcome(request, org_id, user_id):
             request.data.get("weight_percentage"),
             request.user,
         )
-    return build_project_response(PECodes.PE_SUB_OUTCOME_CREATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_SUB_OUTCOME_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Sub-Outcome", tags=["Project Execution"])
@@ -434,7 +434,7 @@ def update_project_execution_sub_outcome(request, org_id, user_id, sub_outcome_i
         request.data.get("weight_percentage", sub.weight_percentage),
         request.user,
     )
-    return build_project_response(PECodes.PE_SUB_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_SUB_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Project Execution Sub-Outcome", tags=["Project Execution"])
@@ -444,4 +444,4 @@ def delete_project_execution_sub_outcome(request, org_id, user_id, sub_outcome_i
     sub = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
     logger.info("delete_pe_sub_outcome id=%s", sub_outcome_id)
     data = PESubOutcomeService.delete(sub, request.user)
-    return build_project_response(PECodes.PE_SUB_OUTCOME_DELETED_SUCCESSFULLY, data=data)
+    return build_project_response(PECodes.Success.PE_SUB_OUTCOME_DELETED_SUCCESSFULLY, data=data)

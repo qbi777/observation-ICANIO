@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 def list_tech_weightage(request, org_id):
     logger.info("list_tech_weightage org=%s", org_id)
     return build_project_response(
-        TechCodes.TECH_WEIGHTAGE_FETCHED_SUCCESSFULLY,
+        TechCodes.Success.TECH_WEIGHTAGE_FETCHED_SUCCESSFULLY,
         data=service_list(org_id),
     )
 
@@ -47,12 +47,12 @@ def create_tech_weightage(request, org_id, user_id):
     label = (request.data.get("label") or "").strip()
 
     if value is None or not label:
-        raise AppException(TechCodes.TECH_WEIGHTAGE_ERROR)
+        raise AppException(TechCodes.Validation.TECH_WEIGHTAGE_ERROR)
 
     logger.info("create_tech_weightage org=%s user=%s value=%s", org_id, user_id, value)
     # AppException(TechWeightage.Duplicate) raised by service if duplicate
     data = service_create(org_id, value, label, request.user)
-    return build_project_response(TechCodes.TECH_WEIGHTAGE_CREATED_SUCCESSFULLY, data=data)
+    return build_project_response(TechCodes.Success.TECH_WEIGHTAGE_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Tech Weightage", tags=["Tech Weightage"],
@@ -66,11 +66,11 @@ def create_tech_weightage(request, org_id, user_id):
 def update_tech_weightage(request, org_id, user_id, weightage_id):
     label = (request.data.get("label") or "").strip()
     if not label:
-        raise AppException(TechCodes.TECH_WEIGHTAGE_ERROR)
+        raise AppException(TechCodes.Validation.TECH_WEIGHTAGE_ERROR)
 
     logger.info("update_tech_weightage id=%s org=%s user=%s", weightage_id, org_id, user_id)
     data = service_update(weightage_id, org_id, label, request.user)
-    return build_project_response(TechCodes.TECH_WEIGHTAGE_UPDATED_SUCCESSFULLY, data=data)
+    return build_project_response(TechCodes.Success.TECH_WEIGHTAGE_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Tech Weightage", tags=["Tech Weightage"],
@@ -84,4 +84,4 @@ def update_tech_weightage(request, org_id, user_id, weightage_id):
 def delete_tech_weightage(request, org_id, user_id, weightage_id):
     logger.info("delete_tech_weightage id=%s org=%s user=%s", weightage_id, org_id, user_id)
     data = service_delete(weightage_id, org_id, request.user)
-    return build_project_response(TechCodes.TECH_WEIGHTAGE_DELETED_SUCCESSFULLY, data={"id": data})
+    return build_project_response(TechCodes.Success.TECH_WEIGHTAGE_DELETED_SUCCESSFULLY, data={"id": data})

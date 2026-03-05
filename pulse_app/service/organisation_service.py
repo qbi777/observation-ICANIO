@@ -204,7 +204,7 @@ def get_organisation_service(org_id):
 
     Returns:
         (True,  serialized_dict,  OrgCodes.Success.ORG_FETCHED_SUCCESSFULLY)   — found
-        (False, error_str,        OrgCodes.Error.ORG_NOT_FOUND)  — not found
+        (False, error_str,        OrgCodes.NotFound.ORG_NOT_FOUND)  — not found
     """
     org = (
         Organisation.objects
@@ -214,7 +214,7 @@ def get_organisation_service(org_id):
     )
 
     if not org:
-        return False, "Organisation not found.", OrgCodes.Error.ORG_NOT_FOUND
+        return False, "Organisation not found.", OrgCodes.NotFound.ORG_NOT_FOUND
 
     return True, _serialize_org(org), OrgCodes.ORG_FETCHED
 
@@ -235,9 +235,9 @@ def update_organisation_service(org_id, data, updated_by_user):
 
     Returns:
         (True,  serialized_dict,  OrgCodes.Success.ORG_UPDATED_SUCCESSFULLY)    — updated
-        (False, error_str,        OrgCodes.Error.ORG_NOT_FOUND)   — not found
-        (False, errors_dict,      OrgCodes.Error.ORG_VALIDATION_ERROR)  — validation failed
-        (False, error_str,        OrgCodes.Error.ORG_UPDATE_FAILED) — unexpected error
+        (False, error_str,        OrgCodes.NotFound.ORG_NOT_FOUND)   — not found
+        (False, errors_dict,      OrgCodes.Validation.ORG_VALIDATION_ERROR)  — validation failed
+        (False, error_str,        OrgCodes.Validation.ORG_UPDATE_FAILED) — unexpected error
     """
     org = (
         Organisation.objects
@@ -247,7 +247,7 @@ def update_organisation_service(org_id, data, updated_by_user):
     )
 
     if not org:
-        return False, "Organisation not found.", OrgCodes.Error.ORG_NOT_FOUND
+        return False, "Organisation not found.", OrgCodes.NotFound.ORG_NOT_FOUND
 
     # Build values — fall back to current stored value for any field not sent
     name          = data.get("name",          org.name)
@@ -283,7 +283,7 @@ def update_organisation_service(org_id, data, updated_by_user):
     try:
         org.save(update_fields=list(set(update_fields)))
     except Exception as e:
-        return False, str(e), OrgCodes.Error.ORG_UPDATE_FAILED
+        return False, str(e), OrgCodes.Validation.ORG_UPDATE_FAILED
 
     org.refresh_from_db()
     return True, _serialize_org(org), OrgCodes.ORG_UPDATED
@@ -349,5 +349,5 @@ def validate_org(org_id):
         is_active=True,
     ).first()
     if not org:
-        raise AppException(OrgCodes.Error.ORG_NOT_FOUND)
+        raise AppException(OrgCodes.NotFound.ORG_NOT_FOUND)
     return org

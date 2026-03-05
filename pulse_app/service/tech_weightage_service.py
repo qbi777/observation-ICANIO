@@ -31,7 +31,7 @@ def create_tech_weightage(org_id, value, label, created_by):
     validate_org(org_id)
     """Create a weightage entry. Raises AppException if duplicate value."""
     if TechWeightage.objects.filter(org_id=org_id, value=value, is_deleted=False).exists():
-        raise AppException(TechCodes.TECH_WEIGHTAGE_DUPLICATE)
+        raise AppException(TechCodes.Validation.TECH_WEIGHTAGE_DUPLICATE)
     w = TechWeightage.objects.create(
         org_id=org_id, value=value, label=label,
         created_by=created_by, updated_by=created_by,

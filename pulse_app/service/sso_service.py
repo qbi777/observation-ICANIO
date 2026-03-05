@@ -21,10 +21,10 @@ class SSOService:
         try:
             user = User.objects.get(email=email)
         except User.DoesNotExist:
-            raise AppException(AuthCodes.Error.USER_NOT_FOUND)
+            raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
         if not user.is_active:
-            raise AppException(AuthCodes.Error.ACCOUNT_DISABLED)
+            raise AppException(AuthCodes.Validation.ACCOUNT_DISABLED)
 
         return user
 
@@ -51,7 +51,7 @@ class SSOService:
             allowed_uris = [uri.strip() for uri in settings.GOOGLE_REDIRECT_URIS]
             if redirect_uri not in allowed_uris:
                 logger.warning(f"Invalid redirect URI: {redirect_uri}")
-                raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+                raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
 
             token_response = requests.post(
                 "https://oauth2.googleapis.com/token",
@@ -67,7 +67,7 @@ class SSOService:
 
             if token_response.status_code != 200:
                 logger.error(f"Token exchange failed: {token_response.text}")
-                raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+                raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
 
             logger.info("Token exchange successful")
 
@@ -76,7 +76,7 @@ class SSOService:
             id_token_str = token_data.get("id_token")
             if not id_token_str:
                 logger.warning("ID token missing in response")
-                raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+                raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
 
             payload = id_token.verify_oauth2_token(
                 id_token_str,
@@ -86,12 +86,12 @@ class SSOService:
 
             if not payload.get("email_verified"):
                 logger.warning(f"Email not verified: {payload.get('email')}")
-                raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+                raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
 
             email = payload.get("email")
             if not email:
                 logger.warning("Email missing in SSO payload")
-                raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+                raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
 
             user = SSOService._get_user_for_sso(email)
             logger.info(f"SSO login success: {email}")
@@ -101,8 +101,8 @@ class SSOService:
             raise
         except ValueError:
             logger.warning("Invalid SSO token")
-            raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+            raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
         except Exception:
             logger.error("SSO login failed due to unexpected error")
             logger.error(traceback.format_exc())
-            raise AppException(AuthCodes.Error.LOGIN_FAILED)
+            raise AppException(AuthCodes.Validation.LOGIN_FAILED)

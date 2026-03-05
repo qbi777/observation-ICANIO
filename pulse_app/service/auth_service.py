@@ -31,16 +31,16 @@ class AuthService:
                 user = User.objects.get(email=email)
             except User.DoesNotExist:
                 logger.warning(f"User not found: {email}")
-                raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+                raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
 
             authenticated_user = authenticate(request, email=email, password=password)
             if not authenticated_user:
                 logger.warning(f"Account disabled: {email}")
-                raise AppException(AuthCodes.Error.INVALID_CREDENTIALS)
+                raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
 
             if not authenticated_user.is_active:
                 logger.warning(f"Account disabled: {email}")
-                raise AppException(AuthCodes.Error.ACCOUNT_DISABLED)
+                raise AppException(AuthCodes.Validation.ACCOUNT_DISABLED)
 
             tokens = JWTTokenUtils.generate_tokens_for_user(authenticated_user)
             logger.info(f"Login success: {email}")
@@ -62,4 +62,4 @@ class AuthService:
             raise
         except Exception as e:
             logger.error(traceback.format_exc())
-            raise AppException(AuthCodes.Error.LOGIN_FAILED)
+            raise AppException(AuthCodes.Validation.LOGIN_FAILED)

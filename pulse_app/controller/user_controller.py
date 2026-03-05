@@ -226,7 +226,7 @@ def seed_delivery_managers(request):
         return success_response(UserCodes.Success.USER_SEEDED_SUCCESSFULLY, data=result)
 
     logger.warning("seed_delivery_managers failed: %s", result)
-    raise AppException(UserCodes.ServerError.USER_SERVER_ERROR)
+    raise AppException(UserCodes.Validation.USER_SERVER_ERROR)
 
 
 @extend_schema(
@@ -253,4 +253,4 @@ def seed_employees(request):
         return success_response(UserCodes.Success.USER_SEEDED_SUCCESSFULLY, data=result)
 
     logger.warning("seed_employees failed: %s", result)
-    raise AppException(UserCodes.ServerError.USER_SERVER_ERROR)
+    raise AppException(UserCodes.Validation.USER_SERVER_ERROR)

@@ -85,7 +85,7 @@ class ProjectService:
             id=project_id, organization_id=org_id, is_deleted=False
         ).first()
         if not project:
-            raise AppException(ProjectCodes.PROJECT_NOT_FOUND)
+            raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
         return project
 
     @staticmethod
@@ -100,7 +100,7 @@ class ProjectService:
             client_id=client_id, is_deleted=False
         ).first()
         if not project:
-            raise AppException(ProjectCodes.PROJECT_NOT_FOUND)
+            raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
 
         logger.info("delete_project project=%s org=%s by user=%s", project_id, org_id, user_id)
         project.is_deleted    = True
@@ -193,7 +193,7 @@ class ReviewerService:
         devops_user  = User.objects.filter(id=data.get("devops_reviewer"),            is_deleted=False).first()
 
         if not all([tech_user, project_user, devops_user]):
-            raise AppException(ProjectCodes.REVIEWER_NOT_FOUND)
+            raise AppException(ProjectCodes.NotFound.REVIEWER_NOT_FOUND)
 
         logger.info("upsert_reviewer project=%s", project.id)
         reviewer_obj, created = ProjectReviewer.objects.update_or_create(
@@ -447,9 +447,9 @@ class PECategoryService:
     def create(org_id, name, weight_percentage, user):
         validate_org(org_id)
         if not name or weight_percentage is None:
-            raise AppException(PECodes.PE_CATEGORY_ERROR)
+            raise AppException(PECodes.Validation.PE_CATEGORY_ERROR)
         if ProjectExecutionCategory.objects.filter(org_id=org_id, name=name, is_deleted=False).exists():
-            raise AppException(PECodes.PE_CATEGORY_DUPLICATE)
+            raise AppException(PECodes.Validation.PE_CATEGORY_DUPLICATE)
 
         category = ProjectExecutionCategory.objects.create(
             org_id=org_id, name=name, weight_percentage=weight_percentage,
@@ -466,7 +466,7 @@ class PECategoryService:
             if ProjectExecutionCategory.objects.filter(
                 org_id=org_id, name=name, is_deleted=False
             ).exclude(id=category.id).exists():
-                raise AppException(PECodes.PE_CATEGORY_DUPLICATE)
+                raise AppException(PECodes.Validation.PE_CATEGORY_DUPLICATE)
 
         category.name              = name
         category.weight_percentage = weight_percentage
@@ -512,9 +512,9 @@ class PEOutcomeService:
     def create(org_id, category, name, weight_percentage, user):
         validate_org(org_id)
         if not name or weight_percentage is None:
-            raise AppException(PECodes.PE_OUTCOME_ERROR)
+            raise AppException(PECodes.Validation.PE_OUTCOME_ERROR)
         if ProjectExecutionOutcome.objects.filter(category=category, name=name, is_deleted=False).exists():
-            raise AppException(PECodes.PE_OUTCOME_DUPLICATE)
+            raise AppException(PECodes.Validation.PE_OUTCOME_DUPLICATE)
 
         outcome = ProjectExecutionOutcome.objects.create(
             org_id=org_id, category=category, name=name, weight_percentage=weight_percentage,
@@ -571,9 +571,9 @@ class PESubOutcomeService:
     def create(org_id, outcome, name, weight_percentage, user):
         validate_org(org_id)
         if not name or weight_percentage is None:
-            raise AppException(PECodes.PE_SUB_OUTCOME_ERROR)
+            raise AppException(PECodes.Validation.PE_SUB_OUTCOME_ERROR)
         if ProjectExecutionSubOutcome.objects.filter(outcome=outcome, name=name, is_deleted=False).exists():
-            raise AppException(PECodes.PE_SUB_OUTCOME_DUPLICATE)
+            raise AppException(PECodes.Validation.PE_SUB_OUTCOME_DUPLICATE)
 
         sub = ProjectExecutionSubOutcome.objects.create(
             org_id=org_id, outcome=outcome, name=name, weight_percentage=weight_percentage,

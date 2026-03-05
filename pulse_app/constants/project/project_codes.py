@@ -1,28 +1,27 @@
 # pulse_app/constants/project/project_codes.py
 """
-Project CRUD, Reviewer, and Resource Allocation response codes.
+Project CRUD, Reviewer, Resource Allocation response codes.
 Synchronised with project_messages.json
 """
 
-from pulse_app.constants.project.base import BaseProjectCodes
 
+class ProjectCodes:
 
-class ProjectCodes(BaseProjectCodes):
+    class Success:
+        PROJECT_CREATED_SUCCESSFULLY           = "PROJECT-001"
+        PROJECT_FETCHED_SUCCESSFULLY           = "PROJECT-002"
+        PROJECT_UPDATED_SUCCESSFULLY           = "PROJECT-003"
+        PROJECT_DELETED_SUCCESSFULLY           = "PROJECT-004"
+        REVIEWER_CREATED_SUCCESSFULLY          = "REVIEWER-CREATED"
+        REVIEWER_UPDATED_SUCCESSFULLY          = "REVIEWER-UPDATED"
+        REVIEWER_FETCHED_SUCCESSFULLY          = "REVIEWER-FETCHED"
+        RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY = "RESOURCE-ALLOCATION-SAVED"
 
-    # ── Project CRUD ──────────────────────────────────────────────────────────
-    PROJECT_CREATED_SUCCESSFULLY          = "PROJECT-001"
-    PROJECT_FETCHED_SUCCESSFULLY          = "PROJECT-002"
-    PROJECT_UPDATED_SUCCESSFULLY          = "PROJECT-003"
-    PROJECT_DELETED_SUCCESSFULLY          = "PROJECT-004"
-    PROJECT_SERVER_ERROR                  = "PROJECT-005"
-    PROJECT_NOT_FOUND                     = "PROJECT-NOT-FOUND"
-    PROJECT_ERROR                         = "PROJECT-ERROR"
+    class NotFound:
+        PROJECT_NOT_FOUND                      = "PROJECT-NOT-FOUND"
+        REVIEWER_NOT_FOUND                     = "REVIEWER-NOT-FOUND"
 
-    # ── Reviewer ──────────────────────────────────────────────────────────────
-    REVIEWER_CREATED_SUCCESSFULLY         = "REVIEWER-CREATED"
-    REVIEWER_UPDATED_SUCCESSFULLY         = "REVIEWER-UPDATED"
-    REVIEWER_NOT_FOUND                    = "REVIEWER-NOT-FOUND"
-
-    # ── Resource Allocation ───────────────────────────────────────────────────
-    RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY = "RESOURCE-ALLOCATION-SAVED"
-    RESOURCE_ALLOCATION_ERROR             = "RESOURCE-ALLOCATION-ERROR"
+    class Validation:
+        PROJECT_SERVER_ERROR                   = "PROJECT-005"
+        PROJECT_ERROR                          = "PROJECT-ERROR"
+        RESOURCE_ALLOCATION_ERROR              = "RESOURCE-ALLOCATION-ERROR"

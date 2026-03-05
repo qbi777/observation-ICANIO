@@ -35,24 +35,24 @@ class ClientService:
         if region_id:
             region = Region.objects.filter(id=region_id).first()
             if not region:
-                raise AppException(ClientCodes.Error.RegionNotFound)
+                raise AppException(ClientCodes.Validation.REGION_NOT_FOUND)
             validated_data["region"] = region
 
         if managed_by_id:
             managed_by = User.objects.filter(id=managed_by_id).first()
             if not managed_by:
-                raise AppException(ClientCodes.Error.UserNotFound)
+                raise AppException(ClientCodes.Validation.USER_NOT_FOUND)
             validated_data["managed_by"] = managed_by
 
         if user_id:
             creator = User.objects.filter(id=user_id).first()
             if not creator:
-                raise AppException(ClientCodes.Error.UserNotFound)
+                raise AppException(ClientCodes.Validation.USER_NOT_FOUND)
             validated_data["created_by"] = creator
 
         org = Organisation.objects.filter(id=organisation_id, is_deleted=False).first()
         if not org:
-            raise AppException(ClientCodes.Error.OrgNotFound)
+            raise AppException(ClientCodes.Validation.ORGANISATION_NOT_FOUND)
         validated_data["organization"] = org
         validated_data["is_active"] = True
         validated_data["is_deleted"] = False
@@ -119,7 +119,7 @@ class ClientService:
             .first()
         )
         if not client:
-            raise AppException(ClientCodes.Error.NotFound)
+            raise AppException(ClientCodes.NotFound.CLIENT_NOT_FOUND)
 
         return {
             "id":   client.id,
@@ -159,7 +159,7 @@ class ClientService:
             is_active=True,
         ).first()
         if not client:
-            raise AppException(ClientCodes.Error.NotFound)
+            raise AppException(ClientCodes.NotFound.CLIENT_NOT_FOUND)
 
         data = dict(validated_data)
         update_fields = list(data.keys())
@@ -193,12 +193,12 @@ class ClientService:
         try:
             client = Client.objects.get(id=client_id, is_deleted=False)
         except Client.DoesNotExist:
-            raise AppException(ClientCodes.Error.NotFound)
+            raise AppException(ClientCodes.NotFound.CLIENT_NOT_FOUND)
 
         try:
             user = User.objects.get(id=user_id)
         except User.DoesNotExist:
-            raise AppException(ClientCodes.Error.UserNotFound)  # fixed: was UserCodes.Client.UserNotFound
+            raise AppException(ClientCodes.Validation.USER_NOT_FOUND)  # fixed: was UserCodes.Client.UserNotFound
 
         client.updated_by = user
         client.is_deleted = True

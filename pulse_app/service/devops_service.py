@@ -59,9 +59,9 @@ class DevOpsChecklistService:
     def create(org_id, name, scores, user):
         validate_org(org_id)
         if not name:
-            raise AppException(DevOpsCodes.DEVOPS_CHECKLIST_ERROR)
+            raise AppException(DevOpsCodes.Validation.DEVOPS_CHECKLIST_ERROR)
         if Checklist.objects.filter(org_id=org_id, checklist=name, is_deleted=False).exists():
-            raise AppException(DevOpsCodes.DEVOPS_CHECKLIST_DUPLICATE)
+            raise AppException(DevOpsCodes.Validation.DEVOPS_CHECKLIST_DUPLICATE)
         with transaction.atomic():
             checklist = Checklist.objects.create(
                 org_id=org_id, checklist=name, scores=scores,
@@ -118,7 +118,7 @@ class DevOpsReviewService:
     def upsert_review(project, org_id, checklist_id, audit_item, status_val, month, year, comment, user):
         validate_org(org_id)
         if not all([checklist_id, audit_item, status_val, month, year]) or status_val not in STATUS_CHOICES:
-            raise AppException(DevOpsCodes.DEVOPS_REVIEW_ERROR)
+            raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
         checklist = get_object_or_404(Checklist, id=checklist_id, org_id=org_id, is_deleted=False)
         ensure_review_initialized(project, org_id, "devops", month, int(year))
 
@@ -142,7 +142,7 @@ class DevOpsReviewService:
     def update_review(review_id, status_val, comment, user):
         review = get_object_or_404(DevOpsReview, id=review_id)
         if status_val not in STATUS_CHOICES:
-            raise AppException(DevOpsCodes.DEVOPS_REVIEW_ERROR)
+            raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
         max_score    = review.snapshot_max_score if review.snapshot_max_score is not None else float(review.checklist.scores or 0)
         actual_score = max_score if status_val == "Yes" else 0.0
         review.status       = status_val

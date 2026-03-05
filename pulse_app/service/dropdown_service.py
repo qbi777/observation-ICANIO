@@ -198,7 +198,7 @@ def get_client_delivery_manager_service(org_id, client_id):
         .first()
     )
     if not client:
-        raise AppException(ClientCodes.Error.NotFound)
+        raise AppException(ClientCodes.NotFound.CLIENT_NOT_FOUND)
 
     if not client.managed_by:
         return None

@@ -6,10 +6,12 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+
+    # Main API
     path(f"{settings.API_PREFIX}/", include("pulse_app.controller.base_controller")),
 
-    # ── OpenAPI / Swagger ─────────────────────────────────────────────────────
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/schema/swagger-ui/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    path("api/schema/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    # Swagger under same API prefix
+    path(f"{settings.API_PREFIX}/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path(f"{settings.API_PREFIX}/schema/swagger-ui/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    path(f"{settings.API_PREFIX}/schema/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
 ]

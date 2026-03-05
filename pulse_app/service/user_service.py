@@ -34,7 +34,7 @@ def invite_user(user, org_name):
     Returns success_response on send.
     """
     if user.password and user.password.strip() != "":
-        return error_response(AuthCodes.Error.PasswordAlreadySet)
+        return error_response(AuthCodes.Validation.PASSWORD_ALREADY_SET)
 
     _send_invitation_email(user, org_name)
     return success_response(AuthCodes.Success.InvitationSent)
@@ -78,18 +78,18 @@ def verify_activation(uid, token):
         user        = User.objects.get(id=decoded_uid)
     except Exception:
         logger.exception("Error decoding UID or fetching user in verify_activation")
-        raise AppException(AuthCodes.Error.UserNotFound)
+        raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
     # Already activated
     if user.password and user.password.strip() != "":
-        raise AppException(AuthCodes.Error.AlreadyActivated, data={
+        raise AppException(AuthCodes.Validation.ACCOUNT_ALREADY_ACTIVATED, data={
             "is_activated": True,
             "is_expired":   False,
         })
 
     # Invalid or expired token
     if not PasswordResetTokenGenerator().check_token(user, token):
-        raise AppException(AuthCodes.Error.InvalidActivation, data={
+        raise AppException(AuthCodes.Validation.INVALID_ACTIVATION_LINK, data={
             "is_activated": False,
             "is_expired":   True,
         })
@@ -121,22 +121,22 @@ def set_password(uid, password, access_token):
         user        = User.objects.get(id=decoded_uid)
     except Exception:
         logger.exception("Error decoding UID or fetching user in set_password")
-        raise AppException(AuthCodes.Error.InvalidActivation)
+        raise AppException(AuthCodes.Validation.INVALID_ACTIVATION_LINK)
 
     try:
         payload = jwt.decode(access_token, settings.SECRET_KEY, algorithms=["HS256"])
     except jwt.ExpiredSignatureError:
         logger.warning("Activation JWT expired during set_password uid=%s", uid)
-        raise AppException(AuthCodes.Warning.TokenExpired)
+        raise AppException(AuthCodes.Warning.TOKEN_EXPIRED_WARNING)
     except jwt.InvalidTokenError:
         logger.warning("Invalid activation JWT during set_password uid=%s", uid)
-        raise AppException(AuthCodes.Error.InvalidToken)
+        raise AppException(AuthCodes.Validation.INVALID_TOKEN)
 
     if payload.get("user_id") != str(user.id):
-        raise AppException(AuthCodes.Error.InvalidToken)
+        raise AppException(AuthCodes.Validation.INVALID_TOKEN)
 
     if len(password) < 6:
-        raise AppException(AuthCodes.Error.PasswordTooShort)
+        raise AppException(AuthCodes.Validation.PASSWORD_TOO_SHORT)
 
     user.set_password(password)
     user.is_active      = True

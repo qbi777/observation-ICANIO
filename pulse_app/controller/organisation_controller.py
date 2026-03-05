@@ -129,7 +129,7 @@ def update_organisation(request, org_id, user_id):
         user = User.objects.get(id=user_id)
     except User.DoesNotExist:
         return build_project_response(
-            OrgCodes.Error.ORG_VALIDATION_ERROR,
+            OrgCodes.Validation.ORG_VALIDATION_ERROR,
             errors={"user_id": "User not found for the given user_id."},
         )
 

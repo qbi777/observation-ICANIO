@@ -7,7 +7,6 @@ Synchronised with validation_messages.json
 
 class ValidationCodes:
 
-    # ── Input ─────────────────────────────────────────────────────────────────
     class Input:
         FIELD_REQUIRED                     = "VAL-001"
         FIELD_CANNOT_BE_BLANK              = "VAL-002"

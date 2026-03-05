@@ -70,9 +70,9 @@ class TechCategoryService:
     def create(org_id, name, user):
         validate_org(org_id)
         if not name:
-            raise AppException(TechCodes.TECH_CATEGORY_ERROR)
+            raise AppException(TechCodes.Validation.TECH_CATEGORY_ERROR)
         if TechExecutionMasterCategory.objects.filter(org_id=org_id, name=name, is_deleted=False).exists():
-            raise AppException(TechCodes.TECH_CATEGORY_DUPLICATE)
+            raise AppException(TechCodes.Validation.TECH_CATEGORY_DUPLICATE)
         with transaction.atomic():
             category = TechExecutionMasterCategory.objects.create(
                 org_id=org_id, name=name, created_by=user, updated_by=user
@@ -89,7 +89,7 @@ class TechCategoryService:
             if TechExecutionMasterCategory.objects.filter(
                 org_id=org_id, name=name, is_deleted=False
             ).exclude(id=category_id).exists():
-                raise AppException(TechCodes.TECH_CATEGORY_DUPLICATE)
+                raise AppException(TechCodes.Validation.TECH_CATEGORY_DUPLICATE)
         category.name       = name
         category.updated_by = user
         category.save(update_fields=["name", "updated_by", "updated_at"])
@@ -129,12 +129,12 @@ class TechMetricService:
     def create(org_id, category_id, sub_category, metric_pct, scoring_criteria, weight_pct, user):
         validate_org(org_id)
         if not category_id or not sub_category or metric_pct is None:
-            raise AppException(TechCodes.TECH_METRIC_VALIDATION_ERROR)
+            raise AppException(TechCodes.Validation.TECH_METRIC_VALIDATION_ERROR)
         category = get_object_or_404(TechExecutionMasterCategory, id=category_id, is_deleted=False)
         if TechExecutionMasterMetric.objects.filter(
             category=category, sub_category=sub_category, is_deleted=False
         ).exists():
-            raise AppException(TechCodes.TECH_METRIC_DUPLICATE)
+            raise AppException(TechCodes.Validation.TECH_METRIC_DUPLICATE)
         with transaction.atomic():
             metric = TechExecutionMasterMetric.objects.create(
                 org_id=org_id, category=category, sub_category=sub_category,
@@ -197,7 +197,7 @@ class TechReviewService:
     def upsert_review(project, org_id, master_metric_id, weightage_id, month, year, comments, user):
         validate_org(org_id)
         if not all([master_metric_id, weightage_id, month, year]):
-            raise AppException(TechCodes.TECH_REVIEW_ERROR)
+            raise AppException(TechCodes.Validation.TECH_REVIEW_ERROR)
         master_metric = get_object_or_404(TechExecutionMasterMetric, id=master_metric_id, is_deleted=False)
         weightage     = get_object_or_404(TechWeightage, id=weightage_id, org_id=project.organization_id, is_deleted=False)
 
