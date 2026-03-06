@@ -2,6 +2,7 @@
 pulse_app/controller/auth_controller.py
 
 Thin HTTP layer for authentication endpoints.
+Pattern: validate serializer → call service → return success_response
 All errors propagate via AppException to custom_exception_handler.
 """
 import logging
@@ -10,15 +11,12 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 
+from pulse_app.constants.auth_codes import AuthCodes
 from pulse_app.serializers.auth_serializers import LoginSerializer
 from pulse_app.serializers.sso_serializers import GoogleSSOSerializer
 from pulse_app.service.auth_service import AuthService
 from pulse_app.service.sso_service import SSOService
-from pulse_app.utils.exception_handler import (
-    AppException,
-    success_response,
-    validation_error_response,
-)
+from pulse_app.utils.exception_handler import success_response, validation_error_response
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +32,17 @@ logger = logging.getLogger(__name__)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def login(request):
-    """Login user and generate JWT tokens."""
-    logger.info("login attempt for user=%s", request.data.get("email", "unknown"))
-    return AuthService.login(request)
+    serializer = LoginSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info("login attempt for user=%s", serializer.validated_data.get("email"))
+    data = AuthService.login(
+        serializer.validated_data["email"],
+        serializer.validated_data["password"],
+        request,
+    )
+    return success_response(AuthCodes.Success.LOGIN_COMPLETED_SUCCESSFULLY, data=data)
 
 
 # ── Google SSO Login ──────────────────────────────────────────────────────────
@@ -50,17 +56,13 @@ def login(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def google_sso_login(request):
-    """
-    POST /auth/sso/google
-    Body: { "authCode": "<google_authorization_code>", "redirectUri": "<redirect_uri>" }
-    """
     serializer = GoogleSSOSerializer(data=request.data)
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
     logger.info("google_sso_login attempt")
-    return SSOService.google_login(
-        request,
+    data = SSOService.google_login(
         serializer.validated_data["authCode"],
         serializer.validated_data["redirectUri"],
     )
+    return success_response(AuthCodes.Success.LOGIN_COMPLETED_SUCCESSFULLY, data=data)
