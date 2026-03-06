@@ -7,8 +7,8 @@ from datetime import datetime
 from pulse_app.constants.project import ProjectCodes, TechCodes, PECodes, DevOpsCodes
 from pulse_app.utils.exception_handler import (
     AppException,
+    success_response,
     validation_error_response,
-    api_response,
 )
 
 from django.db import transaction
@@ -32,11 +32,7 @@ from pulse_app.serializers.project_reviewer_serializer import ProjectReviewerSer
 from pulse_app.service.project_service import (
     ProjectService,
     ReviewerService,
-    ConsolidationService,
-    ProjectExecutionService,
-    PECategoryService,
-    PEOutcomeService,
-    PESubOutcomeService,
+    ConsolidationService
 )
 from pulse_app.service.dropdown_service import (
     get_project_dropdown_service,
@@ -66,7 +62,7 @@ def create_project(request, org_id, client_id, user_id):
     logger.info("create_project org=%s client=%s user=%s", org_id, client_id, user_id)
     with transaction.atomic():
         project = serializer.save()
-    return api_response(
+    return success_response(
         ProjectCodes.Success.PROJECT_CREATED_SUCCESSFULLY,
         data={"projectId": str(project.id), "projectName": project.name},
     )
@@ -256,196 +252,3 @@ def get_org_consolidation(request, org_id):
         ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
         data=ConsolidationService.get_org_consolidation(org_id, month),
     )
-
-
-# ── Project Execution — GET ───────────────────────────────────────────────────
-
-@extend_schema(summary="Get Project Execution", tags=["Project Execution"])
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def get_project_execution(request, org_id, project_id):
-    now   = datetime.now()
-    month = request.query_params.get("month", now.strftime("%B"))
-    year  = int(request.query_params.get("year", now.year))
-
-    project = get_object_or_404(Project, id=project_id, is_deleted=False)
-    invalid = validate_review_period(project, month, year)
-    if invalid:
-        return invalid
-
-    logger.info("get_project_execution project=%s month=%s year=%s", project_id, month, year)
-    data = ProjectExecutionService.get_execution_tree(project, org_id, month, year)
-    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=data)
-
-
-# ── Project Execution — Review ────────────────────────────────────────────────
-
-@extend_schema(summary="Create / Update Project Execution Review", tags=["Project Execution"])
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def create_or_update_project_execution_review(request, org_id, user_id, project_id):
-    outcome_id     = request.data.get("outcome")
-    sub_outcome_id = request.data.get("sub_outcome")
-    status_val     = request.data.get("status")
-    month          = request.data.get("month")
-    year           = request.data.get("year")
-    comments       = request.data.get("comments", "")
-
-    if not outcome_id or not status_val or status_val not in ["yes", "no"] or not month or not year:
-        raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
-
-    project     = get_object_or_404(Project, id=project_id)
-    outcome     = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
-    sub_outcome = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False) if sub_outcome_id else None
-
-    logger.info("create_or_update_pe_review project=%s outcome=%s month=%s", project_id, outcome_id, month)
-    data = ProjectExecutionService.upsert_review(
-        project, org_id, outcome, sub_outcome, status_val, month, year, comments, request.user
-    )
-    return api_response(PECodes.Success.PE_REVIEW_CREATED_SUCCESSFULLY, data=data)
-
-
-@extend_schema(summary="Update Project Execution Review", tags=["Project Execution"])
-@api_view(["PUT"])
-@permission_classes([IsAuthenticated])
-def update_project_execution_review(request, org_id, user_id, review_id):
-    review     = get_object_or_404(ProjectExecutionReview, id=review_id)
-    status_val = request.data.get("status", review.status)
-    comments   = request.data.get("comments", review.comments)
-
-    if status_val not in ["yes", "no"]:
-        raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
-
-    logger.info("update_pe_review review=%s", review_id)
-    data = ProjectExecutionService.update_review(review, status_val, comments, request.user)
-    return api_response(PECodes.Success.PE_REVIEW_UPDATED_SUCCESSFULLY, data=data)
-
-
-# ── PE Category ───────────────────────────────────────────────────────────────
-
-@extend_schema(summary="Create Project Execution Category", tags=["Project Execution"])
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def create_project_execution_category(request, org_id, user_id):
-    logger.info("create_pe_category org=%s", org_id)
-    with transaction.atomic():
-        data = PECategoryService.create(
-            org_id,
-            request.data.get("name", "").strip(),
-            request.data.get("weight_percentage"),
-            request.user,
-        )
-    return api_response(PECodes.Success.PE_CATEGORY_CREATED_SUCCESSFULLY, data=data)
-
-
-@extend_schema(summary="Update Project Execution Category", tags=["Project Execution"])
-@api_view(["PUT"])
-@permission_classes([IsAuthenticated])
-def update_project_execution_category(request, org_id, user_id, category_id):
-    category = get_object_or_404(ProjectExecutionCategory, id=category_id, is_deleted=False)
-    logger.info("update_pe_category id=%s org=%s", category_id, org_id)
-    data = PECategoryService.update(
-        category, org_id,
-        request.data.get("name", category.name).strip(),
-        request.data.get("weight_percentage", category.weight_percentage),
-        request.user,
-    )
-    return api_response(PECodes.Success.PE_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
-
-
-@extend_schema(summary="Delete Project Execution Category", tags=["Project Execution"])
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_project_execution_category(request, org_id, user_id, category_id):
-    category = get_object_or_404(ProjectExecutionCategory, id=category_id, is_deleted=False)
-    logger.info("delete_pe_category id=%s", category_id)
-    with transaction.atomic():
-        data = PECategoryService.delete(category, request.user)
-    return api_response(PECodes.Success.PE_CATEGORY_DELETED_SUCCESSFULLY, data=data)
-
-
-# ── PE Outcome ────────────────────────────────────────────────────────────────
-
-@extend_schema(summary="Create Project Execution Outcome", tags=["Project Execution"])
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def create_project_execution_outcome(request, org_id, user_id):
-    category = get_object_or_404(ProjectExecutionCategory, id=request.data.get("category"), is_deleted=False)
-    logger.info("create_pe_outcome category=%s", category.id)
-    with transaction.atomic():
-        data = PEOutcomeService.create(
-            org_id, category,
-            request.data.get("name", "").strip(),
-            request.data.get("weight_percentage"),
-            request.user,
-        )
-    return api_response(PECodes.Success.PE_OUTCOME_CREATED_SUCCESSFULLY, data=data)
-
-
-@extend_schema(summary="Update Project Execution Outcome", tags=["Project Execution"])
-@api_view(["PUT"])
-@permission_classes([IsAuthenticated])
-def update_project_execution_outcome(request, org_id, user_id, outcome_id):
-    outcome = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
-    logger.info("update_pe_outcome id=%s", outcome_id)
-    data = PEOutcomeService.update(
-        outcome,
-        request.data.get("name", outcome.name).strip(),
-        request.data.get("weight_percentage", outcome.weight_percentage),
-        request.user,
-    )
-    return api_response(PECodes.Success.PE_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
-
-
-@extend_schema(summary="Delete Project Execution Outcome", tags=["Project Execution"])
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_project_execution_outcome(request, org_id, user_id, outcome_id):
-    outcome = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
-    logger.info("delete_pe_outcome id=%s", outcome_id)
-    with transaction.atomic():
-        data = PEOutcomeService.delete(outcome, request.user)
-    return api_response(PECodes.Success.PE_OUTCOME_DELETED_SUCCESSFULLY, data=data)
-
-
-# ── PE Sub-Outcome ────────────────────────────────────────────────────────────
-
-@extend_schema(summary="Create Project Execution Sub-Outcome", tags=["Project Execution"])
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def create_project_execution_sub_outcome(request, org_id, user_id):
-    outcome = get_object_or_404(ProjectExecutionOutcome, id=request.data.get("outcome"), is_deleted=False)
-    logger.info("create_pe_sub_outcome outcome=%s", outcome.id)
-    with transaction.atomic():
-        data = PESubOutcomeService.create(
-            org_id, outcome,
-            request.data.get("name", "").strip(),
-            request.data.get("weight_percentage"),
-            request.user,
-        )
-    return api_response(PECodes.Success.PE_SUB_OUTCOME_CREATED_SUCCESSFULLY, data=data)
-
-
-@extend_schema(summary="Update Project Execution Sub-Outcome", tags=["Project Execution"])
-@api_view(["PUT"])
-@permission_classes([IsAuthenticated])
-def update_project_execution_sub_outcome(request, org_id, user_id, sub_outcome_id):
-    sub = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
-    logger.info("update_pe_sub_outcome id=%s", sub_outcome_id)
-    data = PESubOutcomeService.update(
-        sub,
-        request.data.get("name", sub.name).strip(),
-        request.data.get("weight_percentage", sub.weight_percentage),
-        request.user,
-    )
-    return api_response(PECodes.Success.PE_SUB_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
-
-
-@extend_schema(summary="Delete Project Execution Sub-Outcome", tags=["Project Execution"])
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_project_execution_sub_outcome(request, org_id, user_id, sub_outcome_id):
-    sub = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
-    logger.info("delete_pe_sub_outcome id=%s", sub_outcome_id)
-    data = PESubOutcomeService.delete(sub, request.user)
-    return api_response(PECodes.Success.PE_SUB_OUTCOME_DELETED_SUCCESSFULLY, data=data)

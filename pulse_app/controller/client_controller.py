@@ -20,8 +20,8 @@ from pulse_app.serializers.client_request_serializers import (
 from pulse_app.service.client_service import ClientService
 from pulse_app.utils.exception_handler import (
     AppException,
+    success_response,
     validation_error_response,
-    api_response,
 )
 from pulse_app.constants.client_codes import ClientCodes
 
@@ -51,7 +51,7 @@ def create_client(request):
     response_serializer = ClientListSerializer(client)
     data = dict(response_serializer.data)
     data["score"] = 100
-    return api_response(ClientCodes.Success.CLIENT_CREATED_SUCCESSFULLY, data=data)
+    return success_response(ClientCodes.Success.CLIENT_CREATED_SUCCESSFULLY, data=data)
 
 
 # ── List Clients ──────────────────────────────────────────────────────────────
@@ -84,7 +84,7 @@ def list_clients(request, org_id):
     for item in data:
         item["score"] = 100
 
-    return api_response(ClientCodes.Success.CLIENT_LIST_FETCHED_SUCCESSFULLY, data={
+    return success_response(ClientCodes.Success.CLIENT_LIST_FETCHED_SUCCESSFULLY, data={
         "total_records": result["total_records"],
         "page_size": result["page_size"],
         "page_number": result["page_number"],
@@ -109,7 +109,7 @@ def view_client(request, client_id):
     """Fetch single client via ClientService — raises AppException if not found."""
     logger.info("view_client called client_id=%s", client_id)
     data = ClientService.get_client_detail(client_id)
-    return api_response(ClientCodes.Success.CLIENT_DETAIL_FETCHED_SUCCESSFULLY, data=[data])
+    return success_response(ClientCodes.Success.CLIENT_DETAIL_FETCHED_SUCCESSFULLY, data=[data])
 
 
 # ── Update Client ─────────────────────────────────────────────────────────────
@@ -135,7 +135,7 @@ def update_client(request, org_id, client_id, user_id):
 
     logger.info("update_client called client_id=%s by user=%s", client_id, user_id)
     updated = ClientService.update_client(client_id, org_id, serializer.validated_data, user_id)
-    return api_response(
+    return success_response(
         ClientCodes.Success.CLIENT_UPDATED_SUCCESSFULLY,
         data={"client_id": str(updated.id)}
     )
@@ -163,4 +163,4 @@ def delete_client(request, client_id, *args, **kwargs):
     user_id = serializer.validated_data["user_id"]
     logger.info("delete_client called client_id=%s by user=%s", client_id, user_id)
     ClientService.delete_client(client_id, user_id)
-    return api_response(ClientCodes.Success.CLIENT_DELETED_SUCCESSFULLY)
+    return success_response(ClientCodes.Success.CLIENT_DELETED_SUCCESSFULLY)

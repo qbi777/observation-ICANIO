@@ -17,7 +17,7 @@ from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
 from pulse_app.model.user import User
-from pulse_app.utils.exception_handler import AppException, error_response, success_response
+from pulse_app.utils.exception_handler import AppException, success_response
 from pulse_app.constants.auth_codes import AuthCodes
 
 from pulse_app.service.organisation_service import validate_org
@@ -34,7 +34,7 @@ def invite_user(user, org_name):
     Returns success_response on send.
     """
     if user.password and user.password.strip() != "":
-        return error_response(AuthCodes.Validation.PASSWORD_ALREADY_SET)
+        return success_response(AuthCodes.Validation.PASSWORD_ALREADY_SET)
 
     _send_invitation_email(user, org_name)
     return success_response(AuthCodes.Success.InvitationSent)

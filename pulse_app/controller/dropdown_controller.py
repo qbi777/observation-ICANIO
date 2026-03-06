@@ -37,7 +37,11 @@ from pulse_app.service.dropdown_service import (
 )
 from pulse_app.constants.user_codes import UserCodes
 from pulse_app.constants.client_codes import ClientCodes
-from pulse_app.utils.exception_handler import success_response, AppException
+from pulse_app.utils.exception_handler import (
+    AppException,
+    success_response,
+    validation_error_response,
+)
 
 logger = logging.getLogger(__name__)
 

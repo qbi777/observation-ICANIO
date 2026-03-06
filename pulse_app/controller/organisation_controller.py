@@ -6,7 +6,7 @@ Organisation Controller — thin HTTP layer only.
 All business logic is in organisation_service.py.
 
 RESPONSE PATTERN:
-  Every response — success AND error — goes through api_response().
+  Every response — success AND error — goes through success_response().
   No raw Response() calls. Consistent with all other controllers in the project.
 
 ENDPOINTS:
@@ -21,8 +21,8 @@ NOTE ON CREATION:
 """
 from pulse_app.utils.exception_handler import (
     AppException,
+    success_response,
     validation_error_response,
-    api_response,
 )
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -74,9 +74,9 @@ def get_organisation(request, org_id):
     found, result, code = get_organisation_service(org_id)
 
     if not found:
-        return api_response(code, errors={"message": result})
+        return success_response(code, errors={"message": result})
 
-    return api_response(code, data=result)
+    return success_response(code, data=result)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ def update_organisation(request, org_id, user_id):
     try:
         user = User.objects.get(id=user_id)
     except User.DoesNotExist:
-        return api_response(
+        return success_response(
             OrgCodes.Validation.ORG_VALIDATION_ERROR,
             errors={"user_id": "User not found for the given user_id."},
         )
@@ -145,10 +145,10 @@ def update_organisation(request, org_id, user_id):
     if not ok:
         # result is a dict (field-level validation errors) or a plain string
         if isinstance(result, dict):
-            return api_response(code, errors=result)
-        return api_response(code, errors={"message": result})
+            return success_response(code, errors=result)
+        return success_response(code, errors={"message": result})
 
-    return api_response(code, data=result)
+    return success_response(code, data=result)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -201,4 +201,4 @@ def list_organisations(request):
         page_size=page_size,
     )
 
-    return api_response(OrgCodes.Success.ORG_LIST_FETCHED_SUCCESSFULLY, data=result)
+    return success_response(OrgCodes.Success.ORG_LIST_FETCHED_SUCCESSFULLY, data=result)

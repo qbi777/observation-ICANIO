@@ -55,6 +55,9 @@ from .project_controller import (
     extend_resource_allocation,
     get_project_consolidation,
     get_org_consolidation,
+)
+
+from pulse_app.controller.project_execution_controller import (
     get_project_execution,
     create_or_update_project_execution_review,
     update_project_execution_review,
@@ -68,7 +71,6 @@ from .project_controller import (
     update_project_execution_sub_outcome,
     delete_project_execution_sub_outcome,
 )
-
 
 # ── Tech Weightage ────────────────────────────────────────────────────────────
 from .tech_weightage_controller import (

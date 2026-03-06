@@ -30,7 +30,6 @@ from pulse_app.utils.verification import verify_secret_key
 from pulse_app.utils.exception_handler import (
     AppException,
     success_response,
-    error_response,
     validation_error_response,
 )
 from pulse_app.constants.user_codes import UserCodes
