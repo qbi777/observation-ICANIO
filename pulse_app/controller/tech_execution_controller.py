@@ -20,11 +20,14 @@ from pulse_app.service.tech_execution_service import (
     TechReviewService,
 )
 from pulse_app.utils.exception_handler import AppException, success_response
-from pulse_app.utils.project_response import build_project_response
 from pulse_app.utils.review_cycle_validator import validate_review_period
 
 logger = logging.getLogger(__name__)
-
+from pulse_app.utils.exception_handler import (
+    AppException,
+    validation_error_response,
+    api_response,
+)
 
 @extend_schema(summary="Create Tech Execution Category", tags=["Tech Execution"])
 @api_view(["POST"])
@@ -32,7 +35,7 @@ logger = logging.getLogger(__name__)
 def create_tech_execution_master_category(request, org_id, user_id):
     logger.info("create_tech_execution_master_category org=%s", org_id)
     data = TechCategoryService.create(org_id, request.data.get("name", "").strip(), request.user)
-    return build_project_response(TechCodes.Success.TECH_CATEGORY_CREATED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_CATEGORY_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Tech Execution Category", tags=["Tech Execution"])
@@ -45,7 +48,7 @@ def update_tech_execution_master_category(request, org_id, user_id, category_id)
         request.data.get("name", "").strip(),
         request.user,
     )
-    return build_project_response(TechCodes.Success.TECH_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Tech Execution Category", tags=["Tech Execution"])
@@ -54,7 +57,7 @@ def update_tech_execution_master_category(request, org_id, user_id, category_id)
 def delete_tech_execution_master_category(request, org_id, user_id, category_id):
     logger.info("delete_tech_execution_master_category id=%s", category_id)
     data = TechCategoryService.delete(category_id, request.user)
-    return build_project_response(TechCodes.Success.TECH_CATEGORY_DELETED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_CATEGORY_DELETED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Create Tech Execution Metric", tags=["Tech Execution"])
@@ -71,7 +74,7 @@ def create_tech_execution_master_metric(request, org_id, user_id):
         request.data.get("weight_percentage"),
         request.user,
     )
-    return build_project_response(TechCodes.Success.TECH_METRIC_CREATED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_METRIC_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Tech Execution Metric", tags=["Tech Execution"])
@@ -89,7 +92,7 @@ def update_tech_execution_master_metric(request, org_id, user_id, metric_id):
         request.data.get("weight_percentage",  metric.weight_percentage),
         request.user,
     )
-    return build_project_response(TechCodes.Success.TECH_METRIC_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_METRIC_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Tech Execution Metric", tags=["Tech Execution"])
@@ -98,7 +101,7 @@ def update_tech_execution_master_metric(request, org_id, user_id, metric_id):
 def delete_tech_execution_master_metric(request, org_id, user_id, metric_id):
     logger.info("delete_tech_execution_master_metric id=%s", metric_id)
     data = TechMetricService.delete(metric_id, request.user)
-    return build_project_response(TechCodes.Success.TECH_METRIC_DELETED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_METRIC_DELETED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Tech Execution Review", tags=["Tech Execution"])
@@ -107,7 +110,7 @@ def delete_tech_execution_master_metric(request, org_id, user_id, metric_id):
 def delete_tech_execution_project_review(request, org_id, user_id, review_id):
     logger.info("delete_tech_execution_project_review id=%s", review_id)
     data = TechReviewService.delete_review(review_id, request.user)
-    return build_project_response(TechCodes.Success.TECH_REVIEW_DELETED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_REVIEW_DELETED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Create or Update Tech Execution Review", tags=["Tech Execution"])
@@ -125,7 +128,7 @@ def create_or_update_tech_execution_review(request, org_id, user_id, project_id)
         request.data.get("comments", ""),
         request.user,
     )
-    return build_project_response(TechCodes.Success.TECH_REVIEW_CREATED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_REVIEW_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Tech Execution Review by ID", tags=["Tech Execution"])
@@ -141,7 +144,7 @@ def update_tech_execution_project_review(request, org_id, user_id, review_id):
         request.data.get("comments", review.comments),
         request.user,
     )
-    return build_project_response(TechCodes.Success.TECH_REVIEW_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(TechCodes.Success.TECH_REVIEW_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Get Project Tech Execution", tags=["Tech Execution"],

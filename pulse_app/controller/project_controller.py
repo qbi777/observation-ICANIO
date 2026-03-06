@@ -5,6 +5,11 @@ import logging
 from datetime import datetime
 
 from pulse_app.constants.project import ProjectCodes, TechCodes, PECodes, DevOpsCodes
+from pulse_app.utils.exception_handler import (
+    AppException,
+    validation_error_response,
+    api_response,
+)
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -40,7 +45,6 @@ from pulse_app.service.dropdown_service import (
 from pulse_app.service.resource_allocation_service import ResourceAllocationService
 from pulse_app.utils.review_cycle_validator import validate_review_period
 from pulse_app.utils.exception_handler import AppException, success_response, validation_error_response
-from pulse_app.utils.project_response import build_project_response
 
 
 logger = logging.getLogger(__name__)
@@ -62,7 +66,7 @@ def create_project(request, org_id, client_id, user_id):
     logger.info("create_project org=%s client=%s user=%s", org_id, client_id, user_id)
     with transaction.atomic():
         project = serializer.save()
-    return build_project_response(
+    return api_response(
         ProjectCodes.Success.PROJECT_CREATED_SUCCESSFULLY,
         data={"projectId": str(project.id), "projectName": project.name},
     )
@@ -298,7 +302,7 @@ def create_or_update_project_execution_review(request, org_id, user_id, project_
     data = ProjectExecutionService.upsert_review(
         project, org_id, outcome, sub_outcome, status_val, month, year, comments, request.user
     )
-    return build_project_response(PECodes.Success.PE_REVIEW_CREATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_REVIEW_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Review", tags=["Project Execution"])
@@ -314,7 +318,7 @@ def update_project_execution_review(request, org_id, user_id, review_id):
 
     logger.info("update_pe_review review=%s", review_id)
     data = ProjectExecutionService.update_review(review, status_val, comments, request.user)
-    return build_project_response(PECodes.Success.PE_REVIEW_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_REVIEW_UPDATED_SUCCESSFULLY, data=data)
 
 
 # ── PE Category ───────────────────────────────────────────────────────────────
@@ -331,7 +335,7 @@ def create_project_execution_category(request, org_id, user_id):
             request.data.get("weight_percentage"),
             request.user,
         )
-    return build_project_response(PECodes.Success.PE_CATEGORY_CREATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_CATEGORY_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Category", tags=["Project Execution"])
@@ -346,7 +350,7 @@ def update_project_execution_category(request, org_id, user_id, category_id):
         request.data.get("weight_percentage", category.weight_percentage),
         request.user,
     )
-    return build_project_response(PECodes.Success.PE_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Project Execution Category", tags=["Project Execution"])
@@ -357,7 +361,7 @@ def delete_project_execution_category(request, org_id, user_id, category_id):
     logger.info("delete_pe_category id=%s", category_id)
     with transaction.atomic():
         data = PECategoryService.delete(category, request.user)
-    return build_project_response(PECodes.Success.PE_CATEGORY_DELETED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_CATEGORY_DELETED_SUCCESSFULLY, data=data)
 
 
 # ── PE Outcome ────────────────────────────────────────────────────────────────
@@ -375,7 +379,7 @@ def create_project_execution_outcome(request, org_id, user_id):
             request.data.get("weight_percentage"),
             request.user,
         )
-    return build_project_response(PECodes.Success.PE_OUTCOME_CREATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_OUTCOME_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Outcome", tags=["Project Execution"])
@@ -390,7 +394,7 @@ def update_project_execution_outcome(request, org_id, user_id, outcome_id):
         request.data.get("weight_percentage", outcome.weight_percentage),
         request.user,
     )
-    return build_project_response(PECodes.Success.PE_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Project Execution Outcome", tags=["Project Execution"])
@@ -401,7 +405,7 @@ def delete_project_execution_outcome(request, org_id, user_id, outcome_id):
     logger.info("delete_pe_outcome id=%s", outcome_id)
     with transaction.atomic():
         data = PEOutcomeService.delete(outcome, request.user)
-    return build_project_response(PECodes.Success.PE_OUTCOME_DELETED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_OUTCOME_DELETED_SUCCESSFULLY, data=data)
 
 
 # ── PE Sub-Outcome ────────────────────────────────────────────────────────────
@@ -419,7 +423,7 @@ def create_project_execution_sub_outcome(request, org_id, user_id):
             request.data.get("weight_percentage"),
             request.user,
         )
-    return build_project_response(PECodes.Success.PE_SUB_OUTCOME_CREATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_SUB_OUTCOME_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update Project Execution Sub-Outcome", tags=["Project Execution"])
@@ -434,7 +438,7 @@ def update_project_execution_sub_outcome(request, org_id, user_id, sub_outcome_i
         request.data.get("weight_percentage", sub.weight_percentage),
         request.user,
     )
-    return build_project_response(PECodes.Success.PE_SUB_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_SUB_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete Project Execution Sub-Outcome", tags=["Project Execution"])
@@ -444,4 +448,4 @@ def delete_project_execution_sub_outcome(request, org_id, user_id, sub_outcome_i
     sub = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
     logger.info("delete_pe_sub_outcome id=%s", sub_outcome_id)
     data = PESubOutcomeService.delete(sub, request.user)
-    return build_project_response(PECodes.Success.PE_SUB_OUTCOME_DELETED_SUCCESSFULLY, data=data)
+    return api_response(PECodes.Success.PE_SUB_OUTCOME_DELETED_SUCCESSFULLY, data=data)

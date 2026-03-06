@@ -21,10 +21,13 @@ from pulse_app.service.devops_service import (
     DevOpsReviewService,
 )
 from pulse_app.utils.exception_handler import AppException, success_response
-from pulse_app.utils.project_response import build_project_response
 from pulse_app.utils.review_cycle_validator import validate_review_period
 from pulse_app.constants.user_codes import UserCodes
-
+from pulse_app.utils.exception_handler import (
+    AppException,
+    validation_error_response,
+    api_response,
+)
 logger = logging.getLogger(__name__)
 
 
@@ -81,7 +84,7 @@ def create_or_update_devops_execution_review(request, org_id, user_id, project_i
         request.data.get("comment", ""),
         request.user,
     )
-    return build_project_response(DevOpsCodes.Success.DEVOPS_REVIEW_CREATED_SUCCESSFULLY, data=data)
+    return api_response(DevOpsCodes.Success.DEVOPS_REVIEW_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update DevOps Review", tags=["DevOps"])
@@ -97,7 +100,7 @@ def update_devops_execution_review(request, org_id, user_id, review_id):
         request.data.get("comment", review.comment),
         request.user,
     )
-    return build_project_response(DevOpsCodes.Success.DEVOPS_REVIEW_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(DevOpsCodes.Success.DEVOPS_REVIEW_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete DevOps Review", tags=["DevOps"])
@@ -106,7 +109,7 @@ def update_devops_execution_review(request, org_id, user_id, review_id):
 def delete_devops_review(request, org_id, user_id, review_id):
     logger.info("delete_devops_review id=%s", review_id)
     data = DevOpsReviewService.delete_review(review_id)
-    return build_project_response(DevOpsCodes.Success.DEVOPS_REVIEW_DELETED_SUCCESSFULLY, data=data)
+    return api_response(DevOpsCodes.Success.DEVOPS_REVIEW_DELETED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Create DevOps Checklist", tags=["DevOps"])
@@ -120,7 +123,7 @@ def create_devops_checklist(request, org_id, user_id):
         request.data.get("scores", 10),
         request.user,
     )
-    return build_project_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_CREATED_SUCCESSFULLY, data=data)
+    return api_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_CREATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Update DevOps Checklist", tags=["DevOps"])
@@ -136,7 +139,7 @@ def update_devops_checklist(request, org_id, user_id, checklist_id):
         request.data.get("scores", checklist.scores),
         request.user,
     )
-    return build_project_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_UPDATED_SUCCESSFULLY, data=data)
+    return api_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_UPDATED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Delete DevOps Checklist", tags=["DevOps"])
@@ -145,7 +148,7 @@ def update_devops_checklist(request, org_id, user_id, checklist_id):
 def delete_devops_checklist(request, org_id, user_id, checklist_id):
     logger.info("delete_devops_checklist id=%s", checklist_id)
     data = DevOpsChecklistService.delete(checklist_id, request.user)
-    return build_project_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_DELETED_SUCCESSFULLY, data=data)
+    return api_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_DELETED_SUCCESSFULLY, data=data)
 
 
 @extend_schema(summary="Migrate DevOps Audit Items", tags=["DevOps"])

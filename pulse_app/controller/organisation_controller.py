@@ -6,7 +6,7 @@ Organisation Controller — thin HTTP layer only.
 All business logic is in organisation_service.py.
 
 RESPONSE PATTERN:
-  Every response — success AND error — goes through build_project_response().
+  Every response — success AND error — goes through api_response().
   No raw Response() calls. Consistent with all other controllers in the project.
 
 ENDPOINTS:
@@ -19,7 +19,11 @@ NOTE ON CREATION:
   The default org is seeded from .env (DEFAULT_ORG_NAME / DEFAULT_ORG_REGION /
   DEFAULT_ORG_LOCALITY) by the seed endpoint or management command only.
 """
-
+from pulse_app.utils.exception_handler import (
+    AppException,
+    validation_error_response,
+    api_response,
+)
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
@@ -30,7 +34,6 @@ from pulse_app.service.organisation_service import (
 )
 from pulse_app.constants.organisation_codes import OrgCodes
 from pulse_app.model.user import User
-from pulse_app.utils.project_response import build_project_response
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -71,9 +74,9 @@ def get_organisation(request, org_id):
     found, result, code = get_organisation_service(org_id)
 
     if not found:
-        return build_project_response(code, errors={"message": result})
+        return api_response(code, errors={"message": result})
 
-    return build_project_response(code, data=result)
+    return api_response(code, data=result)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -128,7 +131,7 @@ def update_organisation(request, org_id, user_id):
     try:
         user = User.objects.get(id=user_id)
     except User.DoesNotExist:
-        return build_project_response(
+        return api_response(
             OrgCodes.Validation.ORG_VALIDATION_ERROR,
             errors={"user_id": "User not found for the given user_id."},
         )
@@ -142,10 +145,10 @@ def update_organisation(request, org_id, user_id):
     if not ok:
         # result is a dict (field-level validation errors) or a plain string
         if isinstance(result, dict):
-            return build_project_response(code, errors=result)
-        return build_project_response(code, errors={"message": result})
+            return api_response(code, errors=result)
+        return api_response(code, errors={"message": result})
 
-    return build_project_response(code, data=result)
+    return api_response(code, data=result)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -198,4 +201,4 @@ def list_organisations(request):
         page_size=page_size,
     )
 
-    return build_project_response(OrgCodes.Success.ORG_LIST_FETCHED_SUCCESSFULLY, data=result)
+    return api_response(OrgCodes.Success.ORG_LIST_FETCHED_SUCCESSFULLY, data=result)
