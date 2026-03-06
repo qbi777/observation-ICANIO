@@ -16,7 +16,7 @@ class DevOpsChecklistCreateSerializer(serializers.Serializer):
         max_length=500,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     scores    = serializers.IntegerField(default=10)
@@ -27,7 +27,7 @@ class DevOpsChecklistUpdateSerializer(serializers.Serializer):
         max_length=500,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     scores    = serializers.IntegerField(
@@ -43,13 +43,13 @@ class DevOpsReviewCreateSerializer(serializers.Serializer):
         max_length=500,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     status     = serializers.ChoiceField(
         choices=STATUS_CHOICES,
         error_messages={
-            "required":       ValidationCodes.Input.FIELD_REQUIRED,
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
             "invalid_choice": ValidationCodes.Input.INVALID_INPUT_DATA,
         },
     )
@@ -57,7 +57,7 @@ class DevOpsReviewCreateSerializer(serializers.Serializer):
         max_length=20,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     year       = serializers.IntegerField(
@@ -70,7 +70,7 @@ class DevOpsReviewUpdateSerializer(serializers.Serializer):
     status  = serializers.ChoiceField(
         choices=STATUS_CHOICES,
         error_messages={
-            "required":       ValidationCodes.Input.FIELD_REQUIRED,
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
             "invalid_choice": ValidationCodes.Input.INVALID_INPUT_DATA,
         },
     )

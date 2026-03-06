@@ -16,7 +16,7 @@ class PECategoryCreateSerializer(serializers.Serializer):
         max_length=255,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     weight_percentage = serializers.DecimalField(
@@ -29,7 +29,7 @@ class PECategoryUpdateSerializer(serializers.Serializer):
         max_length=255,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     weight_percentage = serializers.DecimalField(
@@ -45,7 +45,7 @@ class PEOutcomeCreateSerializer(serializers.Serializer):
         max_length=255,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     weight_percentage = serializers.DecimalField(
@@ -58,7 +58,7 @@ class PEOutcomeUpdateSerializer(serializers.Serializer):
         max_length=255,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     weight_percentage = serializers.DecimalField(
@@ -74,7 +74,7 @@ class PESubOutcomeCreateSerializer(serializers.Serializer):
         max_length=255,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     weight_percentage = serializers.DecimalField(
@@ -87,7 +87,7 @@ class PESubOutcomeUpdateSerializer(serializers.Serializer):
         max_length=255,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     weight_percentage = serializers.DecimalField(
@@ -103,7 +103,7 @@ class PEReviewCreateSerializer(serializers.Serializer):
     status      = serializers.ChoiceField(
         choices=STATUS_CHOICES,
         error_messages={
-            "required":       ValidationCodes.Input.FIELD_REQUIRED,
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
             "invalid_choice": ValidationCodes.Input.INVALID_INPUT_DATA,
         },
     )
@@ -111,7 +111,7 @@ class PEReviewCreateSerializer(serializers.Serializer):
         max_length=20,
         error_messages={
             "required": ValidationCodes.Input.FIELD_REQUIRED,
-            "blank":    ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
     year        = serializers.IntegerField(
@@ -124,7 +124,7 @@ class PEReviewUpdateSerializer(serializers.Serializer):
     status   = serializers.ChoiceField(
         choices=STATUS_CHOICES,
         error_messages={
-            "required":       ValidationCodes.Input.FIELD_REQUIRED,
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
             "invalid_choice": ValidationCodes.Input.INVALID_INPUT_DATA,
         },
     )

@@ -2,7 +2,7 @@
 pulse_app/controller/project_execution_controller.py
 
 Thin HTTP layer — all logic lives in project_execution_service.py.
-Pattern per endpoint: validate serializer → call service → return success_response
+Pattern: validate serializer → pass serializer.validated_data to service → return success_response
 """
 import logging
 from datetime import datetime
@@ -77,20 +77,8 @@ def create_or_update_project_execution_review(request, org_id, user_id, project_
         return validation_error_response(serializer.errors)
 
     project = get_object_or_404(Project, id=project_id, is_deleted=False)
-    d = serializer.validated_data
-
-    logger.info("create_or_update_pe_review project=%s outcome=%s month=%s", project_id, d["outcome"], d["month"])
-    data = PEReviewService.upsert_review(
-        project,
-        org_id,
-        d["outcome"],
-        d.get("sub_outcome"),
-        d["status"],
-        d["month"],
-        d["year"],
-        d.get("comments", ""),
-        request.user,
-    )
+    logger.info("create_or_update_pe_review project=%s", project_id)
+    data = PEReviewService.upsert_review(project, org_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_REVIEW_CREATED_SUCCESSFULLY, data=data)
 
 
@@ -102,19 +90,12 @@ def update_project_execution_review(request, org_id, user_id, review_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
-
     logger.info("update_pe_review review=%s", review_id)
-    data = PEReviewService.update_review(
-        review_id,
-        d["status"],
-        d.get("comments", ""),
-        request.user,
-    )
+    data = PEReviewService.update_review(review_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_REVIEW_UPDATED_SUCCESSFULLY, data=data)
 
 
-# ── PE Category ───────────────────────────────────────────────────────────────
+# ── Category ──────────────────────────────────────────────────────────────────
 
 @extend_schema(summary="Create Project Execution Category", tags=["Project Execution"])
 @api_view(["POST"])
@@ -124,14 +105,8 @@ def create_project_execution_category(request, org_id, user_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
     logger.info("create_pe_category org=%s", org_id)
-    data = PECategoryService.create(
-        org_id,
-        d["name"],
-        d.get("weight_percentage"),
-        request.user,
-    )
+    data = PECategoryService.create(org_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_CATEGORY_CREATED_SUCCESSFULLY, data=data)
 
 
@@ -143,15 +118,8 @@ def update_project_execution_category(request, org_id, user_id, category_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
-    logger.info("update_pe_category id=%s org=%s", category_id, org_id)
-    data = PECategoryService.update(
-        category_id,
-        org_id,
-        d["name"],
-        d.get("weight_percentage"),
-        request.user,
-    )
+    logger.info("update_pe_category id=%s", category_id)
+    data = PECategoryService.update(category_id, org_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_CATEGORY_UPDATED_SUCCESSFULLY, data=data)
 
 
@@ -164,7 +132,7 @@ def delete_project_execution_category(request, org_id, user_id, category_id):
     return success_response(PECodes.Success.PE_CATEGORY_DELETED_SUCCESSFULLY, data=data)
 
 
-# ── PE Outcome ────────────────────────────────────────────────────────────────
+# ── Outcome ───────────────────────────────────────────────────────────────────
 
 @extend_schema(summary="Create Project Execution Outcome", tags=["Project Execution"])
 @api_view(["POST"])
@@ -174,15 +142,8 @@ def create_project_execution_outcome(request, org_id, user_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
-    logger.info("create_pe_outcome category=%s", d["category"])
-    data = PEOutcomeService.create(
-        org_id,
-        d["category"],
-        d["name"],
-        d.get("weight_percentage"),
-        request.user,
-    )
+    logger.info("create_pe_outcome org=%s", org_id)
+    data = PEOutcomeService.create(org_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_OUTCOME_CREATED_SUCCESSFULLY, data=data)
 
 
@@ -194,14 +155,8 @@ def update_project_execution_outcome(request, org_id, user_id, outcome_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
     logger.info("update_pe_outcome id=%s", outcome_id)
-    data = PEOutcomeService.update(
-        outcome_id,
-        d["name"],
-        d.get("weight_percentage"),
-        request.user,
-    )
+    data = PEOutcomeService.update(outcome_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
 
 
@@ -214,7 +169,7 @@ def delete_project_execution_outcome(request, org_id, user_id, outcome_id):
     return success_response(PECodes.Success.PE_OUTCOME_DELETED_SUCCESSFULLY, data=data)
 
 
-# ── PE Sub-Outcome ────────────────────────────────────────────────────────────
+# ── Sub-Outcome ───────────────────────────────────────────────────────────────
 
 @extend_schema(summary="Create Project Execution Sub-Outcome", tags=["Project Execution"])
 @api_view(["POST"])
@@ -224,15 +179,8 @@ def create_project_execution_sub_outcome(request, org_id, user_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
-    logger.info("create_pe_sub_outcome outcome=%s", d["outcome"])
-    data = PESubOutcomeService.create(
-        org_id,
-        d["outcome"],
-        d["name"],
-        d.get("weight_percentage"),
-        request.user,
-    )
+    logger.info("create_pe_sub_outcome org=%s", org_id)
+    data = PESubOutcomeService.create(org_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_SUB_OUTCOME_CREATED_SUCCESSFULLY, data=data)
 
 
@@ -244,14 +192,8 @@ def update_project_execution_sub_outcome(request, org_id, user_id, sub_outcome_i
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
     logger.info("update_pe_sub_outcome id=%s", sub_outcome_id)
-    data = PESubOutcomeService.update(
-        sub_outcome_id,
-        d["name"],
-        d.get("weight_percentage"),
-        request.user,
-    )
+    data = PESubOutcomeService.update(sub_outcome_id, serializer.validated_data, request.user)
     return success_response(PECodes.Success.PE_SUB_OUTCOME_UPDATED_SUCCESSFULLY, data=data)
 
 

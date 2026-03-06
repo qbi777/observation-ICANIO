@@ -2,7 +2,7 @@
 pulse_app/controller/devops_controller.py
 
 Thin HTTP layer — all logic lives in devops_service.py.
-Pattern per endpoint: validate serializer → call service → return success_response
+Pattern: validate serializer → pass serializer.validated_data to service → return success_response
 """
 import logging
 from datetime import datetime
@@ -38,7 +38,12 @@ logger = logging.getLogger(__name__)
 @extend_schema(
     summary="DevOps Reviewer Dropdown",
     tags=["DevOps"],
-    parameters=[OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH)],
+    parameters=[
+        OpenApiParameter("org_id",     OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("project_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("month",      OpenApiTypes.STR,  location=OpenApiParameter.QUERY),
+        OpenApiParameter("year",       OpenApiTypes.INT,  location=OpenApiParameter.QUERY),
+    ],
 )
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -53,16 +58,7 @@ def devops_dropdown(request, org_id):
 
 # ── GET ───────────────────────────────────────────────────────────────────────
 
-@extend_schema(
-    summary="Get DevOps Execution",
-    tags=["DevOps"],
-    parameters=[
-        OpenApiParameter("org_id",     OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-        OpenApiParameter("project_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-        OpenApiParameter("month",      OpenApiTypes.STR,  location=OpenApiParameter.QUERY),
-        OpenApiParameter("year",       OpenApiTypes.INT,  location=OpenApiParameter.QUERY),
-    ],
-)
+@extend_schema(summary="Get DevOps Execution", tags=["DevOps"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_devops_execution(request, org_id, project_id):
@@ -94,20 +90,8 @@ def create_or_update_devops_execution_review(request, org_id, user_id, project_i
         return validation_error_response(serializer.errors)
 
     project = get_object_or_404(Project, id=project_id, is_deleted=False)
-    d = serializer.validated_data
-
     logger.info("create_or_update_devops_execution_review project=%s", project_id)
-    data = DevOpsReviewService.upsert_review(
-        project,
-        org_id,
-        d["checklist"],
-        d["audit_item"],
-        d["status"],
-        d["month"],
-        d["year"],
-        d.get("comment", ""),
-        request.user,
-    )
+    data = DevOpsReviewService.upsert_review(project, org_id, serializer.validated_data, request.user)
     return success_response(DevOpsCodes.Success.DEVOPS_REVIEW_CREATED_SUCCESSFULLY, data=data)
 
 
@@ -119,15 +103,8 @@ def update_devops_execution_review(request, org_id, user_id, review_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
-
     logger.info("update_devops_execution_review id=%s", review_id)
-    data = DevOpsReviewService.update_review(
-        review_id,
-        d["status"],
-        d.get("comment", ""),
-        request.user,
-    )
+    data = DevOpsReviewService.update_review(review_id, serializer.validated_data, request.user)
     return success_response(DevOpsCodes.Success.DEVOPS_REVIEW_UPDATED_SUCCESSFULLY, data=data)
 
 
@@ -150,14 +127,8 @@ def create_devops_checklist(request, org_id, user_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
     logger.info("create_devops_checklist org=%s", org_id)
-    data = DevOpsChecklistService.create(
-        org_id,
-        d["checklist"],
-        d.get("scores", 10),
-        request.user,
-    )
+    data = DevOpsChecklistService.create(org_id, serializer.validated_data, request.user)
     return success_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_CREATED_SUCCESSFULLY, data=data)
 
 
@@ -169,14 +140,8 @@ def update_devops_checklist(request, org_id, user_id, checklist_id):
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    d = serializer.validated_data
     logger.info("update_devops_checklist id=%s", checklist_id)
-    data = DevOpsChecklistService.update(
-        checklist_id,
-        d["checklist"],
-        d["scores"],
-        request.user,
-    )
+    data = DevOpsChecklistService.update(checklist_id, serializer.validated_data, request.user)
     return success_response(DevOpsCodes.Success.DEVOPS_CHECKLIST_UPDATED_SUCCESSFULLY, data=data)
 
 

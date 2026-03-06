@@ -2,13 +2,17 @@
 pulse_app/service/devops_service.py
 
 All DevOps execution business logic and DB access.
-Controllers validate input via serializers and pass validated_data here.
+Controllers validate input via serializers and pass serializer.validated_data as a single dict.
+Service unpacks the dict here — field names are owned by the service layer.
+
 """
 import logging
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
-from pulse_app.model.devops_models import Checklist, DevOpsReview, DevOpsAuditItemMaster
+from pulse_app.constants.project import ProjectCodes
+from pulse_app.constants.project.devops_codes import DevOpsCodes
+from pulse_app.model.devops_models import Checklist, DevOpsAuditItemMaster, DevOpsReview
 from pulse_app.model.organisation import Organisation
 from pulse_app.model.project_review_cycle import ProjectReviewCycle
 from pulse_app.model.project_reviewer import ProjectReviewer
@@ -16,8 +20,6 @@ from pulse_app.model.user import User
 from pulse_app.service.organisation_service import validate_org
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
-from pulse_app.constants.project.devops_codes import DevOpsCodes
-from pulse_app.constants.project import ProjectCodes
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +44,6 @@ def _serialize_review(review):
 # ── Dropdown ──────────────────────────────────────────────────────────────────
 
 def get_devops_dropdown_users(org_id):
-    """Users with DevOps designation for reviewer dropdown."""
     validate_org(org_id)
     return User.objects.filter(
         personal_profile__designation__name__in=["DevOps Engineer", "Senior DevOps Engineer"],
@@ -57,32 +58,37 @@ def get_devops_dropdown_users(org_id):
 class DevOpsChecklistService:
 
     @staticmethod
-    def create(org_id, name, scores, user):
+    def create(org_id, data: dict, user):
+        """data = DevOpsChecklistCreateSerializer.validated_data"""
         validate_org(org_id)
+        name   = data["checklist"]
+        scores = data.get("scores", 10)
+
         if not name:
             raise AppException(DevOpsCodes.Validation.DEVOPS_CHECKLIST_ERROR)
         if Checklist.objects.filter(org_id=org_id, checklist=name, is_deleted=False).exists():
             raise AppException(DevOpsCodes.Validation.DEVOPS_CHECKLIST_DUPLICATE)
+
         with transaction.atomic():
             checklist = Checklist.objects.create(
-                org_id=org_id,
-                checklist=name,
-                scores=scores,
-                created_by=user,
-                updated_by=user,
+                org_id=org_id, checklist=name, scores=scores,
+                created_by=user, updated_by=user,
             )
         logger.info("DevOpsChecklistService.create org=%s name=%s", org_id, name)
         return {"id": str(checklist.id), "checklist": checklist.checklist, "scores": checklist.scores}
 
     @staticmethod
-    def update(checklist_id, name, scores, user):
+    def update(checklist_id, data: dict, user):
+        """data = DevOpsChecklistUpdateSerializer.validated_data"""
         checklist  = get_object_or_404(Checklist, id=checklist_id, is_deleted=False)
         old_name   = checklist.checklist
         old_scores = checklist.scores
-        checklist.checklist  = name.strip()
-        checklist.scores     = scores
+
+        checklist.checklist  = data["checklist"].strip()
+        checklist.scores     = data["scores"]
         checklist.updated_by = user
         checklist.save(update_fields=["checklist", "scores", "updated_by", "updated_at"])
+
         affected = DevOpsReview.objects.filter(snapshot_checklist_name=old_name).count()
         logger.info("DevOpsChecklistService.update id=%s", checklist_id)
         return {
@@ -120,22 +126,26 @@ class DevOpsChecklistService:
 class DevOpsReviewService:
 
     @staticmethod
-    def upsert_review(project, org_id, checklist_id, audit_item, status_val, month, year, comment, user):
+    def upsert_review(project, org_id, data: dict, user):
+        """data = DevOpsReviewCreateSerializer.validated_data"""
         validate_org(org_id)
+        checklist_id = data["checklist"]
+        audit_item   = data["audit_item"]
+        status_val   = data["status"]
+        month        = data["month"]
+        year         = int(data["year"])
+        comment      = data.get("comment", "")
+
         if status_val not in STATUS_CHOICES:
             raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
 
         checklist = get_object_or_404(Checklist, id=checklist_id, org_id=org_id, is_deleted=False)
-        ensure_review_initialized(project, org_id, "devops", month, int(year))
+        ensure_review_initialized(project, org_id, "devops", month, year)
 
         existing = DevOpsReview.objects.filter(
-            project=project,
-            checklist=checklist,
-            audit_item=audit_item,
-            month=month,
-            year=int(year),
+            project=project, checklist=checklist, audit_item=audit_item,
+            month=month, year=year,
         ).first()
-
         max_score = (
             existing.snapshot_max_score
             if existing and existing.snapshot_max_score is not None
@@ -144,11 +154,8 @@ class DevOpsReviewService:
         actual_score = max_score if status_val == "Yes" else 0.0
 
         review, _ = DevOpsReview.objects.update_or_create(
-            project=project,
-            checklist=checklist,
-            audit_item=audit_item,
-            month=month,
-            year=int(year),
+            project=project, checklist=checklist, audit_item=audit_item,
+            month=month, year=year,
             defaults={
                 "org_id":       org_id,
                 "status":       status_val,
@@ -157,19 +164,20 @@ class DevOpsReviewService:
                 "updated_by":   user,
             },
         )
-        logger.info(
-            "DevOpsReviewService.upsert project=%s checklist=%s month=%s",
-            project.id, checklist_id, month,
-        )
+        logger.info("DevOpsReviewService.upsert project=%s checklist=%s month=%s", project.id, checklist_id, month)
         return _serialize_review(review)
 
     @staticmethod
-    def update_review(review_id, status_val, comment, user):
-        review = get_object_or_404(DevOpsReview, id=review_id)
+    def update_review(review_id, data: dict, user):
+        """data = DevOpsReviewUpdateSerializer.validated_data"""
+        review     = get_object_or_404(DevOpsReview, id=review_id)
+        status_val = data["status"]
+        comment    = data.get("comment", "")
+
         if status_val not in STATUS_CHOICES:
             raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
 
-        max_score    = (
+        max_score = (
             review.snapshot_max_score
             if review.snapshot_max_score is not None
             else float(review.checklist.scores or 0)
@@ -203,10 +211,7 @@ class DevOpsReviewService:
         reviewer_obj  = ProjectReviewer.objects.filter(project=project).select_related("devops").first()
         reviewer_user = reviewer_obj.devops if reviewer_obj else None
         reviewer_data = (
-            {
-                "id":   str(reviewer_user.id),
-                "name": f"{reviewer_user.first_name} {reviewer_user.last_name}".strip(),
-            }
+            {"id": str(reviewer_user.id), "name": f"{reviewer_user.first_name} {reviewer_user.last_name}".strip()}
             if reviewer_user else None
         )
 
@@ -255,20 +260,17 @@ class DevOpsReviewService:
                 ).values_list("audit_item", flat=True)
                 max_score    = float(checklist.scores or 0)
                 overall_max += max_score
-                items_data   = [
-                    {
-                        "id": None, "audit_item": ai, "status": None,
-                        "actual_score": None, "max_score": max_score, "comment": None,
-                    }
-                    for ai in master_items
-                ]
                 data.append({
                     "id":                 str(checklist.id),
                     "checklist":          checklist.checklist,
                     "max_score":          max_score,
                     "total_actual_score": 0.0,
                     "score_percentage":   0.0,
-                    "audit_items":        items_data,
+                    "audit_items": [
+                        {"id": None, "audit_item": ai, "status": None,
+                         "actual_score": None, "max_score": max_score, "comment": None}
+                        for ai in master_items
+                    ],
                 })
 
         return {
@@ -288,16 +290,10 @@ class DevOpsReviewService:
 
     @staticmethod
     def migrate_audit_items_for_active_org():
-        """
-        Org lookup lives here — not in the controller.
-        Called from migrate_devops_audit_items controller endpoint.
-        """
         org = Organisation.objects.filter(is_deleted=False).first()
         if not org:
             raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
-
-        org_id = str(org.id)
-        return DevOpsReviewService.migrate_audit_items(org_id)
+        return DevOpsReviewService.migrate_audit_items(str(org.id))
 
     @staticmethod
     def migrate_audit_items(org_id):
@@ -318,8 +314,7 @@ class DevOpsReviewService:
                 skipped_count += 1
                 continue
             _, created = DevOpsAuditItemMaster.objects.get_or_create(
-                checklist=checklist,
-                audit_item=audit_item,
+                checklist=checklist, audit_item=audit_item,
                 defaults={"org_id": org_id, "is_deleted": False},
             )
             if created:
@@ -329,12 +324,5 @@ class DevOpsReviewService:
 
         DevOpsAuditItemMaster.objects.filter(org_id__isnull=True).update(org_id=org_id)
         total_master = DevOpsAuditItemMaster.objects.filter(is_deleted=False).count()
-        logger.info(
-            "migrate_audit_items done — created=%d skipped=%d total=%d",
-            created_count, skipped_count, total_master,
-        )
-        return {
-            "created":          created_count,
-            "already_existed":  skipped_count,
-            "total_in_master":  total_master,
-        }
+        logger.info("migrate_audit_items done created=%d skipped=%d total=%d", created_count, skipped_count, total_master)
+        return {"created": created_count, "already_existed": skipped_count, "total_in_master": total_master}
