@@ -59,7 +59,5 @@ class PulseAppConfig(AppConfig):
             "Messages loaded — total: %d, errors: %d, success: %d",
             len(all_messages),
             len(settings.ERROR_MESSAGES),
-            len(settings.SUCCESS_MESSAGES),
-            print(len(settings.ERROR_MESSAGES)),
-            print(len(settings.SUCCESS_MESSAGES))
+            len(settings.SUCCESS_MESSAGES)
         )

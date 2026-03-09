@@ -153,13 +153,17 @@ class ProjectService:
             queryset = queryset.filter(project_status_id__in=status_ids)
 
         # ── Sorting ──
-        if sort_by == "project_name":
-            order_field = "name"
-        else:
-            order_field = "created_at"
+        # Apply sorting only when project/client filter is NOT used
+        if not project_ids and not client_ids:
+            if sort_by == "project_name":
+                order_field = "name"
+            else:
+                order_field = "created_at"
 
-        if sort_order == "desc":
-            order_field = f"-{order_field}"
+            if sort_order == "desc":
+                order_field = f"-{order_field}"
+
+            queryset = queryset.order_by(order_field)
 
         queryset = queryset.order_by(order_field)
 

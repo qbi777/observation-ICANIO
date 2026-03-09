@@ -189,9 +189,9 @@ urlpatterns = [
     # DELETE /org/:id/users/:id      → delete_user
     # GET    /users/:org_id          → list_users
     path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   get_user,     name="user-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   update_user,  name="user-update"),
-    path("org/<uuid:org_id>/user/<uuid:user_id>",   delete_user,  name="user-delete"),
+    path("org/<uuid:org_id>/users-g/<uuid:user_id>",   get_user,     name="user-detail"),
+    path("org/<uuid:org_id>/users-u/<uuid:user_id>",   update_user,  name="user-update"),
+    path("org/<uuid:org_id>/users-d/<uuid:user_id>",   delete_user,  name="user-delete"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────
@@ -216,7 +216,7 @@ urlpatterns = [
     # POST   /projects/:id/reviewer  → add_or_update_reviewer
     # GET    /projects/:id/reviewer  → get_add_reviewer
     path("projects/<uuid:project_id>/reviewer",  add_or_update_reviewer, name="project-reviewer"),
-    path("projects/<uuid:project_id>/reviewer",  get_add_reviewer,       name="project-reviewer-detail"),
+    path("projects/<uuid:project_id>/reviewers",  get_add_reviewer,       name="project-reviewer-detail"),
 
     # ── Resource Allocation ───────────────────────────────────────────────────
     # GET    /org/:id/projects/:id/resource-allocations                → detail
