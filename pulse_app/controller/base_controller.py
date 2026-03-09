@@ -179,7 +179,7 @@ urlpatterns = [
     path("org/<uuid:org_id>/clients",                                                  list_clients,  name="client-list"),
     path("clients/<uuid:client_id>",                                                   view_client,   name="client-detail"),
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>",            update_client, name="client-update"),
-    path("clients/<uuid:client_id>",                                                   delete_client, name="client-delete"),
+    path("client/<uuid:client_id>",                                                   delete_client, name="client-delete"),
 
 
     # ── Users ─────────────────────────────────────────────────────────────────
@@ -191,7 +191,7 @@ urlpatterns = [
     path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>",   get_user,     name="user-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>",   update_user,  name="user-update"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   delete_user,  name="user-delete"),
+    path("org/<uuid:org_id>/user/<uuid:user_id>",   delete_user,  name="user-delete"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────
@@ -206,7 +206,7 @@ urlpatterns = [
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects",                              create_project,          name="project-create"),
     path("org/<uuid:org_id>/projects/<uuid:project_id>",                                                           get_project_detail,       name="project-detail"),
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>",             update_project,          name="project-update"),
-    path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>",             delete_project,          name="project-delete"),
+    path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/project/<uuid:project_id>",             delete_project,          name="project-delete"),
     path("org/<uuid:org_id>/clients/<uuid:client_id>/projects/dropdown",                                           get_project_dropdown,    name="project-dropdown"),
     path("org/<uuid:org_id>/projects/hub",                                                                         get_projects_hub,        name="projects-hub"),
     path("org/<uuid:org_id>/projects",                                                                             get_org_project_dropdown,name="org-projects"),
@@ -246,10 +246,10 @@ urlpatterns = [
     # DELETE .../tech-execution/reviews/:id              → delete review
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categories",                         create_tech_execution_master_category, name="tech-execution-category-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categories/<uuid:category_id>",      update_tech_execution_master_category, name="tech-execution-category-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categories/<uuid:category_id>",      delete_tech_execution_master_category, name="tech-execution-category-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categorie/<uuid:category_id>",      delete_tech_execution_master_category, name="tech-execution-category-delete"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/metrics",                            create_tech_execution_master_metric,   name="tech-execution-metric-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/metrics/<uuid:metric_id>",           update_tech_execution_master_metric,   name="tech-execution-metric-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/metrics/<uuid:metric_id>",           delete_tech_execution_master_metric,   name="tech-execution-metric-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/metric/<uuid:metric_id>",           delete_tech_execution_master_metric,   name="tech-execution-metric-delete"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/reviews/<uuid:review_id>",           delete_tech_execution_project_review,  name="tech-execution-review-delete"),
 
     # ── Tech Execution — Reviews ──────────────────────────────────────────────
@@ -269,13 +269,13 @@ urlpatterns = [
     # POST/PUT/DELETE  .../project-execution/sub-outcomes[/:id]
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categories",                              create_project_execution_category,    name="pe-category-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categories/<uuid:category_id>",           update_project_execution_category,    name="pe-category-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categories/<uuid:category_id>",           delete_project_execution_category,    name="pe-category-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categorie/<uuid:category_id>",           delete_project_execution_category,    name="pe-category-delete"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/outcomes",                                create_project_execution_outcome,     name="pe-outcome-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/outcomes/<uuid:outcome_id>",              update_project_execution_outcome,     name="pe-outcome-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/outcomes/<uuid:outcome_id>",              delete_project_execution_outcome,     name="pe-outcome-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/outcome/<uuid:outcome_id>",              delete_project_execution_outcome,     name="pe-outcome-delete"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcomes",                            create_project_execution_sub_outcome, name="pe-sub-outcome-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcomes/<uuid:sub_outcome_id>",      update_project_execution_sub_outcome, name="pe-sub-outcome-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcomes/<uuid:sub_outcome_id>",      delete_project_execution_sub_outcome, name="pe-sub-outcome-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcome/<uuid:sub_outcome_id>",      delete_project_execution_sub_outcome, name="pe-sub-outcome-delete"),
 
     # ── Project Execution — Reviews ───────────────────────────────────────────
     # GET    /org/:id/projects/:id/project-execution                  → get
@@ -293,7 +293,7 @@ urlpatterns = [
     # DELETE           .../devops/reviews/:id
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklists",                          create_devops_checklist, name="devops-checklist-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklists/<uuid:checklist_id>",      update_devops_checklist, name="devops-checklist-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklists/<uuid:checklist_id>",      delete_devops_checklist, name="devops-checklist-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklist/<uuid:checklist_id>",      delete_devops_checklist, name="devops-checklist-delete"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops/reviews/<uuid:review_id>",            delete_devops_review,    name="devops-review-delete"),
 
     # ── DevOps — Reviews ──────────────────────────────────────────────────────

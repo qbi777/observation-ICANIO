@@ -64,7 +64,6 @@ def get_delivery_manager_dropdown_service(org_id):
 # ── Designations ──────────────────────────────────────────────
 
 def get_designation_dropdown_service(org_id=None):
-    validate_org(org_id)
     qs = Designation.objects.filter(is_deleted=False)
     if org_id:
         qs = qs.filter(organisation_id=org_id)
