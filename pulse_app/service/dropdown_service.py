@@ -148,7 +148,7 @@ def get_degree_dropdown_service():
 
 def get_regions_dropdown_service():
     return list(
-        Region.objects.filter(is_deleted=False).values("id", "name").order_by("name")
+        Region.objects.filter().values("id", "name").order_by("name")
     )
 
 
