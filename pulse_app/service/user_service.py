@@ -37,7 +37,7 @@ def invite_user(user, org_name):
         return success_response(AuthCodes.Validation.PASSWORD_ALREADY_SET)
 
     _send_invitation_email(user, org_name)
-    return success_response(AuthCodes.Success.InvitationSent)
+    return success_response(AuthCodes.Success.INVITATION_SENT_SUCCESSFULLY)
 
 
 def _send_invitation_email(user, organization_name):
