@@ -4,7 +4,6 @@ pulse_app/service/devops_service.py
 All DevOps execution business logic and DB access.
 Controllers validate input via serializers and pass serializer.validated_data as a single dict.
 Service unpacks the dict here — field names are owned by the service layer.
-
 """
 import logging
 from django.db import transaction

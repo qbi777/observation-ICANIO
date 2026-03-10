@@ -252,7 +252,7 @@ class PEReviewService:
     @staticmethod
     def update_review(review_id, data: dict, user):
         """data = PEReviewUpdateSerializer.validated_data"""
-        review            = get_object_or_404(ProjectExecutionReview, id=review_id, is_deleted=False)
+        review            = get_object_or_404(ProjectExecutionReview, id=review_id)
         review.status     = data["status"]
         review.comments   = data.get("comments", "")
         review.reviewer   = user
@@ -278,7 +278,7 @@ class PEReviewService:
         review_map = {}
         if review_started:
             reviews = ProjectExecutionReview.objects.filter(
-                project=project, month=month, year=year, is_deleted=False
+                project=project, month=month, year=year
             )
             for r in reviews:
                 key = (str(r.outcome_id), str(r.sub_outcome_id) if r.sub_outcome_id else None)

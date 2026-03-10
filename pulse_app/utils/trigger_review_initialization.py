@@ -190,9 +190,9 @@ def _init_devops_reviews(project, org_id, month, year, reviewer):
 # ─────────────────────────────────────────────────────────────────────────────
 
 REVIEW_TYPE_MAP = {
-    "tech":              ("tech_execution_reviewer",    _init_tech_reviews),
-    "project_execution": ("project_execution_reviewer", _init_project_reviews),
-    "devops":            ("devops_reviewer",             _init_devops_reviews),
+    "tech":              ("tech_execution",    _init_tech_reviews),
+    "project_execution": ("project_execution", _init_project_reviews),
+    "devops":            ("devops",            _init_devops_reviews),
 }
 
 
