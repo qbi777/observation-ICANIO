@@ -11,6 +11,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 
 from pulse_app.constants.project.project_codes import ProjectCodes
+from pulse_app.constants.project.pe_codes import PECodes
 from pulse_app.model.project_execution_models import (
     ProjectExecutionCategory,
     ProjectExecutionOutcome,
@@ -23,8 +24,6 @@ from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
 
 logger = logging.getLogger(__name__)
-
-STATUS_CHOICES = ["yes", "no"]
 
 
 def _calc_pe_score(status, snapshot_weight_percentage):
@@ -68,29 +67,13 @@ def initialize_project_execution(project):
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _serialize_review(review):
-    return {
-        "id":               str(review.id),
-        "project_id":       str(review.project_id),
-        "category":         review.snapshot_category_name,
-        "outcome":          review.snapshot_outcome_name,
-        "sub_outcome":      review.snapshot_sub_outcome_name,
-        "weight_percentage": float(review.snapshot_weight_percentage) if review.snapshot_weight_percentage is not None else None,
-        "status":           review.status,
-        "score":            float(review.score),
-        "weighted_score":   float(review.weighted_score),
-        "comments":         review.comments,
-        "month":            review.month,
-        "year":             review.year,
-    }
-
-
 # ── Category ──────────────────────────────────────────────────────────────────
 
 class PECategoryService:
 
     @staticmethod
     def create(org_id, data: dict, user):
+        """data = PECategoryCreateSerializer.validated_data"""
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
 
@@ -109,6 +92,7 @@ class PECategoryService:
 
     @staticmethod
     def update(category_id, org_id, data: dict, user):
+        """data = PECategoryUpdateSerializer.validated_data"""
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
 
@@ -153,6 +137,7 @@ class PEOutcomeService:
 
     @staticmethod
     def create(org_id, data: dict, user):
+        """data = PEOutcomeCreateSerializer.validated_data"""
         category_id       = data["category"]
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
@@ -171,6 +156,7 @@ class PEOutcomeService:
 
     @staticmethod
     def update(outcome_id, data: dict, user):
+        """data = PEOutcomeUpdateSerializer.validated_data"""
         outcome                    = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
         outcome.name               = data["name"]
         outcome.weight_percentage  = data.get("weight_percentage")
@@ -199,6 +185,7 @@ class PESubOutcomeService:
 
     @staticmethod
     def create(org_id, data: dict, user):
+        """data = PESubOutcomeCreateSerializer.validated_data"""
         outcome_id        = data["outcome"]
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
@@ -217,6 +204,7 @@ class PESubOutcomeService:
 
     @staticmethod
     def update(sub_outcome_id, data: dict, user):
+        """data = PESubOutcomeUpdateSerializer.validated_data"""
         sub                    = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
         sub.name               = data["name"]
         sub.weight_percentage  = data.get("weight_percentage")
@@ -241,17 +229,13 @@ class PEReviewService:
 
     @staticmethod
     def upsert_review(project, org_id, data: dict, user):
+        """data = PEReviewCreateSerializer.validated_data"""
         outcome_id     = data["outcome"]
         sub_outcome_id = data.get("sub_outcome")
         status         = data["status"]
         month          = data["month"]
         year           = int(data["year"])
         comments       = data.get("comments", "")
-
-        if status not in STATUS_CHOICES:
-            from pulse_app.constants.project.pe_codes import PECodes
-            from pulse_app.utils.exception_handler import AppException
-            raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
 
         outcome     = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
         sub_outcome = None
@@ -292,17 +276,13 @@ class PEReviewService:
             "PEReviewService.upsert project=%s outcome=%s status=%s score=%s",
             project.id, outcome_id, status, score,
         )
-        return _serialize_review(review)
+        return {"id": str(review.id), "score": float(review.score), "weighted_score": float(review.weighted_score)}
 
     @staticmethod
     def update_review(review_id, data: dict, user):
+        """data = PEReviewUpdateSerializer.validated_data"""
         review  = get_object_or_404(ProjectExecutionReview, id=review_id)
         status  = data["status"]
-
-        if status not in STATUS_CHOICES:
-            from pulse_app.constants.project.pe_codes import PECodes
-            from pulse_app.utils.exception_handler import AppException
-            raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
 
         score, weighted_score = _calc_pe_score(status, review.snapshot_weight_percentage)
 
@@ -314,7 +294,7 @@ class PEReviewService:
         review.updated_by     = user
         review.save(update_fields=["status", "score", "weighted_score", "comments", "reviewer", "updated_by", "updated_at"])
         logger.info("PEReviewService.update_review id=%s status=%s score=%s", review_id, status, score)
-        return _serialize_review(review)
+        return {"id": str(review.id), "score": float(review.score), "weighted_score": float(review.weighted_score)}
 
     @staticmethod
     def get_execution_tree(project, org_id, month, year):
