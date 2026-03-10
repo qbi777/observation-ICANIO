@@ -7,6 +7,8 @@ from pulse_app.model.user import User
 from pulse_app.model.role import Role
 from pulse_app.model.organisation import Organisation
 
+from pulse_app.service.organisation_service import validate_org
+
 logger = logging.getLogger(__name__)
 
 
@@ -31,6 +33,7 @@ class UserSeedService:
 
     @classmethod
     def get_admin_user(cls, organization_id):
+        validate_org(organization_id)
         """
         Get an admin user for the given organization to set as reporting_to
 
@@ -71,6 +74,7 @@ class UserSeedService:
 
     @classmethod
     def seed_delivery_managers(cls, organization_id=None):
+        validate_org(organization_id)
         """
         Seed Delivery Manager users from delivery_manager.csv
 

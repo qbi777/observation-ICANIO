@@ -1,4 +1,70 @@
 {
+  "USER-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "User created successfully",
+    "description": "User profile created with provided sections."
+  },
+  "USER-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "User fetched successfully",
+    "description": "Full user profile retrieved."
+  },
+  "USER-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "User updated successfully",
+    "description": "User profile updated with provided sections."
+  },
+  "USER-004": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "User deleted successfully",
+    "description": "User has been deactivated."
+  },
+  "USER-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Users listed successfully",
+    "description": "Paginated user list returned."
+  },
+  "USER-006": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Seed completed successfully",
+    "description": "Users seeded from source data."
+  },
+  "USER-400": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid user data",
+    "description": "Validation failed on one or more sections."
+  },
+  "USER-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "User not found",
+    "description": "No user found for the given ID."
+  },
+  "USER-500": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Failed to process user",
+    "description": "An unexpected server error occurred."
+  },
+  "USER-DROPDOWN-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Data fetched successfully",
+    "description": "Dropdown list returned successfully"
+  },
+  "PROJECT-DROPDOWN-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Data fetched successfully",
+    "description": "Project dropdown list returned successfully"
+  },
   "DEGREE-001": {
     "httpStatus": 200,
     "type": "SUCCESS",
@@ -40,5 +106,108 @@
     "type": "ERROR",
     "message": "Failed to save education profile",
     "description": "An unexpected error occurred while saving the education profile."
+  },
+  "EDU-004": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Education profile fetched successfully",
+    "description": "Education records retrieved."
+  },
+  "EDU-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Education record updated successfully",
+    "description": "Education entry was updated."
+  },
+  "EDU-006": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Education record deleted successfully",
+    "description": "Education entry was removed."
+  },
+  "EDU-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Education record not found",
+    "description": "No education record found for given ID."
+  },
+  "SKILL-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Skill profile saved successfully",
+    "description": "The skill and experience details were saved successfully."
+  },
+  "SKILL-002": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid skill data",
+    "description": "The provided skill information is invalid or incomplete."
+  },
+  "SKILL-003": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Failed to save skill profile",
+    "description": "An unexpected error occurred while saving the skill profile."
+  },
+  "SKILL-004": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Skill profile fetched successfully",
+    "description": "The skill profile was retrieved successfully."
+  },
+  "SKILL-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Certification deleted successfully",
+    "description": "The certification record was removed."
+  },
+  "SKILL-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Skill profile not found",
+    "description": "No skill profile found for the given user."
+  },
+  "PP-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Personal profile created successfully",
+    "description": "User and personal profile were created."
+  },
+  "PP-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Personal profile fetched successfully",
+    "description": "User personal profile retrieved."
+  },
+  "PP-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Personal profile updated successfully",
+    "description": "User personal profile was updated."
+  },
+  "PP-400": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid personal profile data",
+    "description": "Validation failed on personal profile fields."
+  },
+  "PP-404": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Personal profile not found",
+    "description": "No profile found for the given user."
+  },
+  "PP-500": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Failed to process personal profile",
+    "description": "Unexpected server error."
+  },
+
+  "DROPDOWN-001": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Data fetched successfully",
+    "description": "Dropdown list returned successfully"
   }
 }

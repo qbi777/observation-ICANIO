@@ -1,375 +1,255 @@
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework import status
-from django.shortcuts import get_object_or_404
-from pulse_app.model.department import Department
-from pulse_app.model.organisation import Organisation
-from pulse_app.model.user import User
+"""
+pulse_app/controller/user_controller.py
 
-from django.db.models import Q, Sum, FloatField,Value
-from django.db.models.functions import Coalesce
-from math import ceil
-from pulse_app.model.experience_profile import ExperienceProfile
-
-from pulse_app.model.university import University
-from pulse_app.serializers.user_serializer import UniversityDropdownSerializer
-
-from pulse_app.serializers.user_serializer import DepartmentDesignationSerializer, PersonalProfileCreateSerializer, ReportingToDropdownSerializer
-from pulse_app.model.degree import Degree
-from pulse_app.serializers.user_serializer import DegreeDropdownSerializer
-from django.conf import settings
-import json
-import os
-from django.db import transaction
-from pulse_app.model.educational_profile import (
-    EducationProfileSchool,
-    EducationalProfileCollege
-)
-from pulse_app.serializers.user_serializer import EducationProfileSerializer, VerifyActivationSerializer, SetPasswordSerializer
-from pulse_app.utils.exception_handler import success_response, error_response
-from pulse_app.model.user import User
-from pulse_app.services.user_service import verify_activation
-from pulse_app.services.user_service import set_password
-from rest_framework.permissions import AllowAny
-from pulse_app.services.user_service import invite_user
+Thin HTTP layer for user endpoints.
+All business/DB logic lives in the service layer.
+AppException raised in services is caught by custom_exception_handler.
+"""
 import logging
+
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+
+from pulse_app.serializers.user_serializer import (
+    UnifiedUserSerializer,
+    ReportingToDropdownSerializer,
+    VerifyActivationSerializer,
+    SetPasswordSerializer,
+)
+from pulse_app.serializers.user_request_serializers import (
+    ListUsersRequestSerializer,
+    SeedRequestSerializer,
+)
+from pulse_app.service.user_service import invite_user, verify_activation, set_password
+from pulse_app.service.user_profile_service import UserProfileService
+from pulse_app.service.user_seed_service import UserSeedService
+from pulse_app.service.employee_seed_service import EmployeeSeedService
+from pulse_app.service.unified_user_service import UnifiedUserService
+from pulse_app.utils.verification import verify_secret_key
+from pulse_app.utils.exception_handler import (
+    AppException,
+    success_response,
+    validation_error_response,
+)
+from pulse_app.constants.user_codes import UserCodes
+from pulse_app.constants.auth_codes import AuthCodes
+
 logger = logging.getLogger(__name__)
-############# USER PERSONAL PROFILE ##############
 
+
+# ── User CRUD ─────────────────────────────────────────────────────────────────
+
+@extend_schema(
+    summary="Create User",
+    description=(
+        "Create a user with any combination of sections (personal, education, skill). "
+        "personal.email is required. Each section is optional — send only what you have."
+    ),
+    request=UnifiedUserSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def create_personal_profile(request, org_id):
+def create_user(request, org_id):
+    """Validate body → UnifiedUserService.create_user → return response."""
+    serializer = UnifiedUserSerializer(data=request.data, context={"request": request})
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
 
-    serializer = PersonalProfileCreateSerializer(
-        data=request.data,
-        context={
-            "request": request,
-            "org_id": org_id
-        }
+    logger.info("create_user called org=%s by user=%s", org_id, request.user.id)
+    data = UnifiedUserService.create_user(org_id, serializer.validated_data, request.user)
+    return success_response(UserCodes.Success.USER_CREATED_SUCCESSFULLY, data)
+
+
+@extend_schema(
+    summary="Get User",
+    description="Fetch full user profile — personal + education + skill in one response.",
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_user(request, org_id, user_id):
+    """Delegate to UnifiedUserService.get_user — raises AppException if not found."""
+    logger.info("get_user called user_id=%s org=%s", user_id, org_id)
+    data = UnifiedUserService.get_user(org_id, user_id)
+    return success_response(UserCodes.Success.USER_FETCHED_SUCCESSFULLY, data)
+
+
+@extend_schema(
+    summary="Update User",
+    description="Update all sections. Send only the sections you want to update.",
+    request=UnifiedUserSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["PUT"])
+@permission_classes([IsAuthenticated])
+def update_user(request, org_id, user_id):
+    """Validate body → UnifiedUserService.update_user → return response."""
+    serializer = UnifiedUserSerializer(
+        data=request.data, context={"request": request, "user_id": user_id}
     )
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
 
-    if serializer.is_valid():
-        organisation = get_object_or_404(
-            Organisation,
-            id=org_id,
-            is_deleted=False,
-            is_active=True
-        )
+    logger.info("update_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
+    data = UnifiedUserService.update_user(org_id, user_id, serializer.validated_data, request.user)
+    return success_response(UserCodes.Success.USER_UPDATED_SUCCESSFULLY, data)
 
-        user, profile = serializer.save()
-        invite_user(user, organisation.name)
-        return Response(
-            {
-                "success": True,
-                "message": "Personal profile created successfully",
-                "data": {
-                    "user_id": str(user.id),
-                    "profile_id": str(profile.id),
-                    "name": f"{user.first_name} {user.last_name}",
-                    "email": user.email
-                }
-            },
-            status=status.HTTP_201_CREATED
-        )
 
-    return Response(
-        {
-            "success": False,
-            "message": serializer.errors
-        },
-        status=status.HTTP_400_BAD_REQUEST
-    )
-@api_view(['GET'])
+@extend_schema(
+    summary="Delete User",
+    description="Soft-delete a user by setting is_deleted=True.",
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
+@api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
-def dept_desig(request, org_id):
+def delete_user(request, org_id, user_id):
+    """Delegate to UnifiedUserService.delete_user — raises AppException if not found."""
+    logger.info("delete_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
+    data = UnifiedUserService.delete_user(org_id, user_id, request.user)
+    return success_response(UserCodes.Success.USER_DELETED_SUCCESSFULLY, data)
 
-        # Validate organisation
-        organisation = get_object_or_404(Organisation, id=org_id)
 
-        # Fetch departments under organisation
-        departments = Department.objects.filter(
-            organization=organisation,
-            is_deleted=False
-        ).order_by("name")
+# ── List Users ────────────────────────────────────────────────────────────────
 
-        serializer = DepartmentDesignationSerializer(
-            departments,
-            many=True,
-            context={"org_id": org_id}
-        )
-
-        return Response(
-            {
-                "success": True,
-                "message": "Dept with designations fetched successfully",
-                "data": serializer.data
-            },
-            status=status.HTTP_200_OK
-        )
-        
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def reporting_to(request, org_id):
-
-        # Validate organisation
-        organisation = get_object_or_404(Organisation, id=org_id)
-
-        # Fetch users allowed for reporting
-        users = User.objects.filter(
-            organization=organisation,
-            reporting_allowed=True,
-            is_deleted=False,
-            is_active=True
-        ).order_by("first_name")
-
-        serializer = ReportingToDropdownSerializer(users, many=True)
-
-        return Response(
-            {
-                "success": True,
-                "message": "Reporting users fetched successfully",
-                "data": serializer.data
-            },
-            status=status.HTTP_200_OK
-        )
- 
- ############## Educational Profile #############
- 
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def university_dropdown(request):
-
-    try:
-        universities = University.objects.all().values("id", "name")
-
-        msg = settings.SUCCESS_MESSAGES["UNIV-001"]
-
-        return Response(
-            {
-                "success": True,
-                "message": msg["message"],
-                "data": universities
-            },
-            status=msg["httpStatus"]
-        )
-
-    except Exception as e:
-        logger.exception("Error in university_dropdown API")
-        raise e
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def degree_dropdown(request):
-    try:
-        degrees = Degree.objects.all().values("id", "name")
-
-        msg = settings.SUCCESS_MESSAGES["DEGREE-001"]
-
-        return Response(
-            {
-                "success": True,
-                "message": msg["message"],
-                "data": degrees
-            },
-            status=msg["httpStatus"]
-        )
-    except Exception as e:
-        logger.exception("Error in degree_dropdown API")
-        raise e
-
+@extend_schema(
+    summary="List Users",
+    description="Paginated list of users in an organisation with optional filters.",
+    request=ListUsersRequestSerializer,
+    tags=["User"],
+    parameters=[
+        OpenApiParameter("org_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
+    ],
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def create_education_profile(request, org_id):
-    try:
-        serializer = EducationProfileSerializer(data=request.data)
+def list_users(request, org_id):
+    serializer = ListUsersRequestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
 
-        if not serializer.is_valid():
-            return error_response("EDU-002", serializer.errors)
-
-        data = serializer.validated_data
-        user_id = request.data.get("user_id")
-        try:
-            profile_user = User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            return error_response("EDU-002", "Invalid user_id")
-
-        school_ids = []
-        college_ids = []
-
-        with transaction.atomic():
-
-            # Save Schools
-            for school in data["schools"]:
-                obj = EducationProfileSchool.objects.create(
-                    user = User.objects.get(id=user_id),
-                    school_name=school["school_name"],
-                    passing_year=school["passing_year"],
-                    marks=school["marks"],
-                    percentage=school["percentage"],
-                    created_by=request.user,
-                    updated_by=request.user
-                )
-                school_ids.append(str(obj.id))
-
-            # Save Colleges
-            for college in data["colleges"]:
-                obj = EducationalProfileCollege.objects.create(
-                    user = User.objects.get(id=user_id),
-                    college_name=college["college_name"],
-
-                    university_id=college.get("university_id"),
-                    custom_university_name=college.get("custom_university_name"),
-
-                    degree_id=college.get("degree_id"),
-                    custom_degree_name=college.get("custom_degree_name"),
-
-                    passing_year=college["passing_year"],
-                    marks=college.get("marks"),
-                    percentage=college["percentage"],
-
-                    created_by=request.user,
-                    updated_by=request.user
-                )
-                college_ids.append(str(obj.id))
-
-        return success_response(
-            "EDU-001",
-            {
-                "user": {
-                        "id": str(profile_user.id),
-                        "name": profile_user.first_name + " " + profile_user.last_name
-                    },
-            }
-        )
-
-    except Exception as e:
-        logger.exception("Error in creating educational_profile API")
-        return error_response("EDU-003", str(e))
+    logger.info("list_users called org=%s", org_id)
+    result = UserProfileService.list_users(
+        org_id,
+        serializer.get_filter_params(),
+        serializer.validated_data["page_size"],
+        serializer.validated_data["page_number"],
+    )
+    return success_response(UserCodes.Success.USER_LIST_FETCHED_SUCCESSFULLY, data=result)
 
 
-############### Verify Activation API ########################
+# ── Auth — Activation / Set Password ─────────────────────────────────────────
 
+@extend_schema(
+    summary="Verify Activation",
+    description="Verify an account activation link. Returns activation status.",
+    request=VerifyActivationSerializer,
+    tags=["Auth"],
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def verify_activation_api(request):
-    
     serializer = VerifyActivationSerializer(data=request.data)
-
     if not serializer.is_valid():
-        return error_response("AUTH-001", serializer.errors)
+        return validation_error_response(serializer.errors)
 
+    logger.info("verify_activation_api called")
     data = verify_activation(
         serializer.validated_data["uid"],
-        serializer.validated_data["token"]
+        serializer.validated_data["token"],
     )
+    return success_response(AuthCodes.Success.ACTIVATION_VERIFIED_SUCCESSFULLY, data)
 
-    return success_response("AUTH-030", data)
 
-################# Set Password API ######################333
-
+@extend_schema(
+    summary="Set Password",
+    description="Set a new password for an activated account.",
+    request=SetPasswordSerializer,
+    tags=["Auth"],
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def set_password_api(request):
-    
     serializer = SetPasswordSerializer(data=request.data)
-
     if not serializer.is_valid():
-        return error_response("AUTH-001", serializer.errors)
+        return validation_error_response(serializer.errors)
 
+    logger.info("set_password_api called")
     set_password(
         serializer.validated_data["uid"],
         serializer.validated_data["password"],
-        serializer.validated_data["access_token"]
+        serializer.validated_data["access_token"],
     )
+    return success_response(AuthCodes.Success.PASSWORD_SET_SUCCESSFULLY)
 
-    return success_response("AUTH-033")
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def list_users(request, org_id):
+# ── Seed Endpoints ────────────────────────────────────────────────────────────
 
-    body = request.data
-    filter_data = body.get("filter", {})
+@extend_schema(
+    summary="Seed Delivery Managers",
+    description="Seed delivery manager users from CSV. Requires secret key.",
+    tags=["Seed"],
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def seed_delivery_managers(request):
+    is_valid, error_response_obj = verify_secret_key(request)
+    if not is_valid:
+        return error_response_obj
 
-    search = filter_data.get("search", "")
-    designation_id = filter_data.get("designation_id", "")
+    serializer = SeedRequestSerializer(data=request.data or {})
+    serializer.is_valid()
+    organization_id = serializer.validated_data.get("organization_id")
 
-    # Single slider experience value
-    experience = filter_data.get("experience")
+    logger.info("seed_delivery_managers started org=%s", organization_id or "default")
+    result = UserSeedService.seed_delivery_managers(organization_id=organization_id)
 
-    page_size = int(body.get("page_size", 10))
-    page_number = int(body.get("page_number", 1))
+    if result["success"]:
+        logger.info("seed_delivery_managers completed: %s", result)
+        return success_response(UserCodes.Success.USER_SEEDED_SUCCESSFULLY, data=result)
 
-    queryset = User.objects.filter(
-        organization_id=org_id,
-        is_deleted=False,
-        is_active=True
-    ).prefetch_related(
-        "personal_profile__designation"
-    )
+    logger.warning("seed_delivery_managers failed: %s", result)
+    raise AppException(UserCodes.Validation.USER_SERVER_ERROR)
 
-    # Search
-    if search:
-        queryset = queryset.filter(
-            Q(first_name__icontains=search) |
-            Q(last_name__icontains=search) |
-            Q(personal_profile__designation__name__icontains=search)
-        )
 
-    # Designation Filter
-    if designation_id:
-        queryset = queryset.filter(
-            personal_profile__designation_id=designation_id
-        )
+@extend_schema(
+    summary="Seed Employees",
+    description="Seed employee users from CSV. Requires secret key.",
+    tags=["Seed"],
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def seed_employees(request):
+    is_valid, error_response_obj = verify_secret_key(request)
+    if not is_valid:
+        return error_response_obj
 
-    # Experience Annotation (Float support)
-    queryset = queryset.annotate(
-        total_exp=Coalesce(
-            Sum("experiences__years_exp"),
-            Value(0),
-            output_field=FloatField()
-        )
-    )
+    serializer = SeedRequestSerializer(data=request.data or {})
+    serializer.is_valid()
+    organization_id = serializer.validated_data.get("organization_id")
 
-    # Exact Decimal Match
-    if experience is not None and experience != "":
-        queryset = queryset.filter(total_exp=float(experience))
+    logger.info("seed_employees started org=%s", organization_id or "default")
+    result = EmployeeSeedService.seed_employees(organization_id=organization_id)
 
-    queryset = queryset.distinct().order_by("-created_at")
+    if result["success"]:
+        logger.info("seed_employees completed: %s", result)
+        return success_response(UserCodes.Success.USER_SEEDED_SUCCESSFULLY, data=result)
 
-    total_records = queryset.count()
-    total_pages = ceil(total_records / page_size) if page_size else 1
-
-    start = (page_number - 1) * page_size
-    end = start + page_size
-    queryset = queryset[start:end]
-
-    data = []
-
-    for user in queryset:
-        profile = user.personal_profile.first()
-
-        data.append({
-            "id": str(user.id),
-            "name": f"{user.first_name} {user.last_name}",
-            "designation": (
-                profile.designation.name
-                if profile and profile.designation
-                else None
-            ),
-            "total_experience": user.total_exp
-        })
-
-    return Response(
-        {
-            "success": True,
-            "message": "Users fetched successfully" if total_records else "No users found",
-            "total_records": total_records,
-            "total_pages": total_pages,
-            "page": page_number,
-            "page_size": page_size,
-            "results": data
-        },
-        status=status.HTTP_200_OK
-    )
+    logger.warning("seed_employees failed: %s", result)
+    raise AppException(UserCodes.Validation.USER_SERVER_ERROR)

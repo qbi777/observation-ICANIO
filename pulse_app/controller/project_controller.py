@@ -1,289 +1,254 @@
-import json
-import os
+"""
+pulse_app/controller/project_controller.py
+"""
+import logging
+from datetime import datetime
 
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
-#from pulse_app.utils.error_handling import build_response
-from pulse_app.utils.exception_handler import AppException
-from pulse_app.utils.project_response import build_project_response
+from pulse_app.constants.project import ProjectCodes, TechCodes, PECodes, DevOpsCodes
+from pulse_app.utils.exception_handler import (
+    AppException,
+    success_response,
+    validation_error_response,
+)
 
-#from pulse_app.utils.message_loader import get_project_message
-
-from django.conf import settings
-from pulse_app.utils.error_handling import custom_api_exception_handler, build_response
-
-from pulse_app.serializers.project_create_serializer import ProjectCreateSerializer
-#from pulse_app.utils.error_handling import custom_api_exception_handler
-
-
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
-from rest_framework import status
-from pulse_app.model import Project
-from pulse_app.serializers.project_detail_serializer import ProjectDetailSerializer
-
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
-from rest_framework import status
-from pulse_app.model import Project
-from pulse_app.serializers.project_update_serializer import ProjectUpdateSerializer
-
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
-from rest_framework import status
-
-from pulse_app.model import Project
-from pulse_app.serializers.project_dropdown_serializer import ProjectDropdownSerializer
-
-try:
-    MESSAGES_PATH = os.path.join(
-        settings.BASE_DIR,
-        'pulse_app',
-        'message',
-        'project_messages.json'
-    )
-    with open(MESSAGES_PATH, 'r') as f:
-        PROJECT_MESSAGES = json.load(f)
-except Exception:
-    PROJECT_MESSAGES = {
-        "PROJECT_CREATED_SUCCESS": "Project created successfully.",
-        "PROJECT_CREATE_FAILED": "Failed to create project."
-    }
-# views/project_controller.py
 from django.db import transaction
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
-from pulse_app.serializers.project_create_serializer import ProjectCreateSerializer
-from pulse_app.utils.project_response import build_project_response  # assuming you have this
 
-@api_view(['POST'])
+from pulse_app.model import Project
+from pulse_app.model.project_execution_models import (
+    ProjectExecutionCategory,
+    ProjectExecutionOutcome,
+    ProjectExecutionSubOutcome,
+    ProjectExecutionReview,
+)
+from pulse_app.serializers.project_create_serializer import ProjectCreateSerializer
+from pulse_app.serializers.project_detail_serializer import ProjectDetailSerializer
+from pulse_app.serializers.project_update_serializer import ProjectUpdateSerializer
+from pulse_app.serializers.project_request_serializers import ListProjectsHubRequestSerializer
+from pulse_app.serializers.project_reviewer_serializer import ProjectReviewerSerializer
+from pulse_app.service.project_service import (
+    ProjectService,
+    ReviewerService,
+    ConsolidationService
+)
+from pulse_app.service.dropdown_service import (
+    get_project_dropdown_service,
+    get_org_project_dropdown_service,
+)
+from pulse_app.service.resource_allocation_service import ResourceAllocationService
+from pulse_app.utils.review_cycle_validator import validate_review_period
+from pulse_app.utils.exception_handler import AppException, success_response, validation_error_response
+
+
+logger = logging.getLogger(__name__)
+
+
+# ── Project CRUD ──────────────────────────────────────────────────────────────
+
+@extend_schema(summary="Create Project", request=ProjectCreateSerializer, tags=["Project"])
+@api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_project(request, org_id, client_id, user_id):
-
     serializer = ProjectCreateSerializer(
         data=request.data,
-        context={
-            "request": request,
-            "org_id": org_id,
-            "client_id": client_id,
-            "user_id": user_id
-        }
+        context={"request": request, "org_id": org_id, "client_id": client_id, "user_id": user_id},
+    )
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info("create_project org=%s client=%s user=%s", org_id, client_id, user_id)
+    with transaction.atomic():
+        project = serializer.save()
+    return success_response(
+        ProjectCodes.Success.PROJECT_CREATED_SUCCESSFULLY,
+        data={"projectId": str(project.id), "projectName": project.name},
     )
 
-    try:
-        with transaction.atomic():  # ensure atomic save
-            serializer.is_valid(raise_exception=True)
-            project = serializer.save()
 
-            # Optional: create tech execution
-            # create_tech_execution_for_project(project=project, user=request.user)
-            return build_project_response(
-                "PROJECT-001",  # must exist in your messages JSON
-                data={"projectId": str(project.id), "projectName": project.name}
-            )
-
-        print("PROJECT CREATED:", project.id, project.name)
-        return build_project_response(
-            "PROJECT-VALIDATION-ERROR",
-            errors=e.detail if hasattr(e, "detail") else str(e)
-        )
-    except AppException as ae:
-        print("APP EXCEPTION:", ae.code)
-        return Response(
-            {
-                "success": False,
-                "code": ae.code,
-                "message": settings.ERROR_MESSAGES.get(ae.code, {}).get("message", "An error occurred"),
-                "data": {}
-             },status=status.HTTP_400_BAD_REQUEST
-        )
-
-    except Exception as e:
-        print("ERROR CREATING PROJECT:", str(e))
-        return build_project_response("PROJECT-ERROR", errors=str(e))
-
-@api_view(['GET'])
+@extend_schema(summary="Get Project Detail", tags=["Project"])
+@api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_project_detail(request, org_id, project_id):
-    """
-    Fetch project details for a specific project.
-    URL: /org/<org_id>/projects/<project_id>
-    """
-    try:
-        project = Project.objects.filter(
-            id=project_id,
-            organization_id=org_id,
-            is_deleted=False
-        ).first()
-
-        if not project:
-            return Response(
-                {"status": False, "message": "Project not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        serializer = ProjectDetailSerializer(project)
-        return Response(
-            {"status": True, "message": "Project fetched successfully", "data": serializer.data},
-            status=status.HTTP_200_OK
-        )
-
-    except Exception as e:
-        print("ERROR:", e)
-        return Response(
-            {"status": False, "message": "Something went wrong"},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    logger.info("get_project_detail project=%s org=%s", project_id, org_id)
+    project    = ProjectService.get_project_detail(project_id, org_id)
+    serializer = ProjectDetailSerializer(project)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=serializer.data)
 
 
-
-@api_view(['PUT'])
+@extend_schema(summary="Update Project", request=ProjectUpdateSerializer, tags=["Project"])
+@api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def update_project(request, org_id, client_id, user_id, project_id):
-    """
-    Update an existing project.
-    """
-    try:
-        project = Project.objects.select_related(
-            "project_type",
-            "project_status",
-            "delivery_manager"
-        ).prefetch_related(
-            "resource_requirements__designation",
-            "resource_requirements__currency"
-        ).filter(
-            id=project_id,
-            organization_id=org_id,
-            is_deleted=False
-        ).first()
+    project = ProjectService.get_project_detail(project_id, org_id)
+    serializer = ProjectUpdateSerializer(
+        instance=project,
+        data=request.data,
+        context={"org_id": org_id, "client_id": client_id, "user_id": user_id},
+    )
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
 
-        if not project:
-            return Response(
-                {"status": False, "message": "Project not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        serializer = ProjectUpdateSerializer(
-            instance=project,
-            data=request.data,
-            context={"org_id": org_id, "client_id": client_id, "user_id": user_id}
-        )
-
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-
-        return Response(
-            {"status": True, "message": "Project updated successfully", "data": {"projectId": str(project.id)}},
-            status=status.HTTP_200_OK
-        )
-
-    except Exception as e:
-        print("ERROR:", e)
-        return Response(
-            {"status": False, "message": "Something went wrong"},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
-    
-
-from pulse_app.service.dropdown_service import get_project_dropdown_service
-
-@api_view(["GET"])
-def get_project_dropdown(request, org_id, client_id):
-    """
-    Project dropdown API
-    """
-    data = get_project_dropdown_service(org_id, client_id)
-
-    return Response({
-        "status": True,
-        "message": "Project dropdown fetched successfully",
-        "data": data
-    }, status=200)
-
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.response import Response
-from rest_framework import status
-
-from pulse_app.model import Project
+    logger.info("update_project project=%s org=%s", project_id, org_id)
+    serializer.save()
+    return success_response(ProjectCodes.Success.PROJECT_UPDATED_SUCCESSFULLY, data={"projectId": str(project.id)})
 
 
-@api_view(['DELETE'])
+@extend_schema(summary="Delete Project", tags=["Project"])
+@api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_project(request, org_id, client_id, user_id, project_id):
-    """
-    Soft delete project by setting is_deleted = True
-    """
-
-    try:
-        project = Project.objects.filter(
-            id=project_id,
-            organization_id=org_id,
-            client_id=client_id,
-            is_deleted=False
-        ).first()
-
-        if not project:
-            return Response(
-                {"status": False, "message": "Project not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        project.is_deleted = True
-        project.updated_by_id = user_id
-        project.save(update_fields=["is_deleted", "updated_by"])
-
-        return Response(
-            {"status": True, "message": "Project deleted successfully"},
-            status=status.HTTP_200_OK
-        )
-
-    except Exception as exc:
-        print("PROJECT DELETE ERROR:", exc)
-        return Response(
-            {"status": False, "message": "Failed to delete project"},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    logger.info("delete_project project=%s org=%s by user=%s", project_id, org_id, user_id)
+    project = ProjectService.delete_project(project_id, org_id, client_id, user_id)
+    return success_response(ProjectCodes.Success.PROJECT_DELETED_SUCCESSFULLY, data={"projectId": str(project.id)})
 
 
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
-from rest_framework import status
+# ── Projects Hub & Dropdowns ──────────────────────────────────────────────────
 
-from pulse_app.model import Project
-from pulse_app.serializers.project_hub_serializer import ProjectHubSerializer
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.response import Response
-from pulse_app.service.project_service import get_projects_hub_service
-
-
+@extend_schema(summary="Projects Hub", request=ListProjectsHubRequestSerializer, tags=["Project"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def get_projects_hub(request, org_id):
+    serializer = ListProjectsHubRequestSerializer(data=request.data or {})
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
 
-    result = get_projects_hub_service(request, org_id)
-    return Response(result, status=200)
+    logger.info("get_projects_hub org=%s", org_id)
+    result = ProjectService.get_projects_hub(serializer.validated_data, org_id)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=result)
 
-from pulse_app.service.dropdown_service import get_org_project_dropdown_service
 
+@extend_schema(summary="Project Dropdown (by Client)", tags=["Dropdown"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_project_dropdown(request, org_id, client_id):
+    logger.info("get_project_dropdown org=%s client=%s", org_id, client_id)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=get_project_dropdown_service(org_id, client_id))
+
+
+@extend_schema(summary="Organisation Projects Dropdown", tags=["Dropdown"])
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_org_project_dropdown(request, org_id):
-    """
-    Project dropdown API
-    """
-    data = get_org_project_dropdown_service(org_id)
+    logger.info("get_org_project_dropdown org=%s", org_id)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=get_org_project_dropdown_service(org_id))
 
-    return Response({
-        "status": True,
-        "message": "Project dropdown fetched successfully",
-        "data": data
-    }, status=200)
 
+# ── Reviewer ──────────────────────────────────────────────────────────────────
+
+@extend_schema(summary="Add or Update Reviewer", tags=["Project"])
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def add_or_update_reviewer(request, project_id):
+    project = get_object_or_404(Project, id=project_id, is_deleted=False)
+    reviewer_obj, created = ReviewerService.upsert_reviewer(project, request.data)
+    code = ProjectCodes.Success.REVIEWER_CREATED_SUCCESSFULLY if created else ProjectCodes.Success.REVIEWER_UPDATED_SUCCESSFULLY
+    return success_response(code, data=ProjectReviewerSerializer(reviewer_obj).data)
+
+
+@extend_schema(summary="Get Reviewer", tags=["Project"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_add_reviewer(request, project_id):
+    project = get_object_or_404(Project, id=project_id)
+    logger.info("get_add_reviewer project=%s", project_id)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=ReviewerService.get_reviewer_data(project))
+
+
+# ── Resource Allocation ───────────────────────────────────────────────────────
+
+@extend_schema(summary="Get Resource Allocation Detail", tags=["Project"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_project_resource_allocation_detail(request, org_id, project_id):
+    logger.info("get_project_resource_allocation_detail project=%s org=%s", project_id, org_id)
+    overview = ResourceAllocationService.get_project_allocation_overview(
+        project_id=str(project_id), org_id=str(org_id)
+    )
+    if overview is None:
+        raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
+    is_fixed = overview.pop("is_fixed", False)
+    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=[] if is_fixed else overview)
+
+
+def _validate_allocations(allocations):
+    """Raise AppException if allocation payload is structurally invalid."""
+    if not allocations or not isinstance(allocations, list):
+        raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
+    for item in allocations:
+        if not item.get("designation_id"):
+            raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
+        users = item.get("users")
+        if not users or not isinstance(users, list):
+            raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
+        for user_item in users:
+            if not user_item.get("id"):
+                raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
+            for date_entry in user_item.get("allocated_dates") or []:
+                if not date_entry.get("start_date") or not date_entry.get("end_date"):
+                    raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
+
+
+@extend_schema(summary="Save Resource Allocation", tags=["Project"])
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def save_resource_allocation(request, org_id, project_id, user_id):
+    _validate_allocations(request.data.get("allocations"))
+    from pulse_app.model.user import User
+    performed_by = User.objects.filter(id=str(user_id), is_active=True, is_deleted=False).first()
+    logger.info("save_resource_allocation project=%s org=%s by user=%s", project_id, org_id, user_id)
+    result = ResourceAllocationService.save_bulk_allocation(
+        project_id=str(project_id), org_id=str(org_id),
+        allocations=request.data["allocations"], performed_by=performed_by,
+    )
+    return success_response(ProjectCodes.Success.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
+
+
+@extend_schema(summary="Extend Resource Allocation", tags=["Project"])
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def extend_resource_allocation(request, org_id, project_id, user_id):
+    extensions = request.data.get("extensions")
+    if not extensions or not isinstance(extensions, list):
+        raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
+    for item in extensions:
+        if not item.get("assignment_id") or not item.get("start_date") or not item.get("end_date"):
+            raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
+
+    from pulse_app.model.user import User
+    performed_by = User.objects.filter(id=str(user_id), is_active=True, is_deleted=False).first()
+    logger.info("extend_resource_allocation project=%s org=%s by user=%s", project_id, org_id, user_id)
+    result = ResourceAllocationService.extend_allocation(
+        project_id=str(project_id), org_id=str(org_id),
+        extensions=extensions, performed_by=performed_by,
+    )
+    return success_response(ProjectCodes.Success.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
+
+
+# ── Consolidation ─────────────────────────────────────────────────────────────
+
+@extend_schema(summary="Get Project Consolidation", tags=["Consolidation"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_project_consolidation(request, org_id, project_id):
+    project = get_object_or_404(Project, id=project_id, is_deleted=False)
+    month   = request.query_params.get("month", datetime.now().strftime("%B"))
+    logger.info("get_project_consolidation project=%s month=%s", project_id, month)
+    return success_response(
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
+        data=ConsolidationService.get_project_consolidation(project, org_id, month),
+    )
+
+
+@extend_schema(summary="Get Org Consolidation", tags=["Consolidation"])
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_org_consolidation(request, org_id):
+    month = request.query_params.get("month", datetime.now().strftime("%B"))
+    logger.info("get_org_consolidation org=%s month=%s", org_id, month)
+    return success_response(
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
+        data=ConsolidationService.get_org_consolidation(org_id, month),
+    )

@@ -1,5 +1,7 @@
 from rest_framework import serializers
 from pulse_app.model import Project, ProjectResourceRequirement
+from pulse_app.utils.exception_handler import AppException
+from pulse_app.constants.validation_codes import ValidationCodes
 
 class ProjectUpdateSerializer(serializers.Serializer):
 
@@ -16,6 +18,19 @@ class ProjectUpdateSerializer(serializers.Serializer):
 
     resources = serializers.ListField(child=serializers.DictField(), required=False)
 
+    def validate_project_name(self, value):
+        org_id = self.context.get("org_id")
+        project = self.instance
+
+        if Project.objects.filter(
+            name=value.strip(),
+            organization_id=org_id,
+            is_deleted=False
+        ).exclude(id=project.id).exists():
+            raise AppException(ValidationCodes.Input.NAME_ALREADY_EXISTS)
+
+        return value
+    
     def update(self, instance, validated_data):
         org_id = self.context["org_id"]
         client_id = self.context["client_id"]

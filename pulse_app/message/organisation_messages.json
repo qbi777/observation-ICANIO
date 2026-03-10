@@ -1,0 +1,56 @@
+{
+    "ORG-001": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Organisation fetched successfully",
+      "description": "Single organisation detail returned"
+    },
+    "ORG-002": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Organisations fetched successfully",
+      "description": "Paginated list of organisations returned"
+    },
+    "ORG-003": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Organisation updated successfully",
+      "description": "Organisation record updated"
+    },
+    "ORG-004": {
+      "httpStatus": 201,
+      "type": "SUCCESS",
+      "message": "Default organisation seeded successfully",
+      "description": "Organisation created from .env defaults"
+    },
+    "ORG-NOT-FOUND": {
+      "httpStatus": 404,
+      "type": "ERROR",
+      "message": "Organisation not found",
+      "description": "No active organisation exists for the given ID"
+    },
+    "ORG-VALIDATION": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Validation failed",
+      "description": "One or more organisation fields failed validation"
+    },
+    "ORG-DUPLICATE": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Organisation already exists",
+      "description": "An organisation with this name or email already exists"
+    },
+    "ORG-EMAIL-INVALID": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Invalid email address",
+      "description": "The contact_email field is not a valid email format"
+    },
+    "ORG-UPDATE-FAILED": {
+      "httpStatus": 500,
+      "type": "ERROR",
+      "message": "Failed to update organisation",
+      "description": "An unexpected error occurred while saving the organisation"
+    }
+  }

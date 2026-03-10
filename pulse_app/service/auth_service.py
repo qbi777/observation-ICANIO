@@ -1,0 +1,55 @@
+"""
+pulse_app/service/auth_service.py
+
+Authentication business logic.
+Returns plain dicts — never builds HTTP responses.
+Raises AppException on any business-rule failure.
+"""
+import logging
+
+from django.contrib.auth import authenticate, get_user_model
+
+from pulse_app.constants.auth_codes import AuthCodes
+from pulse_app.utils.exception_handler import AppException
+from pulse_app.utils.jwt_utils import JWTTokenUtils
+
+logger = logging.getLogger(__name__)
+User = get_user_model()
+
+
+class AuthService:
+
+    @staticmethod
+    def login(email: str, password: str, request) -> dict:
+        """
+        Validate credentials and return token payload.
+        Raises AppException on any failure — never returns an HTTP response.
+        """
+        logger.info("login attempt for email=%s", email)
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            logger.warning("login failed — user not found: %s", email)
+            raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
+
+        authenticated_user = authenticate(request, email=email, password=password)
+        if not authenticated_user:
+            logger.warning("login failed — invalid credentials: %s", email)
+            raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
+
+        if not authenticated_user.is_active:
+            logger.warning("login failed — account disabled: %s", email)
+            raise AppException(AuthCodes.Validation.ACCOUNT_DISABLED)
+
+        tokens = JWTTokenUtils.generate_tokens_for_user(authenticated_user)
+        logger.info("login success for email=%s", email)
+
+        return {
+            "user_id":         str(authenticated_user.id),
+            "organisation_id": str(authenticated_user.organization.id)
+                               if authenticated_user.organization else None,
+            "is_first_login":  authenticated_user.is_firstlogin,
+            "access_token":    tokens["access"],
+            "refresh_token":   tokens["refresh"],
+        }

@@ -1,14 +1,11 @@
 # pulse_app/controller/base_controller.py
-# REPLACE YOUR ENTIRE FILE WITH THIS — clean, no duplicates, correct imports
 
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
-from .auth_controller import login
-from .sso_controller import google_sso_login
-from .seed_controller import seed_master_data
-from pulse_app.controller.user_controller import list_users
-from .user_seed_controller import seed_delivery_managers
+from .auth_controller import login, google_sso_login
+from pulse_app.service.seed import seed_master_data
+from pulse_app.controller.user_controller import list_users, seed_delivery_managers, seed_employees
 
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
@@ -19,20 +16,29 @@ from .dropdown_controller import (
     get_project_status_dropdown,
     get_currency_dropdown,
     home,
+    dept_desig,
+    reporting_to,
+    university_dropdown,
+    degree_dropdown,
+    get_client_delivery_manager,
+    list_regions,
+    list_roles,
+    tech_lead,
+    devops_dropdown
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
-from .client_controller import create_client
-from .client_list_controller import list_clients
-from .client_view_controller import view_client
-from .client_update_controller import update_client
-from .client_delete_controller import delete_client
+from .client_controller import (
+    create_client,
+    list_clients,
+    view_client,
+    update_client,
+    delete_client,
+)
 
-# ── Region / Role ─────────────────────────────────────────────────────────────
-from .region_controller import list_regions
-from .role_controller import list_roles
 
 from pulse_app.controller.user_controller import verify_activation_api, set_password_api
+
 # ── Project ───────────────────────────────────────────────────────────────────
 from .project_controller import (
     create_project,
@@ -42,61 +48,19 @@ from .project_controller import (
     get_projects_hub,
     get_project_dropdown,
     get_org_project_dropdown,
-)
-from .employee_seed_controller import seed_employees
-# ── Resource Allocation ───────────────────────────────────────────────────────
-from .resource_allocation_controller import (
+    add_or_update_reviewer,
+    get_add_reviewer,
     get_project_resource_allocation_detail,
     save_resource_allocation,
     extend_resource_allocation,
+    get_project_consolidation,
+    get_org_consolidation,
 )
 
-# ── People Dropdowns ──────────────────────────────────────────────────────────
-from .tech_lead_controller import tech_lead
-from .devops_controller import devops_dropdown
-
-# ── Project Reviewer ──────────────────────────────────────────────────────────
-from .project_reviewer_controller import add_or_update_reviewer
-from .view_project_reviewer import get_add_reviewer
-
-# ── User / Profile ────────────────────────────────────────────────────────────
-from pulse_app.controller.user_controller import (
-    dept_desig,
-    reporting_to,
-    create_personal_profile,
-    university_dropdown,
-    degree_dropdown,
-    create_education_profile,
-)
-
-# ── Tech Weightage Dropdown ───────────────────────────────────────────────────
-from .tech_weightage_controller import (
-    list_tech_weightage,
-    create_tech_weightage,
-    update_tech_weightage,
-    delete_tech_weightage,
-)
-
-# ── Tech Execution — Master CRUD + GET ───────────────────────────────────────
-from .tech_execution_master_controller import (
-    create_tech_execution_master_category,
-    create_tech_execution_master_metric,
-    update_tech_execution_master_category,
-    update_tech_execution_master_metric,
-    delete_tech_execution_master_category,
-    delete_tech_execution_master_metric,
-    delete_tech_execution_project_review,
-    get_project_tech_execution,
-)
-
-# ── Tech Execution — Review POST (no review_id) + PUT (by review_id) ─────────
-from .tech_execution_project_review_controller import (
-    create_or_update_tech_execution_review,
-    update_tech_execution_project_review,
-)
-
-# ── Project Execution — Master CRUD ───────────────────────────────────────────
-from .get_project_execution import (
+from pulse_app.controller.project_execution_controller import (
+    get_project_execution,
+    create_or_update_project_execution_review,
+    update_project_execution_review,
     create_project_execution_category,
     update_project_execution_category,
     delete_project_execution_category,
@@ -108,191 +72,252 @@ from .get_project_execution import (
     delete_project_execution_sub_outcome,
 )
 
-# ── Project Execution — GET + Review POST/PUT ─────────────────────────────────
-from .get_project_execution import get_project_execution
-from .get_project_execution import (
-    create_or_update_project_execution_review,
-    update_project_execution_review,
+# ── Tech Weightage ────────────────────────────────────────────────────────────
+from .tech_weightage_controller import (
+    list_tech_weightage,
+    create_tech_weightage,
+    update_tech_weightage,
+    delete_tech_weightage,
 )
 
-# ── DevOps — Master CRUD ──────────────────────────────────────────────────────
-from .get_devops_execution import (
+# ── Tech Execution ────────────────────────────────────────────────────────────
+from .tech_execution_controller import (
+    create_tech_execution_master_category,
+    create_tech_execution_master_metric,
+    update_tech_execution_master_category,
+    update_tech_execution_master_metric,
+    delete_tech_execution_master_category,
+    delete_tech_execution_master_metric,
+    delete_tech_execution_project_review,
+    get_project_tech_execution,
+    create_or_update_tech_execution_review,
+    update_tech_execution_project_review,
+)
+
+# ── DevOps ────────────────────────────────────────────────────────────────────
+from .devops_controller import (
+    devops_dropdown,
+    get_devops_execution,
     create_devops_checklist,
     update_devops_checklist,
     delete_devops_checklist,
     delete_devops_review,
-)
-
-# ── DevOps — GET + Review POST/PUT ────────────────────────────────────────────
-from .get_devops_execution import get_devops_execution
-from .get_devops_execution import (
     create_or_update_devops_execution_review,
     update_devops_execution_review,
+    migrate_devops_audit_items,
 )
 
-# ── Sync ──────────────────────────────────────────────────────────────────────
-from pulse_app.controller.sync_tech_execution import sync_tech_execution
-from pulse_app.controller.sync_project_execution import sync_project_execution
-from pulse_app.controller.sync_devops_execution import sync_devops_execution
+# ── Seed / Sync / Admin ───────────────────────────────────────────────────────
+from pulse_app.service.seed import (
+    sync_tech_execution,
+    sync_project_execution,
+    sync_devops_execution,
+    clear_master_data,
+    clear_review_data,
+)
 
-# ── Admin Clear + Migrate ─────────────────────────────────────────────────────
-from pulse_app.controller.sync_master_delete import clear_master_data, clear_review_data
-from pulse_app.controller.get_devops_execution import migrate_devops_audit_items
+# ── Organisation ──────────────────────────────────────────────────────────────
+from .organisation_controller import (
+    get_organisation,
+    update_organisation,
+    list_organisations,
+)
 
-# ── Consolidation ─────────────────────────────────────────────────────────────
-from pulse_app.controller.get_consolidation import get_project_consolidation, get_org_consolidation
+# ── User CRUD ─────────────────────────────────────────────────────────────────
+from pulse_app.controller.user_controller import create_user, get_user, update_user, delete_user
 
 
 # =============================================================================
-# URL PATTERNS — one clean list, no duplicates
+# URL PATTERNS
+# REST principle: URLs identify resources. HTTP method expresses the action.
+# No verbs (create / update / delete / get / list / view) in URL segments.
 # =============================================================================
 urlpatterns = [
 
     # ── Seed & Home ───────────────────────────────────────────────────────────
-    path("seed/master-data",       seed_master_data,       name="seed_master_data"),
-    path("seed/delivery-managers", seed_delivery_managers, name="seed_delivery_managers"),
+    path("seed/master-data",       seed_master_data,       name="seed-master-data"),
+    path("seed/delivery-managers", seed_delivery_managers, name="seed-delivery-managers"),
     path("seed/employees",         seed_employees,         name="seed-employees"),
     path("home/",                  home,                   name="home"),
 
     # ── Auth ──────────────────────────────────────────────────────────────────
-    path("auth/login", login, name="login"),
-    path("auth/sso/google", google_sso_login, name="google-sso-login"),
+    path("auth/login",              login,                 name="auth-login"),
+    path("auth/sso/google",         google_sso_login,      name="auth-sso-google"),
+    path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
+    path("auth/password",           set_password_api,      name="auth-password"),
 
-
+    # ── Organisation ──────────────────────────────────────────────────────────
+    # GET    → get_organisation
+    # PUT    → update_organisation
+    path("organisations",                                  list_organisations,  name="org-list"),
+    path("org/<uuid:org_id>",                              get_organisation,    name="org-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>",         update_organisation, name="org-user-update"),
 
     # ── Dropdowns ─────────────────────────────────────────────────────────────
-    path("org/<uuid:org_id>/project-types/dropdown",     get_project_type_dropdown,     name="project-type-dropdown"),
-    path("org/<uuid:org_id>/client/dropdown",            get_client_dropdown,           name="client-dropdown"),
-    path("org/<uuid:org_id>/delivery-managers/dropdown", get_delivery_manager_dropdown, name="delivery-manager-dropdown"),
-    path("designations/dropdown",                        get_designation_dropdown,      name="designation-dropdown"),
-    path("project-status/dropdown",                      get_project_status_dropdown,   name="project-status-dropdown"),
-    path("currencies/dropdown",                          get_currency_dropdown,         name="currency-dropdown"),
+    path("org/<uuid:org_id>/project-types/dropdown",      get_project_type_dropdown,     name="project-type-dropdown"),
+    path("org/<uuid:org_id>/clients/dropdown",            get_client_dropdown,           name="client-dropdown"),
+    path("org/<uuid:org_id>/delivery-managers/dropdown",  get_delivery_manager_dropdown, name="delivery-manager-dropdown"),
+    path("designations/dropdown",                         get_designation_dropdown,      name="designation-dropdown"),
+    path("project-statuses/dropdown",                     get_project_status_dropdown,   name="project-status-dropdown"),
+    path("currencies/dropdown",                           get_currency_dropdown,         name="currency-dropdown"),
+    path("regions/dropdown",                              list_regions,                  name="region-dropdown"),
+    path("roles/dropdown",                                list_roles,                    name="role-dropdown"),
+    path("universities/dropdown",                         university_dropdown,           name="university-dropdown"),
+    path("degrees/dropdown",                              degree_dropdown,               name="degree-dropdown"),
+    path("org/<uuid:org_id>/departments-designations/dropdown", dept_desig,             name="dept-desig-dropdown"),
+    path("org/<uuid:org_id>/reporting-to/dropdown",             reporting_to,           name="reporting-to-dropdown"),
+    path("org/<uuid:org_id>/tech-leads/dropdown",               tech_lead,              name="tech-lead-dropdown"),
+    path("org/<uuid:org_id>/devops-members/dropdown",           devops_dropdown,        name="devops-dropdown"),
 
     # ── Client ────────────────────────────────────────────────────────────────
-    path("clients",                                                             create_client, name="client-create"),
-    path("org/<uuid:org_id>/clients",                                           list_clients,  name="client-list"),
-    path("clients/<uuid:client_id>/view",                                       view_client,   name="client-view"),
-    path("org/<uuid:org_id>/client/<uuid:client_id>/user/<uuid:user_id>/update", update_client, name="client-update"),
-    path("clients/<uuid:client_id>/delete",                                     delete_client, name="client-delete"),
+    # POST   /clients                → create_client
+    # POST   /org/:id/clients        → list_clients  (POST because of filter body)
+    # GET    /clients/:id            → view_client
+    # PUT    /org/:id/clients/:id/users/:id  → update_client
+    # DELETE /clients/:id            → delete_client
+    path("clients",                                                                    create_client, name="client-create"),
+    path("org/<uuid:org_id>/clients",                                                  list_clients,  name="client-list"),
+    path("clients/<uuid:client_id>",                                                   view_client,   name="client-detail"),
+    path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>",            update_client, name="client-update"),
+    path("client/<uuid:client_id>",                                                   delete_client, name="client-delete"),
 
-    # ── Region / Role ─────────────────────────────────────────────────────────
-    path("regions/dropdown", list_regions, name="region-list"),
-    path("roles/dropdown",   list_roles,   name="role-list"),
-    path("users/list/<uuid:org_id>", list_users, name="list_users"),
+
+    # ── Users ─────────────────────────────────────────────────────────────────
+    # POST   /org/:id/users          → create_user
+    # GET    /org/:id/users/:id      → get_user
+    # PUT    /org/:id/users/:id      → update_user
+    # DELETE /org/:id/users/:id      → delete_user
+    # GET    /users/:org_id          → list_users
+    path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
+    path("org/<uuid:org_id>/users-g/<uuid:user_id>",   get_user,     name="user-detail"),
+    path("org/<uuid:org_id>/users-u/<uuid:user_id>",   update_user,  name="user-update"),
+    path("org/<uuid:org_id>/users-d/<uuid:user_id>",   delete_user,  name="user-delete"),
+    path("users/<uuid:org_id>",                      list_users,   name="user-list"),
+
     # ── Project ───────────────────────────────────────────────────────────────
-    path("org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects",                                  create_project,           name="project-create"),
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/detail",                                                       get_project_detail,        name="project-detail"),
-    path("org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>/update",          update_project,            name="project-update"),
-    path("org/<uuid:org_id>/client/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>/delete",          delete_project,            name="project-delete"),
-    path("org/<uuid:org_id>/client/<uuid:client_id>/projects/dropdown",                                               get_project_dropdown,      name="project-dropdown"),
-    path("org/<uuid:org_id>/projectsHub",                                                                             get_projects_hub,          name="projects-hub"),
-    path("org/<uuid:org_id>/projects",                                                                                get_org_project_dropdown,  name="organisation-project-dropdown"),
-
-    # ── Resource Allocation ───────────────────────────────────────────────────
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocation",                              get_project_resource_allocation_detail, name="project-resource-allocation-detail"),
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation",         save_resource_allocation,               name="save-resource-allocation"),
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocation/extend",  extend_resource_allocation,             name="extend-resource-allocation"),
-
-    # ── People Dropdowns ──────────────────────────────────────────────────────
-    path("org/<uuid:org_id>/tech-lead/dropdown", tech_lead,        name="tech-lead-dropdown"),
-    path("org/<uuid:org_id>/devops/dropdown",    devops_dropdown,  name="devops-dropdown"),
+    # POST   /org/:id/clients/:id/users/:id/projects          → create_project
+    # GET    /org/:id/projects/:id                            → get_project_detail
+    # PUT    /org/:id/clients/:id/users/:id/projects/:id      → update_project
+    # DELETE /org/:id/clients/:id/users/:id/projects/:id      → delete_project
+    # GET    /org/:id/clients/:id/projects/dropdown           → get_project_dropdown
+    # POST   /org/:id/projects/hub                            → get_projects_hub
+    # GET    /org/:id/projects                                → get_org_project_dropdown
+    # GET   /org/:id/client/:id/delivery-manager              → get_client_delivery_manager
+    path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects",                              create_project,          name="project-create"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>",                                                           get_project_detail,       name="project-detail"),
+    path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>",             update_project,          name="project-update"),
+    path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/project/<uuid:project_id>",             delete_project,          name="project-delete"),
+    path("org/<uuid:org_id>/clients/<uuid:client_id>/projects/dropdown",                                           get_project_dropdown,    name="project-dropdown"),
+    path("org/<uuid:org_id>/projects/hub",                                                                         get_projects_hub,        name="projects-hub"),
+    path("org/<uuid:org_id>/projects",                                                                             get_org_project_dropdown,name="org-projects"),
+    path("org/<uuid:org_id>/client/<uuid:client_id>/delivery-manager", get_client_delivery_manager, name="client-delivery-manager"),
 
     # ── Project Reviewer ──────────────────────────────────────────────────────
-    path("project/<uuid:project_id>/add-reviewer",       add_or_update_reviewer, name="add-reviewer"),
-    path("project/<uuid:project_id>/view-add-reviewer",  get_add_reviewer,       name="get_add_reviewer"),
+    # POST   /projects/:id/reviewer  → add_or_update_reviewer
+    # GET    /projects/:id/reviewer  → get_add_reviewer
+    path("projects/<uuid:project_id>/reviewer",  add_or_update_reviewer, name="project-reviewer"),
+    path("projects/<uuid:project_id>/reviewers",  get_add_reviewer,       name="project-reviewer-detail"),
 
-    # ── User / Profile ────────────────────────────────────────────────────────
-    path("org/<uuid:org_id>/departments-designations/dropdown", dept_desig,               name="departments_designations_dropdown"),
-    path("org/<uuid:org_id>/reporting-to/dropdown",             reporting_to,             name="reporting_to_dropdown"),
-    path("org/<uuid:org_id>/personal-profile",                  create_personal_profile,  name="create_personal_profile"),
-    path("universities/dropdown",                               university_dropdown,      name="university-dropdown"),
-    path("degrees/dropdown",                                    degree_dropdown,          name="degree-dropdown"),
-    path("org/<org_id>/educational-profile",                    create_education_profile, name="educational_profile"),
+    # ── Resource Allocation ───────────────────────────────────────────────────
+    # GET    /org/:id/projects/:id/resource-allocations                → detail
+    # POST   /org/:id/projects/:id/users/:id/resource-allocations      → save (bulk)
+    # PATCH  /org/:id/projects/:id/users/:id/resource-allocations      → extend
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocations",                             get_project_resource_allocation_detail, name="resource-allocation-detail"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        save_resource_allocation,               name="resource-allocation-save"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        extend_resource_allocation,             name="resource-allocation-extend"),
 
-    # ── Tech Weightage Dropdown ───────────────────────────────────────────────
-    path("org/<uuid:org_id>/tech-weightage",                                                  list_tech_weightage,   name="list-tech-weightage"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage",                             create_tech_weightage, name="create-tech-weightage"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>",         update_tech_weightage, name="update-tech-weightage"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>/delete",  delete_tech_weightage, name="delete-tech-weightage"),
+    # ── Tech Weightage ────────────────────────────────────────────────────────
+    # GET    /org/:id/tech-weightage                          → list
+    # POST   /org/:id/users/:id/tech-weightage                → create
+    # PUT    /org/:id/users/:id/tech-weightage/:id            → update
+    # DELETE /org/:id/users/:id/tech-weightage/:id            → delete
+    path("org/<uuid:org_id>/tech-weightage",                                                 list_tech_weightage,   name="tech-weightage-list"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage",                            create_tech_weightage, name="tech-weightage-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>",        update_tech_weightage, name="tech-weightage-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>",        delete_tech_weightage, name="tech-weightage-delete"),
 
-    # ── Tech Execution — Master CRUD ──────────────────────────────────────────
-    path("org/<uuid:org_id>/users/<uuid:user_id>/create-tech-execution-master-category",                     create_tech_execution_master_category, name="create-tech-execution-master-category"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/create-tech-execution-master-metric",                       create_tech_execution_master_metric,   name="create-tech-execution-master-metric"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-category/<uuid:category_id>",         update_tech_execution_master_category, name="update-tech-execution-master-category"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-metric/<uuid:metric_id>",             update_tech_execution_master_metric,   name="update-tech-execution-master-metric"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-category/<uuid:category_id>/delete",  delete_tech_execution_master_category, name="delete-tech-execution-master-category"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-master-metric/<uuid:metric_id>/delete",      delete_tech_execution_master_metric,   name="delete-tech-execution-master-metric"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>/delete",     delete_tech_execution_project_review,  name="delete-tech-execution-project-review"),
+    # ── Tech Execution — Master ───────────────────────────────────────────────
+    # POST   .../tech-execution/categories               → create category
+    # PUT    .../tech-execution/categories/:id           → update category
+    # DELETE .../tech-execution/categories/:id           → delete category
+    # POST   .../tech-execution/metrics                  → create metric
+    # PUT    .../tech-execution/metrics/:id              → update metric
+    # DELETE .../tech-execution/metrics/:id              → delete metric
+    # DELETE .../tech-execution/reviews/:id              → delete review
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categories",                         create_tech_execution_master_category, name="tech-execution-category-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categories/<uuid:category_id>",      update_tech_execution_master_category, name="tech-execution-category-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categorie/<uuid:category_id>",      delete_tech_execution_master_category, name="tech-execution-category-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/metrics",                            create_tech_execution_master_metric,   name="tech-execution-metric-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/metrics/<uuid:metric_id>",           update_tech_execution_master_metric,   name="tech-execution-metric-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/metric/<uuid:metric_id>",           delete_tech_execution_master_metric,   name="tech-execution-metric-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/reviews/<uuid:review_id>",           delete_tech_execution_project_review,  name="tech-execution-review-delete"),
 
-    # ── Tech Execution — GET & Review ─────────────────────────────────────────
+    # ── Tech Execution — Reviews ──────────────────────────────────────────────
+    # GET    /org/:id/projects/:id/tech-execution                     → get
+    # POST   /org/:id/users/:id/projects/:id/tech-execution/reviews   → create/update
+    # PUT    /org/:id/users/:id/tech-execution/reviews/:id            → update by id
     path("org/<uuid:org_id>/projects/<uuid:project_id>/tech-execution",
-         get_project_tech_execution, name="get-project-tech-execution"),
+         get_project_tech_execution, name="tech-execution-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/tech-execution/reviews",
+         create_or_update_tech_execution_review, name="tech-execution-review-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/reviews/<uuid:review_id>",
+         update_tech_execution_project_review, name="tech-execution-review-detail"),
 
-    # POST — no review_id, works for NEW and EXISTING projects
-    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/tech-execution-review",
-         create_or_update_tech_execution_review, name="create-or-update-tech-execution-review"),
+    # ── Project Execution — Master ────────────────────────────────────────────
+    # POST/PUT/DELETE  .../project-execution/categories[/:id]
+    # POST/PUT/DELETE  .../project-execution/outcomes[/:id]
+    # POST/PUT/DELETE  .../project-execution/sub-outcomes[/:id]
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categories",                              create_project_execution_category,    name="pe-category-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categories/<uuid:category_id>",           update_project_execution_category,    name="pe-category-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categorie/<uuid:category_id>",           delete_project_execution_category,    name="pe-category-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/outcomes",                                create_project_execution_outcome,     name="pe-outcome-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/outcomes/<uuid:outcome_id>",              update_project_execution_outcome,     name="pe-outcome-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/outcome/<uuid:outcome_id>",              delete_project_execution_outcome,     name="pe-outcome-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcomes",                            create_project_execution_sub_outcome, name="pe-sub-outcome-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcomes/<uuid:sub_outcome_id>",      update_project_execution_sub_outcome, name="pe-sub-outcome-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcome/<uuid:sub_outcome_id>",      delete_project_execution_sub_outcome, name="pe-sub-outcome-delete"),
 
-    # PUT — use once review_id is known from POST response
-    path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution-project-review/<uuid:review_id>",
-         update_tech_execution_project_review, name="update-tech-execution-project-review"),
-
-    # ── Project Execution — Master CRUD ───────────────────────────────────────
-    path("org/<uuid:org_id>/users/<uuid:user_id>/create-project-execution-category",                                  create_project_execution_category,    name="create-project-execution-category"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/create-project-execution-outcome",                                   create_project_execution_outcome,     name="create-project-execution-outcome"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/create-project-execution-sub-outcome",                               create_project_execution_sub_outcome, name="create-project-execution-sub-outcome"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-category/<uuid:category_id>",                      update_project_execution_category,    name="update-project-execution-category"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-outcome/<uuid:outcome_id>",                        update_project_execution_outcome,     name="update-project-execution-outcome"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-sub-outcome/<uuid:sub_outcome_id>",                update_project_execution_sub_outcome, name="update-project-execution-sub-outcome"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-category/<uuid:category_id>/delete",               delete_project_execution_category,    name="delete-project-execution-category"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-outcome/<uuid:outcome_id>/delete",                 delete_project_execution_outcome,     name="delete-project-execution-outcome"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-sub-outcome/<uuid:sub_outcome_id>/delete",         delete_project_execution_sub_outcome, name="delete-project-execution-sub-outcome"),
-
-    # ── Project Execution — GET & Review ──────────────────────────────────────
+    # ── Project Execution — Reviews ───────────────────────────────────────────
+    # GET    /org/:id/projects/:id/project-execution                  → get
+    # POST   /org/:id/users/:id/projects/:id/project-execution/reviews → create/update
+    # PUT    /org/:id/users/:id/project-execution/reviews/:id          → update by id
     path("org/<uuid:org_id>/projects/<uuid:project_id>/project-execution",
-         get_project_execution, name="get-project-execution"),
+         get_project_execution, name="pe-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/project-execution/reviews",
+         create_or_update_project_execution_review, name="pe-review-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/reviews/<uuid:review_id>",
+         update_project_execution_review, name="pe-review-detail"),
 
-    # POST — no review_id, works for NEW and EXISTING projects
-    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/project-execution-review",
-         create_or_update_project_execution_review, name="create-or-update-project-execution-review"),
+    # ── DevOps — Master ───────────────────────────────────────────────────────
+    # POST/PUT/DELETE  .../devops/checklists[/:id]
+    # DELETE           .../devops/reviews/:id
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklists",                          create_devops_checklist, name="devops-checklist-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklists/<uuid:checklist_id>",      update_devops_checklist, name="devops-checklist-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklist/<uuid:checklist_id>",      delete_devops_checklist, name="devops-checklist-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops/reviews/<uuid:review_id>",            delete_devops_review,    name="devops-review-delete"),
 
-    # PUT — use once review_id is known from POST response
-    path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution-review/<uuid:review_id>",
-         update_project_execution_review, name="update-project-execution-review"),
-
-    # ── DevOps — Master CRUD ──────────────────────────────────────────────────
-    path("org/<uuid:org_id>/users/<uuid:user_id>/create-devops-checklist",                         create_devops_checklist, name="create-devops-checklist"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/devops-checklist/<uuid:checklist_id>",            update_devops_checklist, name="update-devops-checklist"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/devops-checklist/<uuid:checklist_id>/delete",     delete_devops_checklist, name="delete-devops-checklist"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/devops-execution-review/<uuid:review_id>/delete", delete_devops_review,    name="delete-devops-review"),
-
-    # ── DevOps — GET & Review ─────────────────────────────────────────────────
+    # ── DevOps — Reviews ──────────────────────────────────────────────────────
+    # GET    /org/:id/projects/:id/devops-execution                   → get
+    # POST   /org/:id/users/:id/projects/:id/devops-execution/reviews → create/update
+    # PUT    /org/:id/users/:id/devops-execution/reviews/:id          → update by id
     path("org/<uuid:org_id>/projects/<uuid:project_id>/devops-execution",
-         get_devops_execution, name="get-devops-execution"),
-
-    # POST — no review_id, works for NEW and EXISTING projects
-    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/devops-execution-review",
-         create_or_update_devops_execution_review, name="create-or-update-devops-execution-review"),
-
-    # PUT — use once review_id is known from POST response
-    path("org/<uuid:org_id>/users/<uuid:user_id>/devops-execution-review/<uuid:review_id>",
-         update_devops_execution_review, name="update-devops-execution-review"),
-
-    # ── Sync ──────────────────────────────────────────────────────────────────
-    path("sync/tech-execution",    sync_tech_execution,    name="sync-tech-execution"),
-    path("sync/project-execution", sync_project_execution, name="sync-project-execution"),
-    path("sync/devops-execution",  sync_devops_execution,  name="sync-devops-execution"),
-
-    # ── Admin ─────────────────────────────────────────────────────────────────
-    path("admin/clear-master-data",          clear_master_data,           name="clear-master-data"),
-    path("admin/clear-review-data",          clear_review_data,           name="clear-review-data"),
-    path("admin/migrate-devops-audit-items", migrate_devops_audit_items,  name="migrate-devops-audit-items"),
+         get_devops_execution, name="devops-execution-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/devops-execution/reviews",
+         create_or_update_devops_execution_review, name="devops-review-create"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/devops-execution/reviews/<uuid:review_id>",
+         update_devops_execution_review, name="devops-review-detail"),
 
     # ── Consolidation ─────────────────────────────────────────────────────────
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/consolidation", get_project_consolidation, name="get-project-consolidation"),
-    path("auth/verify-activation", verify_activation_api, name="verify-activation"),
-    path("auth/set-password", set_password_api, name="set-password"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/consolidation", get_project_consolidation, name="project-consolidation"),
+    path("org/<uuid:org_id>/consolidation",                            get_org_consolidation,     name="org-consolidation"),
 
+    # ── Seed (CSV sync) ───────────────────────────────────────────────────────
+    path("seed/tech-execution",    sync_tech_execution,    name="seed-tech-execution"),
+    path("seed/project-execution", sync_project_execution, name="seed-project-execution"),
+    path("seed/devops-execution",  sync_devops_execution,  name="seed-devops-execution"),
 
-
-    path("org/<uuid:org_id>/consolidation",                            get_org_consolidation,     name="get-org-consolidation"),
+    # ── Admin ─────────────────────────────────────────────────────────────────
+    path("admin/master-data",          clear_master_data,          name="admin-master-data"),
+    path("admin/review-data",          clear_review_data,          name="admin-review-data"),
+    path("admin/devops-audit-items",   migrate_devops_audit_items, name="admin-devops-audit-items"),
 ]

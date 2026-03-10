@@ -116,9 +116,7 @@ GOOGLE_REDIRECT_URIS = os.getenv("GOOGLE_REDIRECT_URIS", "").split(",")
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-
-# CORS Settings (if you need to enable CORS)
-
+# CORS Settings
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:3000').split(',')
 CORS_ALLOW_CREDENTIALS = True
 
@@ -131,4 +129,70 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 ACTIVATION_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 10))
-PASSWORD_RESET_TIMEOUT = os.getenv("PASSWORD_RESET_TIMEOUT", 3600)  # in seconds  
+PASSWORD_RESET_TIMEOUT = os.getenv("PASSWORD_RESET_TIMEOUT", 3600)  # in seconds
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "[{asctime}] {levelname} {name} {funcName} — {message}",
+            "style": "{",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        "pulse_app": {
+            "handlers": ["console"],
+            "level": "DEBUG",
+            "propagate": False,
+        },
+    },
+}
+
+# ── drf-spectacular (Swagger / OpenAPI) ───────────────────────────────────────
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Pulse API",
+    "DESCRIPTION": "Pulse project management platform REST API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "TAGS": [
+        {"name": "Auth", "description": "Authentication endpoints"},
+        {"name": "Client", "description": "Client CRUD operations"},
+        {"name": "Project", "description": "Project management"},
+        {"name": "User", "description": "User profile management"},
+        {"name": "Dropdown", "description": "Dropdown / lookup data"},
+        {"name": "Tech Execution", "description": "Tech execution reviews"},
+        {"name": "Project Execution", "description": "Project execution reviews"},
+        {"name": "DevOps", "description": "DevOps execution reviews"},
+        {"name": "Tech Weightage", "description": "Tech weightage management"},
+        {"name": "Consolidation", "description": "Score consolidation"},
+        {"name": "Seed", "description": "Seed & data sync operations"},
+    ],
+}
