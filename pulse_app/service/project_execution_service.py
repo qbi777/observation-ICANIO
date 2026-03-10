@@ -91,7 +91,6 @@ class PECategoryService:
 
     @staticmethod
     def create(org_id, data: dict, user):
-        """data = PECategoryCreateSerializer.validated_data"""
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
 
@@ -110,7 +109,6 @@ class PECategoryService:
 
     @staticmethod
     def update(category_id, org_id, data: dict, user):
-        """data = PECategoryUpdateSerializer.validated_data"""
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
 
@@ -155,7 +153,6 @@ class PEOutcomeService:
 
     @staticmethod
     def create(org_id, data: dict, user):
-        """data = PEOutcomeCreateSerializer.validated_data"""
         category_id       = data["category"]
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
@@ -174,7 +171,6 @@ class PEOutcomeService:
 
     @staticmethod
     def update(outcome_id, data: dict, user):
-        """data = PEOutcomeUpdateSerializer.validated_data"""
         outcome                    = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
         outcome.name               = data["name"]
         outcome.weight_percentage  = data.get("weight_percentage")
@@ -203,7 +199,6 @@ class PESubOutcomeService:
 
     @staticmethod
     def create(org_id, data: dict, user):
-        """data = PESubOutcomeCreateSerializer.validated_data"""
         outcome_id        = data["outcome"]
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
@@ -222,7 +217,6 @@ class PESubOutcomeService:
 
     @staticmethod
     def update(sub_outcome_id, data: dict, user):
-        """data = PESubOutcomeUpdateSerializer.validated_data"""
         sub                    = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
         sub.name               = data["name"]
         sub.weight_percentage  = data.get("weight_percentage")
@@ -247,7 +241,6 @@ class PEReviewService:
 
     @staticmethod
     def upsert_review(project, org_id, data: dict, user):
-        """data = PEReviewCreateSerializer.validated_data"""
         outcome_id     = data["outcome"]
         sub_outcome_id = data.get("sub_outcome")
         status         = data["status"]
@@ -303,7 +296,6 @@ class PEReviewService:
 
     @staticmethod
     def update_review(review_id, data: dict, user):
-        """data = PEReviewUpdateSerializer.validated_data"""
         review  = get_object_or_404(ProjectExecutionReview, id=review_id)
         status  = data["status"]
 
