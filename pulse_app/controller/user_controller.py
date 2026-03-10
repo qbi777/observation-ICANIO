@@ -174,7 +174,7 @@ def verify_activation_api(request):
         serializer.validated_data["uid"],
         serializer.validated_data["token"],
     )
-    return success_response(AuthCodes.Success.ActivationVerified, data)
+    return success_response(AuthCodes.Success.ACTIVATION_VERIFIED_SUCCESSFULLY, data)
 
 
 @extend_schema(
@@ -196,7 +196,7 @@ def set_password_api(request):
         serializer.validated_data["password"],
         serializer.validated_data["access_token"],
     )
-    return success_response(AuthCodes.Success.PasswordSet)
+    return success_response(AuthCodes.Success.PASSWORD_SET_SUCCESSFULLY)
 
 
 # ── Seed Endpoints ────────────────────────────────────────────────────────────
