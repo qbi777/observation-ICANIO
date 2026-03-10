@@ -30,7 +30,7 @@ def _init_tech_reviews(project, org_id, month, year, reviewer):
 
     metrics = TechExecutionMasterMetric.objects.filter(
         is_deleted=False
-    ).select_related("category")  # needed for snapshot_category_name
+    ).select_related("category")
 
     existing = set(
         TechExecutionProjectReview.objects.filter(
@@ -110,7 +110,6 @@ def _init_project_reviews(project, org_id, month, year, reviewer):
                             "snapshot_category_name":    category.name,
                             "snapshot_outcome_name":     outcome.name,
                             "snapshot_sub_outcome_name": sub.name,
-                            # weight from sub_outcome when it exists
                             "snapshot_weight_percentage": sub.weight_percentage,
                         }
                     )
@@ -134,7 +133,6 @@ def _init_project_reviews(project, org_id, month, year, reviewer):
                         "snapshot_category_name":    category.name,
                         "snapshot_outcome_name":     outcome.name,
                         "snapshot_sub_outcome_name": None,
-                        # weight from outcome when no sub-outcomes
                         "snapshot_weight_percentage": outcome.weight_percentage,
                     }
                 )
@@ -168,7 +166,7 @@ def _init_devops_reviews(project, org_id, month, year, reviewer):
                 project=project,
                 checklist=checklist,
                 org_id=org_id,
-                audit_item=audit_item,   # already a text field — already denormalized
+                audit_item=audit_item,
                 month=month,
                 year=year,
                 reviewer=reviewer,
@@ -186,12 +184,15 @@ def _init_devops_reviews(project, org_id, month, year, reviewer):
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Dispatcher
+#
+# Keys      — the review_type string passed by each service
+# reviewer_field — the FK field name on ProjectReviewer model
 # ─────────────────────────────────────────────────────────────────────────────
 
 REVIEW_TYPE_MAP = {
-    "tech":    ("tech_execution",    _init_tech_reviews),
-    "project": ("project_execution", _init_project_reviews),
-    "devops":  ("devops",            _init_devops_reviews),
+    "tech":              ("tech_execution_reviewer",    _init_tech_reviews),
+    "project_execution": ("project_execution_reviewer", _init_project_reviews),
+    "devops":            ("devops_reviewer",             _init_devops_reviews),
 }
 
 
