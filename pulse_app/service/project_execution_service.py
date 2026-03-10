@@ -52,15 +52,18 @@ def initialize_project_execution(project):
 
 def _serialize_review(review):
     return {
-        "id":          str(review.id),
-        "project_id":  str(review.project_id),
-        "category":    review.snapshot_category_name,
-        "outcome":     review.snapshot_outcome_name,
-        "sub_outcome": review.snapshot_sub_outcome_name,
-        "status":      review.status,
-        "comments":    review.comments,
-        "month":       review.month,
-        "year":        review.year,
+        "id":               str(review.id),
+        "project_id":       str(review.project_id),
+        "category":         review.snapshot_category_name,
+        "outcome":          review.snapshot_outcome_name,
+        "sub_outcome":      review.snapshot_sub_outcome_name,
+        "weight_percentage": float(review.snapshot_weight_percentage) if review.snapshot_weight_percentage is not None else None,
+        "status":           review.status,
+        "score":            float(review.score),
+        "weighted_score":   float(review.weighted_score),
+        "comments":         review.comments,
+        "month":            review.month,
+        "year":             review.year,
     }
 
 
@@ -251,6 +254,7 @@ class PEReviewService:
 
     @staticmethod
     def update_review(review_id, data: dict, user):
+        """data = PEReviewUpdateSerializer.validated_data"""
         review            = get_object_or_404(ProjectExecutionReview, id=review_id)
         review.status     = data["status"]
         review.comments   = data.get("comments", "")
@@ -292,37 +296,51 @@ class PEReviewService:
             for outcome in outcomes:
                 sub_outcomes = ProjectExecutionSubOutcome.objects.filter(outcome=outcome, is_deleted=False)
                 if sub_outcomes.exists():
-                    sub_outcomes_data = [
-                        {
-                            "id":   str(sub.id),
-                            "name": sub.name,
+                    sub_outcomes_data = []
+                    for sub in sub_outcomes:
+                        r = review_map.get((str(outcome.id), str(sub.id)))
+                        sub_outcomes_data.append({
+                            "id":               str(sub.id),
+                            "name":             sub.name,
+                            "weight_percentage": float(sub.weight_percentage),
                             "review": {
-                                "id":       str(r.id),
-                                "status":   r.status,
-                                "comments": r.comments,
-                            } if (r := review_map.get((str(outcome.id), str(sub.id)))) else None,
-                        }
-                        for sub in sub_outcomes
-                    ]
+                                "id":               str(r.id),
+                                "status":           r.status,
+                                "score":            float(r.score),
+                                "weighted_score":   float(r.weighted_score),
+                                "weight_percentage": float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else None,
+                                "comments":         r.comments,
+                            } if r else None,
+                        })
                     outcomes_data.append({
-                        "id":           str(outcome.id),
-                        "name":         outcome.name,
-                        "sub_outcomes": sub_outcomes_data,
-                        "review":       None,
+                        "id":               str(outcome.id),
+                        "name":             outcome.name,
+                        "weight_percentage": float(outcome.weight_percentage),
+                        "sub_outcomes":     sub_outcomes_data,
+                        "review":           None,
                     })
                 else:
                     r = review_map.get((str(outcome.id), None))
                     outcomes_data.append({
-                        "id":           str(outcome.id),
-                        "name":         outcome.name,
-                        "sub_outcomes": [],
+                        "id":               str(outcome.id),
+                        "name":             outcome.name,
+                        "weight_percentage": float(outcome.weight_percentage),
+                        "sub_outcomes":     [],
                         "review": {
-                            "id":       str(r.id),
-                            "status":   r.status,
-                            "comments": r.comments,
+                            "id":               str(r.id),
+                            "status":           r.status,
+                            "score":            float(r.score),
+                            "weighted_score":   float(r.weighted_score),
+                            "weight_percentage": float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else None,
+                            "comments":         r.comments,
                         } if r else None,
                     })
-            data.append({"id": str(category.id), "name": category.name, "outcomes": outcomes_data})
+            data.append({
+                "id":               str(category.id),
+                "name":             category.name,
+                "weight_percentage": float(category.weight_percentage),
+                "outcomes":         outcomes_data,
+            })
 
         return {
             "org_id":         str(org_id),
