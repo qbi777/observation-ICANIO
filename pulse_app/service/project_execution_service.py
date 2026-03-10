@@ -251,7 +251,6 @@ class PEReviewService:
 
     @staticmethod
     def update_review(review_id, data: dict, user):
-        """data = PEReviewUpdateSerializer.validated_data"""
         review            = get_object_or_404(ProjectExecutionReview, id=review_id)
         review.status     = data["status"]
         review.comments   = data.get("comments", "")
