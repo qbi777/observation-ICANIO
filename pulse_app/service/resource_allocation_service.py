@@ -10,6 +10,10 @@ from pulse_app.model.project_assignment import ProjectAssignment
 from pulse_app.model.project_assignment_extension import ProjectAssignmentExtension
 from pulse_app.model.project_resource_requirements import ProjectResourceRequirement
 
+
+from pulse_app.service.organisation_service import validate_org
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -29,7 +33,7 @@ class ResourceAllocationService:
 
     @staticmethod
     def get_project_allocation_overview(project_id, org_id):
-
+        validate_org(org_id)
         project = Project.objects.filter(
             id=project_id,
             organization_id=org_id,
@@ -186,7 +190,7 @@ class ResourceAllocationService:
 
     @staticmethod
     def save_bulk_allocation(project_id, org_id, allocations, performed_by=None):
-
+        validate_org(org_id)
         project = Project.objects.filter(
             id=project_id,
             organization_id=org_id,
@@ -356,7 +360,7 @@ class ResourceAllocationService:
 
     @staticmethod
     def extend_allocation(project_id, org_id, extensions, performed_by=None):
-
+        validate_org(org_id)
         project = Project.objects.filter(
             id=project_id,
             organization_id=org_id,

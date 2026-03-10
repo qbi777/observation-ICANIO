@@ -16,6 +16,8 @@ from pulse_app.model.project_execution_models import ProjectExecutionReview
 from pulse_app.model.devops_models import Checklist, DevOpsReview
 from pulse_app.model.project_consolidation import ProjectConsolidation
 
+from pulse_app.service.organisation_service import validate_org
+
 
 def calculate_technical_score(project, month) -> Decimal:
     """
@@ -96,6 +98,7 @@ def upsert_consolidation(project, org_id, month, summary=None, targets=None):
 
     Returns the ProjectConsolidation instance.
     """
+    validate_org(org_id)
     targets = targets or {}
 
     technical_score = calculate_technical_score(project, month)

@@ -1,38 +1,338 @@
-from pulse_app.models import (
+"""
+pulse_app/service/project_execution_service.py
+
+All Project Execution business logic and DB access.
+Controllers validate input via serializers and pass serializer.validated_data as a single dict.
+Service unpacks the dict here — field names are owned by the service layer.
+"""
+import logging
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+
+from pulse_app.constants.project.project_codes import ProjectCodes
+from pulse_app.model.project_execution_models import (
     ProjectExecutionCategory,
     ProjectExecutionOutcome,
     ProjectExecutionSubOutcome,
-    ProjectExecutionReview
+    ProjectExecutionReview,
 )
+from pulse_app.model.project_review_cycle import ProjectReviewCycle
+from pulse_app.model.project_reviewer import ProjectReviewer
+from pulse_app.utils.exception_handler import AppException
+from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
 
+logger = logging.getLogger(__name__)
+
+
+# ── Initialization ────────────────────────────────────────────────────────────
 
 def initialize_project_execution(project):
-
+    """
+    Seed ProjectExecutionReview rows for a project from current master data.
+    Called once when a review cycle is first initialized.
+    """
     categories = ProjectExecutionCategory.objects.filter(is_deleted=False)
-
     for category in categories:
-
         outcomes = category.outcomes.filter(is_deleted=False)
-
         for outcome in outcomes:
-
             sub_outcomes = outcome.sub_outcomes.filter(is_deleted=False)
-
-            # If sub outcomes exist → create for each
             if sub_outcomes.exists():
-
                 for sub in sub_outcomes:
                     ProjectExecutionReview.objects.create(
-                        project=project,
-                        category=category,
-                        outcome=outcome,
-                        sub_outcome=sub
+                        project=project, category=category,
+                        outcome=outcome, sub_outcome=sub,
                     )
-
             else:
-                # No sub outcome → create only outcome level row
                 ProjectExecutionReview.objects.create(
-                    project=project,
-                    category=category,
-                    outcome=outcome
+                    project=project, category=category, outcome=outcome,
                 )
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _serialize_review(review):
+    return {
+        "id":          str(review.id),
+        "project_id":  str(review.project_id),
+        "category":    review.snapshot_category_name,
+        "outcome":     review.snapshot_outcome_name,
+        "sub_outcome": review.snapshot_sub_outcome_name,
+        "status":      review.status,
+        "comments":    review.comments,
+        "month":       review.month,
+        "year":        review.year,
+    }
+
+
+# ── Category ──────────────────────────────────────────────────────────────────
+
+class PECategoryService:
+
+    @staticmethod
+    def create(org_id, data: dict, user):
+        """data = PECategoryCreateSerializer.validated_data"""
+        name              = data["name"]
+        weight_percentage = data.get("weight_percentage")
+
+        if not name:
+            raise AppException(ProjectCodes.PECategory.Error)
+        if ProjectExecutionCategory.objects.filter(org_id=org_id, name=name, is_deleted=False).exists():
+            raise AppException(ProjectCodes.PECategory.Duplicate)
+
+        with transaction.atomic():
+            category = ProjectExecutionCategory.objects.create(
+                org_id=org_id, name=name, weight_percentage=weight_percentage,
+                created_by=user, updated_by=user,
+            )
+        logger.info("PECategoryService.create org=%s name=%s", org_id, name)
+        return {"id": str(category.id), "name": category.name, "weight_percentage": category.weight_percentage}
+
+    @staticmethod
+    def update(category_id, org_id, data: dict, user):
+        """data = PECategoryUpdateSerializer.validated_data"""
+        name              = data["name"]
+        weight_percentage = data.get("weight_percentage")
+
+        category = get_object_or_404(ProjectExecutionCategory, id=category_id, is_deleted=False)
+        if name != category.name:
+            if ProjectExecutionCategory.objects.filter(
+                org_id=org_id, name=name, is_deleted=False
+            ).exclude(id=category_id).exists():
+                raise AppException(ProjectCodes.PECategory.Duplicate)
+        category.name              = name
+        category.weight_percentage = weight_percentage
+        category.updated_by        = user
+        category.save(update_fields=["name", "weight_percentage", "updated_by", "updated_at"])
+        logger.info("PECategoryService.update id=%s", category_id)
+        return {"id": str(category.id), "name": category.name, "weight_percentage": category.weight_percentage}
+
+    @staticmethod
+    def delete(category_id, user):
+        category = get_object_or_404(ProjectExecutionCategory, id=category_id, is_deleted=False)
+        with transaction.atomic():
+            outcome_ids = list(
+                ProjectExecutionOutcome.objects.filter(
+                    category=category, is_deleted=False
+                ).values_list("id", flat=True)
+            )
+            ProjectExecutionSubOutcome.objects.filter(
+                outcome_id__in=outcome_ids, is_deleted=False
+            ).update(is_deleted=True)
+            ProjectExecutionOutcome.objects.filter(
+                category=category, is_deleted=False
+            ).update(is_deleted=True)
+            category.is_deleted = True
+            category.updated_by = user
+            category.save(update_fields=["is_deleted", "updated_by", "updated_at"])
+        logger.info("PECategoryService.delete id=%s", category_id)
+        return {"id": str(category.id)}
+
+
+# ── Outcome ───────────────────────────────────────────────────────────────────
+
+class PEOutcomeService:
+
+    @staticmethod
+    def create(org_id, data: dict, user):
+        """data = PEOutcomeCreateSerializer.validated_data"""
+        category_id       = data["category"]
+        name              = data["name"]
+        weight_percentage = data.get("weight_percentage")
+
+        category = get_object_or_404(ProjectExecutionCategory, id=category_id, is_deleted=False)
+        if ProjectExecutionOutcome.objects.filter(category=category, name=name, is_deleted=False).exists():
+            raise AppException(ProjectCodes.PEOutcome.Duplicate)
+
+        with transaction.atomic():
+            outcome = ProjectExecutionOutcome.objects.create(
+                org_id=org_id, category=category, name=name,
+                weight_percentage=weight_percentage, created_by=user, updated_by=user,
+            )
+        logger.info("PEOutcomeService.create category=%s name=%s", category_id, name)
+        return {"id": str(outcome.id), "name": outcome.name, "category_id": str(category.id)}
+
+    @staticmethod
+    def update(outcome_id, data: dict, user):
+        """data = PEOutcomeUpdateSerializer.validated_data"""
+        outcome                    = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
+        outcome.name               = data["name"]
+        outcome.weight_percentage  = data.get("weight_percentage")
+        outcome.updated_by         = user
+        outcome.save(update_fields=["name", "weight_percentage", "updated_by", "updated_at"])
+        logger.info("PEOutcomeService.update id=%s", outcome_id)
+        return {"id": str(outcome.id), "name": outcome.name}
+
+    @staticmethod
+    def delete(outcome_id, user):
+        outcome = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
+        with transaction.atomic():
+            ProjectExecutionSubOutcome.objects.filter(
+                outcome=outcome, is_deleted=False
+            ).update(is_deleted=True)
+            outcome.is_deleted = True
+            outcome.updated_by = user
+            outcome.save(update_fields=["is_deleted", "updated_by", "updated_at"])
+        logger.info("PEOutcomeService.delete id=%s", outcome_id)
+        return {"id": str(outcome.id)}
+
+
+# ── Sub-Outcome ───────────────────────────────────────────────────────────────
+
+class PESubOutcomeService:
+
+    @staticmethod
+    def create(org_id, data: dict, user):
+        """data = PESubOutcomeCreateSerializer.validated_data"""
+        outcome_id        = data["outcome"]
+        name              = data["name"]
+        weight_percentage = data.get("weight_percentage")
+
+        outcome = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
+        if ProjectExecutionSubOutcome.objects.filter(outcome=outcome, name=name, is_deleted=False).exists():
+            raise AppException(ProjectCodes.PESubOutcome.Duplicate)
+
+        with transaction.atomic():
+            sub = ProjectExecutionSubOutcome.objects.create(
+                org_id=org_id, outcome=outcome, name=name,
+                weight_percentage=weight_percentage, created_by=user, updated_by=user,
+            )
+        logger.info("PESubOutcomeService.create outcome=%s name=%s", outcome_id, name)
+        return {"id": str(sub.id), "name": sub.name, "outcome_id": str(outcome.id)}
+
+    @staticmethod
+    def update(sub_outcome_id, data: dict, user):
+        """data = PESubOutcomeUpdateSerializer.validated_data"""
+        sub                    = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
+        sub.name               = data["name"]
+        sub.weight_percentage  = data.get("weight_percentage")
+        sub.updated_by         = user
+        sub.save(update_fields=["name", "weight_percentage", "updated_by", "updated_at"])
+        logger.info("PESubOutcomeService.update id=%s", sub_outcome_id)
+        return {"id": str(sub.id), "name": sub.name}
+
+    @staticmethod
+    def delete(sub_outcome_id, user):
+        sub             = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
+        sub.is_deleted  = True
+        sub.updated_by  = user
+        sub.save(update_fields=["is_deleted", "updated_by", "updated_at"])
+        logger.info("PESubOutcomeService.delete id=%s", sub_outcome_id)
+        return {"id": str(sub.id)}
+
+
+# ── Review ────────────────────────────────────────────────────────────────────
+
+class PEReviewService:
+
+    @staticmethod
+    def upsert_review(project, org_id, data: dict, user):
+        """data = PEReviewCreateSerializer.validated_data"""
+        outcome_id     = data["outcome"]
+        sub_outcome_id = data.get("sub_outcome")
+        status         = data["status"]
+        month          = data["month"]
+        year           = int(data["year"])
+        comments       = data.get("comments", "")
+
+        outcome     = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
+        sub_outcome = None
+        if sub_outcome_id:
+            sub_outcome = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
+
+        ensure_review_initialized(project, org_id, "project_execution", month, year)
+
+        review, _ = ProjectExecutionReview.objects.update_or_create(
+            project=project, outcome=outcome, sub_outcome=sub_outcome,
+            month=month, year=year,
+            defaults={"status": status, "comments": comments, "reviewer": user, "updated_by": user},
+        )
+        logger.info("PEReviewService.upsert project=%s outcome=%s month=%s", project.id, outcome_id, month)
+        return _serialize_review(review)
+
+    @staticmethod
+    def update_review(review_id, data: dict, user):
+        """data = PEReviewUpdateSerializer.validated_data"""
+        review            = get_object_or_404(ProjectExecutionReview, id=review_id, is_deleted=False)
+        review.status     = data["status"]
+        review.comments   = data.get("comments", "")
+        review.reviewer   = user
+        review.updated_by = user
+        review.save(update_fields=["status", "comments", "reviewer", "updated_by", "updated_at"])
+        logger.info("PEReviewService.update_review id=%s", review_id)
+        return _serialize_review(review)
+
+    @staticmethod
+    def get_execution_tree(project, org_id, month, year):
+        cycle          = ProjectReviewCycle.objects.filter(
+            project=project, review_type="project_execution", month=month, year=year
+        ).first()
+        review_started = cycle is not None
+
+        reviewer_obj  = ProjectReviewer.objects.filter(project=project).select_related("project_execution").first()
+        reviewer_user = reviewer_obj.project_execution if reviewer_obj else None
+        reviewer_data = (
+            {"id": str(reviewer_user.id), "name": f"{reviewer_user.first_name} {reviewer_user.last_name}".strip()}
+            if reviewer_user else None
+        )
+
+        review_map = {}
+        if review_started:
+            reviews = ProjectExecutionReview.objects.filter(
+                project=project, month=month, year=year, is_deleted=False
+            )
+            for r in reviews:
+                key = (str(r.outcome_id), str(r.sub_outcome_id) if r.sub_outcome_id else None)
+                review_map[key] = r
+
+        categories = ProjectExecutionCategory.objects.filter(org_id=org_id, is_deleted=False)
+        data       = []
+
+        for category in categories:
+            outcomes      = ProjectExecutionOutcome.objects.filter(category=category, is_deleted=False)
+            outcomes_data = []
+            for outcome in outcomes:
+                sub_outcomes = ProjectExecutionSubOutcome.objects.filter(outcome=outcome, is_deleted=False)
+                if sub_outcomes.exists():
+                    sub_outcomes_data = [
+                        {
+                            "id":   str(sub.id),
+                            "name": sub.name,
+                            "review": {
+                                "id":       str(r.id),
+                                "status":   r.status,
+                                "comments": r.comments,
+                            } if (r := review_map.get((str(outcome.id), str(sub.id)))) else None,
+                        }
+                        for sub in sub_outcomes
+                    ]
+                    outcomes_data.append({
+                        "id":           str(outcome.id),
+                        "name":         outcome.name,
+                        "sub_outcomes": sub_outcomes_data,
+                        "review":       None,
+                    })
+                else:
+                    r = review_map.get((str(outcome.id), None))
+                    outcomes_data.append({
+                        "id":           str(outcome.id),
+                        "name":         outcome.name,
+                        "sub_outcomes": [],
+                        "review": {
+                            "id":       str(r.id),
+                            "status":   r.status,
+                            "comments": r.comments,
+                        } if r else None,
+                    })
+            data.append({"id": str(category.id), "name": category.name, "outcomes": outcomes_data})
+
+        return {
+            "org_id":         str(org_id),
+            "project_id":     str(project.id),
+            "project_name":   project.name,
+            "month":          month,
+            "year":           year,
+            "review_started": review_started,
+            "cycle_status":   cycle.status if cycle else None,
+            "reviewer":       reviewer_data,
+            "data":           data,
+        }

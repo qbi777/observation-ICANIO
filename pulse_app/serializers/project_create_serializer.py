@@ -29,7 +29,7 @@ class ProjectCreateSerializer(serializers.Serializer):
             organization_id=org_id,
             is_deleted=False
         ).exists():
-            raise AppException(ValidationCodes.Input.NAME_EXISTS)
+            raise AppException(ValidationCodes.Input.NAME_ALREADY_EXISTS)
         return value
 
     # ------------------------------
