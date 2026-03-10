@@ -6,6 +6,7 @@ Controllers validate input via serializers and pass serializer.validated_data as
 Service unpacks the dict here — field names are owned by the service layer.
 """
 import logging
+from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
@@ -22,6 +23,23 @@ from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
 
 logger = logging.getLogger(__name__)
+
+STATUS_CHOICES = ["yes", "no"]
+
+
+def _calc_pe_score(status, snapshot_weight_percentage):
+    """
+    Binary scoring for Project Execution reviews.
+      yes → score = snapshot_weight_percentage  (earned the full weight)
+      no  → score = 0
+    weighted_score = score / 100  (normalised 0–1 contribution)
+    """
+    if status == "yes" and snapshot_weight_percentage is not None:
+        score = Decimal(str(snapshot_weight_percentage))
+    else:
+        score = Decimal("0")
+    weighted_score = (score / Decimal("100")).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+    return score, weighted_score
 
 
 # ── Initialization ────────────────────────────────────────────────────────────
@@ -237,6 +255,11 @@ class PEReviewService:
         year           = int(data["year"])
         comments       = data.get("comments", "")
 
+        if status not in STATUS_CHOICES:
+            from pulse_app.constants.project.pe_codes import PECodes
+            from pulse_app.utils.exception_handler import AppException
+            raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
+
         outcome     = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
         sub_outcome = None
         if sub_outcome_id:
@@ -244,24 +267,61 @@ class PEReviewService:
 
         ensure_review_initialized(project, org_id, "project_execution", month, year)
 
+        # Fetch the initialised row to get the snapshot weight percentage
+        existing = ProjectExecutionReview.objects.filter(
+            project=project, outcome=outcome, sub_outcome=sub_outcome,
+            month=month, year=year,
+        ).first()
+        snapshot_weight = (
+            existing.snapshot_weight_percentage
+            if existing and existing.snapshot_weight_percentage is not None
+            else (
+                sub_outcome.weight_percentage if sub_outcome
+                else outcome.weight_percentage
+            )
+        )
+
+        score, weighted_score = _calc_pe_score(status, snapshot_weight)
+
         review, _ = ProjectExecutionReview.objects.update_or_create(
             project=project, outcome=outcome, sub_outcome=sub_outcome,
             month=month, year=year,
-            defaults={"status": status, "comments": comments, "reviewer": user, "updated_by": user},
+            defaults={
+                "status":         status,
+                "score":          score,
+                "weighted_score": weighted_score,
+                "comments":       comments,
+                "reviewer":       user,
+                "updated_by":     user,
+            },
         )
-        logger.info("PEReviewService.upsert project=%s outcome=%s month=%s", project.id, outcome_id, month)
+        logger.info(
+            "PEReviewService.upsert project=%s outcome=%s status=%s score=%s",
+            project.id, outcome_id, status, score,
+        )
         return _serialize_review(review)
 
     @staticmethod
     def update_review(review_id, data: dict, user):
         """data = PEReviewUpdateSerializer.validated_data"""
-        review            = get_object_or_404(ProjectExecutionReview, id=review_id)
-        review.status     = data["status"]
-        review.comments   = data.get("comments", "")
-        review.reviewer   = user
-        review.updated_by = user
-        review.save(update_fields=["status", "comments", "reviewer", "updated_by", "updated_at"])
-        logger.info("PEReviewService.update_review id=%s", review_id)
+        review  = get_object_or_404(ProjectExecutionReview, id=review_id)
+        status  = data["status"]
+
+        if status not in STATUS_CHOICES:
+            from pulse_app.constants.project.pe_codes import PECodes
+            from pulse_app.utils.exception_handler import AppException
+            raise AppException(PECodes.Validation.PE_REVIEW_ERROR)
+
+        score, weighted_score = _calc_pe_score(status, review.snapshot_weight_percentage)
+
+        review.status         = status
+        review.score          = score
+        review.weighted_score = weighted_score
+        review.comments       = data.get("comments", "")
+        review.reviewer       = user
+        review.updated_by     = user
+        review.save(update_fields=["status", "score", "weighted_score", "comments", "reviewer", "updated_by", "updated_at"])
+        logger.info("PEReviewService.update_review id=%s status=%s score=%s", review_id, status, score)
         return _serialize_review(review)
 
     @staticmethod
