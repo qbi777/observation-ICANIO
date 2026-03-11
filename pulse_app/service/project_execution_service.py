@@ -6,10 +6,12 @@ Controllers validate input via serializers and pass serializer.validated_data as
 Service unpacks the dict here — field names are owned by the service layer.
 """
 import logging
+from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
 from pulse_app.constants.project.project_codes import ProjectCodes
+from pulse_app.constants.project.pe_codes import PECodes
 from pulse_app.model.project_execution_models import (
     ProjectExecutionCategory,
     ProjectExecutionOutcome,
@@ -22,6 +24,21 @@ from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
 
 logger = logging.getLogger(__name__)
+
+
+def _calc_pe_score(status, snapshot_weight_percentage):
+    """
+    Binary scoring for Project Execution reviews.
+      yes → score = snapshot_weight_percentage  (earned the full weight)
+      no  → score = 0
+    weighted_score = score / 100  (normalised 0–1 contribution)
+    """
+    if status == "yes" and snapshot_weight_percentage is not None:
+        score = Decimal(str(snapshot_weight_percentage))
+    else:
+        score = Decimal("0")
+    weighted_score = (score / Decimal("100")).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+    return score, weighted_score
 
 
 # ── Initialization ────────────────────────────────────────────────────────────
@@ -50,28 +67,13 @@ def initialize_project_execution(project):
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _serialize_review(review):
-    return {
-        "id":          str(review.id),
-        "project_id":  str(review.project_id),
-        "category":    review.snapshot_category_name,
-        "outcome":     review.snapshot_outcome_name,
-        "sub_outcome": review.snapshot_sub_outcome_name,
-        "status":      review.status,
-        "comments":    review.comments,
-        "month":       review.month,
-        "year":        review.year,
-    }
-
-
 # ── Category ──────────────────────────────────────────────────────────────────
 
 class PECategoryService:
 
     @staticmethod
     def create(org_id, data: dict, user):
-        """data = PECategoryCreateSerializer.validated_data"""
-        name              = data["name"]
+        name = data["name"]
         weight_percentage = data.get("weight_percentage")
 
         if not name:
@@ -89,7 +91,6 @@ class PECategoryService:
 
     @staticmethod
     def update(category_id, org_id, data: dict, user):
-        """data = PECategoryUpdateSerializer.validated_data"""
         name              = data["name"]
         weight_percentage = data.get("weight_percentage")
 
@@ -99,9 +100,9 @@ class PECategoryService:
                 org_id=org_id, name=name, is_deleted=False
             ).exclude(id=category_id).exists():
                 raise AppException(ProjectCodes.PECategory.Duplicate)
-        category.name              = name
+        category.name = name
         category.weight_percentage = weight_percentage
-        category.updated_by        = user
+        category.updated_by = user
         category.save(update_fields=["name", "weight_percentage", "updated_by", "updated_at"])
         logger.info("PECategoryService.update id=%s", category_id)
         return {"id": str(category.id), "name": category.name, "weight_percentage": category.weight_percentage}
@@ -134,9 +135,8 @@ class PEOutcomeService:
 
     @staticmethod
     def create(org_id, data: dict, user):
-        """data = PEOutcomeCreateSerializer.validated_data"""
-        category_id       = data["category"]
-        name              = data["name"]
+        category_id = data["category"]
+        name = data["name"]
         weight_percentage = data.get("weight_percentage")
 
         category = get_object_or_404(ProjectExecutionCategory, id=category_id, is_deleted=False)
@@ -153,11 +153,10 @@ class PEOutcomeService:
 
     @staticmethod
     def update(outcome_id, data: dict, user):
-        """data = PEOutcomeUpdateSerializer.validated_data"""
-        outcome                    = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
-        outcome.name               = data["name"]
+        outcome = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
+        outcome.name = data["name"]
         outcome.weight_percentage  = data.get("weight_percentage")
-        outcome.updated_by         = user
+        outcome.updated_by = user
         outcome.save(update_fields=["name", "weight_percentage", "updated_by", "updated_at"])
         logger.info("PEOutcomeService.update id=%s", outcome_id)
         return {"id": str(outcome.id), "name": outcome.name}
@@ -182,9 +181,8 @@ class PESubOutcomeService:
 
     @staticmethod
     def create(org_id, data: dict, user):
-        """data = PESubOutcomeCreateSerializer.validated_data"""
-        outcome_id        = data["outcome"]
-        name              = data["name"]
+        outcome_id = data["outcome"]
+        name = data["name"]
         weight_percentage = data.get("weight_percentage")
 
         outcome = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
@@ -201,18 +199,17 @@ class PESubOutcomeService:
 
     @staticmethod
     def update(sub_outcome_id, data: dict, user):
-        """data = PESubOutcomeUpdateSerializer.validated_data"""
-        sub                    = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
-        sub.name               = data["name"]
+        sub = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
+        sub.name = data["name"]
         sub.weight_percentage  = data.get("weight_percentage")
-        sub.updated_by         = user
+        sub.updated_by = user
         sub.save(update_fields=["name", "weight_percentage", "updated_by", "updated_at"])
         logger.info("PESubOutcomeService.update id=%s", sub_outcome_id)
         return {"id": str(sub.id), "name": sub.name}
 
     @staticmethod
     def delete(sub_outcome_id, user):
-        sub             = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
+        sub = get_object_or_404(ProjectExecutionSubOutcome, id=sub_outcome_id, is_deleted=False)
         sub.is_deleted  = True
         sub.updated_by  = user
         sub.save(update_fields=["is_deleted", "updated_by", "updated_at"])
@@ -226,13 +223,12 @@ class PEReviewService:
 
     @staticmethod
     def upsert_review(project, org_id, data: dict, user):
-        """data = PEReviewCreateSerializer.validated_data"""
-        outcome_id     = data["outcome"]
+        outcome_id  = data["outcome"]
         sub_outcome_id = data.get("sub_outcome")
-        status         = data["status"]
-        month          = data["month"]
-        year           = int(data["year"])
-        comments       = data.get("comments", "")
+        status  = data["status"]
+        month = data["month"]
+        year = int(data["year"])
+        comments = data.get("comments", "")
 
         outcome     = get_object_or_404(ProjectExecutionOutcome, id=outcome_id, is_deleted=False)
         sub_outcome = None
@@ -241,29 +237,60 @@ class PEReviewService:
 
         ensure_review_initialized(project, org_id, "project_execution", month, year)
 
+        # Fetch the initialised row to get the snapshot weight percentage
+        existing = ProjectExecutionReview.objects.filter(
+            project=project, outcome=outcome, sub_outcome=sub_outcome,
+            month=month, year=year,
+        ).first()
+        snapshot_weight = (
+            existing.snapshot_weight_percentage
+            if existing and existing.snapshot_weight_percentage is not None
+            else (
+                sub_outcome.weight_percentage if sub_outcome
+                else outcome.weight_percentage
+            )
+        )
+
+        score, weighted_score = _calc_pe_score(status, snapshot_weight)
+
         review, _ = ProjectExecutionReview.objects.update_or_create(
             project=project, outcome=outcome, sub_outcome=sub_outcome,
             month=month, year=year,
-            defaults={"status": status, "comments": comments, "reviewer": user, "updated_by": user},
+            defaults={
+                "status":         status,
+                "score":          score,
+                "weighted_score": weighted_score,
+                "comments":       comments,
+                "reviewer":       user,
+                "updated_by":     user,
+            },
         )
-        logger.info("PEReviewService.upsert project=%s outcome=%s month=%s", project.id, outcome_id, month)
-        return _serialize_review(review)
+        logger.info(
+            "PEReviewService.upsert project=%s outcome=%s status=%s score=%s",
+            project.id, outcome_id, status, score,
+        )
+        return {"id": str(review.id), "score": float(review.score), "weighted_score": float(review.weighted_score)}
 
     @staticmethod
     def update_review(review_id, data: dict, user):
-        """data = PEReviewUpdateSerializer.validated_data"""
-        review            = get_object_or_404(ProjectExecutionReview, id=review_id, is_deleted=False)
-        review.status     = data["status"]
-        review.comments   = data.get("comments", "")
-        review.reviewer   = user
+        review  = get_object_or_404(ProjectExecutionReview, id=review_id)
+        status  = data["status"]
+
+        score, weighted_score = _calc_pe_score(status, review.snapshot_weight_percentage)
+
+        review.status = status
+        review.score  = score
+        review.weighted_score = weighted_score
+        review.comments = data.get("comments", "")
+        review.reviewer = user
         review.updated_by = user
-        review.save(update_fields=["status", "comments", "reviewer", "updated_by", "updated_at"])
-        logger.info("PEReviewService.update_review id=%s", review_id)
-        return _serialize_review(review)
+        review.save(update_fields=["status", "score", "weighted_score", "comments", "reviewer", "updated_by", "updated_at"])
+        logger.info("PEReviewService.update_review id=%s status=%s score=%s", review_id, status, score)
+        return {"id": str(review.id), "score": float(review.score), "weighted_score": float(review.weighted_score)}
 
     @staticmethod
     def get_execution_tree(project, org_id, month, year):
-        cycle          = ProjectReviewCycle.objects.filter(
+        cycle  = ProjectReviewCycle.objects.filter(
             project=project, review_type="project_execution", month=month, year=year
         ).first()
         review_started = cycle is not None
@@ -278,7 +305,7 @@ class PEReviewService:
         review_map = {}
         if review_started:
             reviews = ProjectExecutionReview.objects.filter(
-                project=project, month=month, year=year, is_deleted=False
+                project=project, month=month, year=year
             )
             for r in reviews:
                 key = (str(r.outcome_id), str(r.sub_outcome_id) if r.sub_outcome_id else None)
@@ -293,46 +320,60 @@ class PEReviewService:
             for outcome in outcomes:
                 sub_outcomes = ProjectExecutionSubOutcome.objects.filter(outcome=outcome, is_deleted=False)
                 if sub_outcomes.exists():
-                    sub_outcomes_data = [
-                        {
-                            "id":   str(sub.id),
+                    sub_outcomes_data = []
+                    for sub in sub_outcomes:
+                        r = review_map.get((str(outcome.id), str(sub.id)))
+                        sub_outcomes_data.append({
+                            "id": str(sub.id),
                             "name": sub.name,
+                            "weight_percentage": float(sub.weight_percentage),
                             "review": {
-                                "id":       str(r.id),
-                                "status":   r.status,
-                                "comments": r.comments,
-                            } if (r := review_map.get((str(outcome.id), str(sub.id)))) else None,
-                        }
-                        for sub in sub_outcomes
-                    ]
+                                "id": str(r.id),
+                                "status":  r.status,
+                                "score": float(r.score),
+                                "weighted_score":   float(r.weighted_score),
+                                "weight_percentage": float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else None,
+                                "comments":  r.comments,
+                            } if r else None,
+                        })
                     outcomes_data.append({
-                        "id":           str(outcome.id),
-                        "name":         outcome.name,
+                        "id":   str(outcome.id),
+                        "name": outcome.name,
+                        "weight_percentage": float(outcome.weight_percentage),
                         "sub_outcomes": sub_outcomes_data,
-                        "review":       None,
+                        "review":  None,
                     })
                 else:
                     r = review_map.get((str(outcome.id), None))
                     outcomes_data.append({
-                        "id":           str(outcome.id),
-                        "name":         outcome.name,
-                        "sub_outcomes": [],
+                        "id": str(outcome.id),
+                        "name": outcome.name,
+                        "weight_percentage": float(outcome.weight_percentage),
+                        "sub_outcomes":  [],
                         "review": {
-                            "id":       str(r.id),
-                            "status":   r.status,
+                            "id": str(r.id),
+                            "status": r.status,
+                            "score": float(r.score),
+                            "weighted_score":   float(r.weighted_score),
+                            "weight_percentage": float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else None,
                             "comments": r.comments,
                         } if r else None,
                     })
-            data.append({"id": str(category.id), "name": category.name, "outcomes": outcomes_data})
+            data.append({
+                "id": str(category.id),
+                "name": category.name,
+                "weight_percentage": float(category.weight_percentage),
+                "outcomes": outcomes_data,
+            })
 
         return {
-            "org_id":         str(org_id),
-            "project_id":     str(project.id),
-            "project_name":   project.name,
-            "month":          month,
-            "year":           year,
+            "org_id": str(org_id),
+            "project_id": str(project.id),
+            "project_name": project.name,
+            "month": month,
+            "year": year,
             "review_started": review_started,
-            "cycle_status":   cycle.status if cycle else None,
-            "reviewer":       reviewer_data,
-            "data":           data,
+            "cycle_status": cycle.status if cycle else None,
+            "reviewer": reviewer_data,
+            "data": data,
         }

@@ -1,258 +1,399 @@
 {
   "PROJECT-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Project created successfully",
-  "description": "Project was created successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project created successfully",
+    "description": "Project was created successfully."
   },
   "PROJECT-002": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Project fetched successfully",
-  "description": "Project details were fetched successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project fetched successfully",
+    "description": "Project details were fetched successfully."
   },
   "PROJECT-003": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Project updated successfully",
-  "description": "Project was updated successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project updated successfully",
+    "description": "Project was updated successfully."
   },
   "PROJECT-004": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Project deleted successfully",
-  "description": "Project was deleted successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project deleted successfully",
+    "description": "Project was deleted successfully."
   },
   "PROJECT-005": {
-  "httpStatus": 500,
-  "type": "ERROR",
-  "message": "Internal server error",
-  "description": "An unexpected internal server error occurred while processing the project request."
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Internal server error",
+    "description": "An unexpected internal server error occurred while processing the project request."
   },
   "PROJECT-NOT-FOUND": {
-  "httpStatus": 404,
-  "type": "ERROR",
-  "message": "Project not found",
-  "description": "The requested project could not be found in the system."
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Project not found",
+    "description": "The requested project could not be found in the system."
   },
-  
+  "PROJECT-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Something went wrong",
+    "description": "Unexpected server error while processing project."
+  },
+  "PROJECT-VALIDATION-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Validation error",
+    "description": "Project name already exists or invalid data."
+  },
+
   "REVIEWER-CREATED": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Reviewer assigned successfully",
-  "description": "Reviewer was assigned to the project successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Reviewer assigned successfully",
+    "description": "Reviewer was assigned to the project successfully."
   },
   "REVIEWER-UPDATED": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Reviewer updated successfully",
-  "description": "Reviewer details were updated successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Reviewer updated successfully",
+    "description": "Reviewer details were updated successfully."
+  },
+  "REVIEWER-FETCHED": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Reviewer fetched successfully",
+    "description": "Project reviewer detail retrieved."
   },
   "REVIEWER-NOT-FOUND": {
-  "httpStatus": 404,
-  "type": "ERROR",
-  "message": "Reviewer not found",
-  "description": "The requested reviewer does not exist in the system."
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Reviewer not found",
+    "description": "The requested reviewer does not exist in the system."
   },
-  
+
   "RESOURCE-ALLOCATION-SAVED": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Resource allocation saved successfully",
-  "description": "Resource allocation details were saved successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Resource allocation saved successfully",
+    "description": "Resource allocation details were saved successfully."
   },
   "RESOURCE-ALLOCATION-ERROR": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Invalid resource allocation data",
-  "description": "The provided resource allocation data is invalid."
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid resource allocation data",
+    "description": "The provided resource allocation data is invalid."
   },
-  
+
   "TECH-CATEGORY-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Tech category created successfully",
-  "description": "Technology category was created successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech category created successfully",
+    "description": "Technology category was created successfully."
   },
   "TECH-CATEGORY-002": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech category updated successfully",
-  "description": "Technology category was updated successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech category updated successfully",
+    "description": "Technology category was updated successfully."
   },
   "TECH-CATEGORY-003": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech category deleted successfully",
-  "description": "Technology category was deleted successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech category deleted successfully",
+    "description": "Technology category was deleted successfully."
   },
   "TECH-CATEGORY-DUPLICATE": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Tech category already exists",
-  "description": "A technology category with the same name already exists."
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Tech category already exists",
+    "description": "A technology category with the same name already exists."
   },
   "TECH-CATEGORY-ERROR": {
-  "httpStatus": 500,
-  "type": "ERROR",
-  "message": "Unexpected error occurred",
-  "description": "An unexpected error occurred while processing the technology category request."
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Unexpected error occurred",
+    "description": "An unexpected error occurred while processing the technology category request."
   },
-  
+
   "TECH-METRIC-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Tech metric created successfully",
-  "description": "Technology metric was created successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech metric created successfully",
+    "description": "Technology metric was created successfully."
   },
   "TECH-METRIC-002": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech metric updated successfully",
-  "description": "Technology metric was updated successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech metric updated successfully",
+    "description": "Technology metric was updated successfully."
   },
   "TECH-METRIC-003": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech metric deleted successfully",
-  "description": "Technology metric was deleted successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech metric deleted successfully",
+    "description": "Technology metric was deleted successfully."
   },
   "TECH-METRIC-DUPLICATE": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Tech metric already exists",
-  "description": "A technology metric with the same name already exists."
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Tech metric already exists",
+    "description": "A technology metric with the same name already exists."
   },
   "TECH-METRIC-VALIDATION": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Validation failed",
-  "description": "Validation failed for the provided technology metric data."
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Validation failed",
+    "description": "Validation failed for the provided technology metric data."
   },
   "TECH-METRIC-ERROR": {
-  "httpStatus": 500,
-  "type": "ERROR",
-  "message": "Unexpected error occurred",
-  "description": "An unexpected error occurred while processing the technology metric request."
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Unexpected error occurred",
+    "description": "An unexpected error occurred while processing the technology metric request."
   },
-  
+
   "TECH-WEIGHTAGE-LIST": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech weightage fetched successfully",
-  "description": "Technology weightage details were fetched successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech weightage fetched successfully",
+    "description": "Technology weightage details were fetched successfully."
   },
   "TECH-WEIGHTAGE-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Tech weightage created successfully",
-  "description": "Technology weightage was created successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech weightage created successfully",
+    "description": "Technology weightage was created successfully."
   },
   "TECH-WEIGHTAGE-002": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech weightage updated successfully",
-  "description": "Technology weightage was updated successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech weightage updated successfully",
+    "description": "Technology weightage was updated successfully."
   },
   "TECH-WEIGHTAGE-003": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech weightage deleted successfully",
-  "description": "Technology weightage was deleted successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech weightage deleted successfully",
+    "description": "Technology weightage was deleted successfully."
   },
   "TECH-WEIGHTAGE-DUPLICATE": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Weightage already exists for this metric",
-  "description": "Weightage already exists for the specified technology metric."
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Weightage already exists for this metric",
+    "description": "Weightage already exists for the specified technology metric."
   },
   "TECH-WEIGHTAGE-ERROR": {
-  "httpStatus": 500,
-  "type": "ERROR",
-  "message": "Unexpected error occurred",
-  "description": "An unexpected error occurred while processing the technology weightage request."
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Unexpected error occurred",
+    "description": "An unexpected error occurred while processing the technology weightage request."
   },
-  
+
   "TECH-REVIEW-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Tech review submitted successfully",
-  "description": "Technology review was submitted successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Tech review submitted successfully",
+    "description": "Technology review was submitted successfully."
   },
   "TECH-REVIEW-002": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech review updated successfully",
-  "description": "Technology review was updated successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech review updated successfully",
+    "description": "Technology review was updated successfully."
   },
   "TECH-REVIEW-003": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Tech review deleted successfully",
-  "description": "Technology review was deleted successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Tech review deleted successfully",
+    "description": "Technology review was deleted successfully."
   },
   "TECH-REVIEW-ERROR": {
-  "httpStatus": 500,
-  "type": "ERROR",
-  "message": "Unexpected error occurred",
-  "description": "An unexpected error occurred while processing the technology review request."
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Unexpected error occurred",
+    "description": "An unexpected error occurred while processing the technology review request."
   },
-  
-  "PE-REVIEW-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Project execution review created successfully",
-  "description": "Project execution review was created successfully."
-  },
-  "PE-REVIEW-002": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Project execution review updated successfully",
-  "description": "Project execution review was updated successfully."
-  },
-  "PE-REVIEW-ERROR": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Invalid review data",
-  "description": "The provided project execution review data is invalid."
-  },
-  
+
   "PE-CATEGORY-001": {
-  "httpStatus": 201,
-  "type": "SUCCESS",
-  "message": "Project execution category created successfully",
-  "description": "Project execution category was created successfully."
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project execution category created successfully",
+    "description": "Project execution category was created successfully."
   },
   "PE-CATEGORY-002": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Project execution category updated successfully",
-  "description": "Project execution category was updated successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project execution category updated successfully",
+    "description": "Project execution category was updated successfully."
   },
   "PE-CATEGORY-003": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Project execution category deleted successfully",
-  "description": "Project execution category was deleted successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project execution category deleted successfully",
+    "description": "Project execution category was deleted successfully."
   },
   "PE-CATEGORY-DUPLICATE": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Project execution category already exists",
-  "description": "A project execution category with the same name already exists."
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Project execution category already exists",
+    "description": "A project execution category with the same name already exists."
   },
   "PE-CATEGORY-ERROR": {
-  "httpStatus": 400,
-  "type": "ERROR",
-  "message": "Invalid category data",
-  "description": "The provided project execution category data is invalid."
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid category data",
+    "description": "The provided project execution category data is invalid."
   },
-  
+
+  "PE-OUTCOME-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project execution outcome created successfully",
+    "description": "Project execution outcome was created successfully."
+  },
+  "PE-OUTCOME-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project execution outcome updated successfully",
+    "description": "Project execution outcome was updated successfully."
+  },
+  "PE-OUTCOME-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project execution outcome deleted successfully",
+    "description": "Project execution outcome was deleted successfully."
+  },
+  "PE-OUTCOME-DUPLICATE": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Project execution outcome already exists",
+    "description": "An outcome with the same name already exists under this category."
+  },
+  "PE-OUTCOME-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid outcome data",
+    "description": "The provided project execution outcome data is invalid."
+  },
+
+  "PE-SUB-OUTCOME-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project execution sub-outcome created successfully",
+    "description": "Project execution sub-outcome was created successfully."
+  },
+  "PE-SUB-OUTCOME-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project execution sub-outcome updated successfully",
+    "description": "Project execution sub-outcome was updated successfully."
+  },
+  "PE-SUB-OUTCOME-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project execution sub-outcome deleted successfully",
+    "description": "Project execution sub-outcome was deleted successfully."
+  },
+  "PE-SUB-OUTCOME-DUPLICATE": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Project execution sub-outcome already exists",
+    "description": "A sub-outcome with the same name already exists under this outcome."
+  },
+  "PE-SUB-OUTCOME-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid sub-outcome data",
+    "description": "The provided project execution sub-outcome data is invalid."
+  },
+
+  "PE-REVIEW-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Project execution review created successfully",
+    "description": "Project execution review was created successfully."
+  },
+  "PE-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Project execution review updated successfully",
+    "description": "Project execution review was updated successfully."
+  },
+  "PE-REVIEW-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid review data",
+    "description": "The provided project execution review data is invalid."
+  },
+
+  "DEVOPS-CHECKLIST-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "DevOps checklist created successfully",
+    "description": "DevOps checklist was created successfully."
+  },
+  "DEVOPS-CHECKLIST-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps checklist updated successfully",
+    "description": "DevOps checklist was updated successfully."
+  },
+  "DEVOPS-CHECKLIST-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps checklist deleted successfully",
+    "description": "DevOps checklist was deleted successfully."
+  },
+  "DEVOPS-CHECKLIST-DUPLICATE": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "DevOps checklist already exists",
+    "description": "A checklist with the same name already exists for this organisation."
+  },
+  "DEVOPS-CHECKLIST-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid checklist data",
+    "description": "The provided DevOps checklist data is invalid."
+  },
+
+  "DEVOPS-REVIEW-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "DevOps review submitted successfully",
+    "description": "DevOps execution review was created or updated successfully."
+  },
+  "DEVOPS-REVIEW-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps review updated successfully",
+    "description": "DevOps execution review was updated successfully."
+  },
+  "DEVOPS-REVIEW-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "DevOps review deleted successfully",
+    "description": "DevOps execution review was deleted successfully."
+  },
+  "DEVOPS-REVIEW-ERROR": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid review data",
+    "description": "The provided DevOps execution review data is invalid."
+  },
+  "DEVOPS-MIGRATE-ERROR": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "DevOps migration failed",
+    "description": "An error occurred while migrating DevOps audit items."
+  },
+
   "DROPDOWN-001": {
-  "httpStatus": 200,
-  "type": "SUCCESS",
-  "message": "Data fetched successfully",
-  "description": "Dropdown data was fetched successfully."
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Data fetched successfully",
+    "description": "Dropdown data was fetched successfully."
   }
-  }
-  
+}
