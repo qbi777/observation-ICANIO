@@ -6,8 +6,7 @@ import os
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-
+from pulse_app.utils.exception_handler import AppException, success_response
 from pulse_app.model.devops_models import Checklist, DevOpsAuditItemMaster
 from pulse_app.model.organisation import Organisation
 
@@ -52,11 +51,11 @@ def sync_devops_execution(request):
     try:
         rows = parse_devops_csv()
     except FileNotFoundError:
-        return Response({"success": False, "error": "devops_execution.csv not found in seeds/"}, status=500)
+        raise AppException("DEVOPS-MIGRATE-ERROR")
     try:
         org_id = get_org_id()
-    except ValueError as e:
-        return Response({"success": False, "error": str(e)}, status=500)
+    except ValueError:
+        raise AppException("DEVOPS-MIGRATE-ERROR")
 
     Checklist.objects.exclude(org_id=org_id).update(org_id=org_id)
     DevOpsAuditItemMaster.objects.exclude(org_id=org_id).update(org_id=org_id)
@@ -94,10 +93,11 @@ def sync_devops_execution(request):
                 obj.save(update_fields=["org_id", "updated_at"])
             stats["audit_items"]["updated"] += 1
 
-    return Response({
-        "success": True,
-        "org_id": str(org_id),
-        "message": "DevOps Execution synced successfully.",
-        "stats": stats,
-        "note": "Only Checklist and DevOpsAuditItemMaster are seeded. DevOpsReview rows are created when a project's review GET is triggered.",
-    })
+    return success_response(
+        "DEVOPS-CHECKLIST-001",
+        data={
+            "org_id": str(org_id),
+            "stats": stats,
+            "note": "Only Checklist and DevOpsAuditItemMaster are seeded. DevOpsReview rows are created when a project's review GET is triggered."
+        }
+    )

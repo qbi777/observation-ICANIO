@@ -11,16 +11,15 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 
 from pulse_app.model.user import User
 from pulse_app.utils.exception_handler import AppException, success_response
 from pulse_app.constants.auth_codes import AuthCodes
 
 from pulse_app.service.organisation_service import validate_org
+from pulse_app.utils.email_utils import send_invitation_email
 
 logger = logging.getLogger(__name__)
 
@@ -36,34 +35,8 @@ def invite_user(user, org_name):
     if user.password and user.password.strip() != "":
         return success_response(AuthCodes.Validation.PASSWORD_ALREADY_SET)
 
-    _send_invitation_email(user, org_name)
+    send_invitation_email(user, org_name)
     return success_response(AuthCodes.Success.INVITATION_SENT_SUCCESSFULLY)
-
-
-def _send_invitation_email(user, organization_name):
-    """Build activation link and send the HTML email."""
-    uid   = urlsafe_base64_encode(force_bytes(user.id))
-    token = PasswordResetTokenGenerator().make_token(user)
-
-    activation_link = f"{settings.FRONTEND_URL}/activate/{uid}/{token}"
-    html_content    = render_to_string(
-        "activation_mail.html",
-        {
-            "name":              user.first_name,
-            "email":             user.email,
-            "organization_name": organization_name,
-            "activation_link":   activation_link,
-        },
-    )
-    send_mail(
-        subject="You're Invited",
-        message="Activate your account",
-        from_email=settings.EMAIL_HOST_USER,
-        recipient_list=[user.email],
-        html_message=html_content,
-    )
-    logger.info("Activation email sent to %s", user.email)
-
 
 # ── Verify Activation ─────────────────────────────────────────
 

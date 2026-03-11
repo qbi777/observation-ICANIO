@@ -34,28 +34,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from pulse_app.model.organisation import Organisation
 from pulse_app.model.region import Region
 from pulse_app.constants.organisation_codes import OrgCodes
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# PRIVATE — serialiser
-# ─────────────────────────────────────────────────────────────────────────────
-
-def _serialize_org(org):
-    """Consistent dict representation of a single Organisation row."""
-    return {
-        "id":            str(org.id),
-        "name":          org.name,
-        "contact_email": org.contact_email,
-        "locality":      org.locality,
-        "region": {
-            "id":   str(org.region.id),
-            "name": org.region.name,
-        } if org.region else None,
-        "is_active":  org.is_active,
-        "created_at": org.created_at.isoformat() if org.created_at else None,
-        "updated_at": org.updated_at.isoformat() if org.updated_at else None,
-    }
-
+from pulse_app.serializers.organisation_serializer import OrganisationSerializer
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PRIVATE — field validation
@@ -190,7 +169,11 @@ def get_or_create_default_org():
     else:
         print(f"[SEED] Default organisation '{name}' already exists (id={org.id}). Skipped.")
 
-    code = OrgCodes.Success.ORG_SEEDED_SUCCESSFULLY if created else OrgCodes.ORG_FETCHED
+    code = (
+        OrgCodes.Success.ORG_SEEDED_SUCCESSFULLY
+        if created
+        else OrgCodes.Success.ORG_FETCHED_SUCCESSFULLY
+    )
     return org, created, code
 
 
@@ -216,7 +199,8 @@ def get_organisation_service(org_id):
     if not org:
         return False, "Organisation not found.", OrgCodes.NotFound.ORG_NOT_FOUND
 
-    return True, _serialize_org(org), OrgCodes.ORG_FETCHED
+    serializer = OrganisationSerializer(org)
+    return True, serializer.data, OrgCodes.Success.ORG_FETCHED_SUCCESSFULLY
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -260,7 +244,7 @@ def update_organisation_service(org_id, data, updated_by_user):
         name, contact_email, locality, region_id, exclude_id=org_id
     )
     if not valid:
-        return False, errors, OrgCodes.ORG_VALIDATION
+        return False, errors, OrgCodes.Validation.ORG_VALIDATION_ERROR
 
     # Apply changes
     update_fields = ["updated_by", "updated_at"]
@@ -286,7 +270,8 @@ def update_organisation_service(org_id, data, updated_by_user):
         return False, str(e), OrgCodes.Validation.ORG_UPDATE_FAILED
 
     org.refresh_from_db()
-    return True, _serialize_org(org), OrgCodes.ORG_UPDATED
+    serializer = OrganisationSerializer(org)
+    return True, serializer.data, OrgCodes.Success.ORG_UPDATED_SUCCESSFULLY
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -328,13 +313,14 @@ def list_organisations_service(search="", page_number=1, page_size=10):
 
     start = (page_number - 1) * page_size
     end   = start + page_size
+    serializer = OrganisationSerializer(qs[start:end], many=True)
 
     return {
         "total_records": total_records,
         "page_number":   page_number,
         "page_size":     page_size,
         "total_pages":   total_pages,
-        "data":          [_serialize_org(o) for o in qs[start:end]],
+        "data": serializer.data,
     }
 
 def validate_org(org_id):

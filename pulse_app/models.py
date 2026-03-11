@@ -21,8 +21,10 @@ from .model.project_assignment import ProjectAssignment
 from .model.project_resource_requirements import ProjectResourceRequirement
 from .model.project_assignment_extension import ProjectAssignmentExtension
 from .model import department
+from .model.tech_weightage import TechWeightage
 from .model.university import University
 from .model.degree import Degree
+
 
 # Use __all__ to explicitly export these for Django
 
@@ -46,5 +48,6 @@ __all__ = [
     "ProjectStatus",
     "ProjectType",
     "department",
-    "ProjectAssignmentExtension"
+    "ProjectAssignmentExtension",
+    "TechWeightage",
 ]
