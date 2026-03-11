@@ -84,7 +84,7 @@ class UserProfileService:
         queryset = User.objects.filter(
             organization_id=org_id,
             is_deleted=False,
-            is_active=True,
+            #is_active=True,
         ).prefetch_related("personal_profile__designation")
 
         if search:
