@@ -6,8 +6,11 @@ No request/Response objects — pure business logic.
 """
 import jwt
 import logging
+import random
+import string
 
 from datetime import datetime, timedelta
+from django.core.cache import cache
 
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
@@ -37,7 +40,7 @@ def invite_user(user, org_name):
         return success_response(AuthCodes.Validation.PASSWORD_ALREADY_SET)
 
     _send_invitation_email(user, org_name)
-    return success_response(AuthCodes.Success.InvitationSent)
+    return success_response(AuthCodes.Success.INVITATION_SENT_SUCCESSFULLY)
 
 
 def _send_invitation_email(user, organization_name):
@@ -142,3 +145,84 @@ def set_password(uid, password, access_token):
     user.is_active      = True
     user.is_firstlogin  = False
     user.save()
+
+#send_otp_to_Email
+
+def _send_otp_email(user, otp):       
+    """Send OTP via email."""
+    html_content = render_to_string(
+        "otp_mail.html",
+        {
+            "name":  user.first_name,
+            "email": user.email,
+            "otp":   otp,
+        },
+    )
+    send_mail(
+        subject="Your Password Reset OTP",
+        message=f"Your OTP is {otp}. Valid for 10 minutes.",
+        from_email=settings.EMAIL_HOST_USER,
+        recipient_list=[user.email],
+        html_message=html_content,
+    )
+    logger.info("OTP email sent to %s", user.email)
+
+# ── Forgot Password — Step 1: Send OTP ───────────────────────
+
+def forgot_password(email: str):      
+    """
+    Check email in DB → generate OTP → send email.
+    """
+    try:
+        user = User.objects.get(email=email, is_deleted=False)
+    except User.DoesNotExist:
+        raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
+
+    otp = ''.join(random.choices(string.digits, k=6))
+    cache_key = f"otp:{email}"
+    cache.set(cache_key, otp, timeout=600)
+
+    logger.info("OTP generated for email=%s", email)
+    _send_otp_email(user, otp)
+    return {"email": email}
+
+
+def verify_otp(email: str, otp: str):
+    """Verify OTP → store verified flag."""
+    cache_key = f"otp:{email}"
+    cached_otp = cache.get(cache_key)
+
+    if cached_otp is None:
+        raise AppException(AuthCodes.Validation.OTP_EXPIRED)
+
+    if cached_otp != otp:
+        raise AppException(AuthCodes.Validation.INVALID_OTP)
+
+    cache.delete(cache_key)
+    cache.set(f"otp_verified:{email}", True, timeout=600)
+
+    logger.info("OTP verified for email=%s", email)
+    return None    
+
+
+def reset_password(email: str, new_password: str):
+    """Check verified flag → set new password."""
+    if not cache.get(f"otp_verified:{email}"):
+        raise AppException(AuthCodes.Validation.INVALID_OTP)
+
+    try:
+        user = User.objects.get(email=email, is_deleted=False)
+    except User.DoesNotExist:
+        raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
+
+    if user.check_password(new_password):
+        raise AppException(AuthCodes.Warning.SAME_PASSWORD_AS_CURRENT)
+
+    if len(new_password) < 6:
+        raise AppException(AuthCodes.Validation.PASSWORD_TOO_SHORT)
+
+    user.set_password(new_password)
+    user.save()
+    cache.delete(f"otp_verified:{email}")
+
+    logger.info("Password reset successfully for user=%s", user.id)

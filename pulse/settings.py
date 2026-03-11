@@ -1,3 +1,4 @@
+
 """
 Django settings for pulse project.
 
@@ -108,6 +109,12 @@ SIMPLE_JWT = {
     "ISSUER": os.getenv("JWT_ISSUER", "pulse-api"),
 }
 
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    }
+}
+
 # SSO
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
@@ -128,7 +135,7 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
-ACTIVATION_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 10))
+ACTIVATION_TOKEN_EXPIRE_MINUTES = os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 300)
 PASSWORD_RESET_TIMEOUT = os.getenv("PASSWORD_RESET_TIMEOUT", 3600)  # in seconds
 
 # ── Logging ───────────────────────────────────────────────────────────────────

@@ -16,7 +16,8 @@ class AuthCodes:
         ACTIVATION_VERIFIED_SUCCESSFULLY    = "AUTH-030"
         PASSWORD_SET_SUCCESSFULLY           = "AUTH-033"
         INVITATION_SENT_SUCCESSFULLY        = "AUTH-043"
-
+        OTP_SENT_SUCCESSFULLY               = "AUTH-051" 
+        OTP_VERIFIED_SUCCESSFULLY           = "AUTH-052"  
     class NotFound:
         USER_NOT_FOUND                      = "AUTH-006"
 
@@ -38,7 +39,8 @@ class AuthCodes:
         INVALID_USER_STATE                  = "AUTH-042"
         PASSWORD_TOO_SHORT                  = "AUTH-050"
         LOGIN_FAILED                        = "AUTH-024"
-
+        INVALID_OTP                         = "AUTH-053"
+        OTP_EXPIRED                         = "AUTH-054"  
     class Warning:
         SAME_PASSWORD_AS_CURRENT            = "AUTH-009"
         TOKEN_EXPIRED_WARNING               = "AUTH-018"

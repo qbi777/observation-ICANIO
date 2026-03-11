@@ -202,5 +202,29 @@
   "type": "ERROR",
   "message": "Password too short",
   "description": "Password must be at least 6 characters."
-}
+},
+"AUTH-051": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "OTP sent successfully",
+    "description": "A 6-digit OTP has been sent to your email."
+  },
+  "AUTH-052": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "OTP verified successfully",
+    "description": "OTP verified. You can now reset your password."
+  },
+  "AUTH-053": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid OTP",
+    "description": "The OTP entered is incorrect. Please try again."
+  },
+  "AUTH-054": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "OTP expired",
+    "description": "The OTP has expired. Please request a new one."
+  }
 }

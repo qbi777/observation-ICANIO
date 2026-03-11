@@ -3,10 +3,9 @@
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
-from .auth_controller import login, google_sso_login
+from .auth_controller import login, google_sso_login, forgot_password_api, reset_password_api
 from pulse_app.service.seed import seed_master_data
 from pulse_app.controller.user_controller import list_users, seed_delivery_managers, seed_employees
-
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
     get_project_type_dropdown,
@@ -25,6 +24,14 @@ from .dropdown_controller import (
     list_roles,
     tech_lead,
     devops_dropdown
+)
+#── Auth ────────────────────────────────────────────────────────────────────
+from .auth_controller import (
+    login,
+    google_sso_login,
+    forgot_password_api,
+    verify_otp_api,      
+    reset_password_api,
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
@@ -145,7 +152,10 @@ urlpatterns = [
     path("auth/sso/google",         google_sso_login,      name="auth-sso-google"),
     path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
     path("auth/password",           set_password_api,      name="auth-password"),
-
+    # Update urlpatterns — Auth section
+    path("auth/forgot-password",  forgot_password_api,     name="auth-forgot-password"),
+    path("auth/verify-otp",       verify_otp_api,          name="auth-verify-otp"),     
+    path("auth/reset-password",   reset_password_api,      name="auth-reset-password"),
     # ── Organisation ──────────────────────────────────────────────────────────
     # GET    → get_organisation
     # PUT    → update_organisation
@@ -188,10 +198,10 @@ urlpatterns = [
     # PUT    /org/:id/users/:id      → update_user
     # DELETE /org/:id/users/:id      → delete_user
     # GET    /users/:org_id          → list_users
-    path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
-    path("org/<uuid:org_id>/users-g/<uuid:user_id>",   get_user,     name="user-detail"),
-    path("org/<uuid:org_id>/users-u/<uuid:user_id>",   update_user,  name="user-update"),
-    path("org/<uuid:org_id>/users-d/<uuid:user_id>",   delete_user,  name="user-delete"),
+    path("org/<uuid:org_id>/users",                  create_user,  name="user-create"), 
+    path("org/<uuid:org_id>/users-g/<uuid:user_id>", get_user,     name="user-detail"),
+    path("org/<uuid:org_id>/users-u/<uuid:user_id>", update_user,  name="user-update"),
+    path("org/<uuid:org_id>/users-d/<uuid:user_id>", delete_user,  name="user-delete"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────
@@ -321,3 +331,14 @@ urlpatterns = [
     path("admin/review-data",          clear_review_data,          name="admin-review-data"),
     path("admin/devops-audit-items",   migrate_devops_audit_items, name="admin-devops-audit-items"),
 ]
+
+
+
+
+
+
+
+
+
+
+
