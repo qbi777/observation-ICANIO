@@ -117,11 +117,8 @@ from pulse_app.service.seed import (
 )
 
 # ── Organisation ──────────────────────────────────────────────────────────────
-from .organisation_controller import (
-    get_organisation,
-    update_organisation,
-    list_organisations,
-)
+# imports
+from .organisation_controller import organisations, org_detail
 
 # ── User CRUD ─────────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
@@ -146,12 +143,12 @@ urlpatterns = [
     path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
     path("auth/password",           set_password_api,      name="auth-password"),
 
-    # ── Organisation ──────────────────────────────────────────────────────────
-    # GET    → get_organisation
-    # PUT    → update_organisation
-    path("organisations",                                  list_organisations,  name="org-list"),
-    path("org/<uuid:org_id>",                              get_organisation,    name="org-detail"),
-    path("org/<uuid:org_id>",         update_organisation, name="org-user-update"),
+    # ── Organisation ──────────────────────────────────────────────────────────────
+    # GET  /organisations        → list all
+    # POST /organisations        → create new
+    # GET, PUT, DELETE  /org/:id              → single detail
+    path("organisations",         organisations, name="org-list"),
+    path("org/<uuid:org_id>",     org_detail,    name="org-detail"),
 
     # ── Dropdowns ─────────────────────────────────────────────────────────────
     path("org/<uuid:org_id>/project-types/dropdown",      get_project_type_dropdown,     name="project-type-dropdown"),
