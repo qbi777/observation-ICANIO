@@ -5,7 +5,7 @@ from django.urls import path
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
 from .auth_controller import login, google_sso_login
 from pulse_app.service.seed import seed_master_data
-from pulse_app.controller.user_controller import list_users, seed_delivery_managers, seed_employees
+from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees
 
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
@@ -124,7 +124,7 @@ from .organisation_controller import (
 )
 
 # ── User CRUD ─────────────────────────────────────────────────────────────────
-from pulse_app.controller.user_controller import create_user, get_user, update_user, delete_user
+from pulse_app.controller.user_controller import create_user, user_detail, list_users
 
 
 # =============================================================================
@@ -151,7 +151,7 @@ urlpatterns = [
     # PUT    → update_organisation
     path("organisations",                                  list_organisations,  name="org-list"),
     path("org/<uuid:org_id>",                              get_organisation,    name="org-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",         update_organisation, name="org-user-update"),
+    path("org/<uuid:org_id>",         update_organisation, name="org-user-update"),
 
     # ── Dropdowns ─────────────────────────────────────────────────────────────
     path("org/<uuid:org_id>/project-types/dropdown",      get_project_type_dropdown,     name="project-type-dropdown"),
@@ -184,14 +184,10 @@ urlpatterns = [
 
     # ── Users ─────────────────────────────────────────────────────────────────
     # POST   /org/:id/users          → create_user
-    # GET    /org/:id/users/:id      → get_user
-    # PUT    /org/:id/users/:id      → update_user
-    # DELETE /org/:id/users/:id      → delete_user
-    # GET    /users/:org_id          → list_users
+    # GET, PUT, DELETE    /org/:id/users/:id      → user_detail
+    # POST    /users/:org_id          → list_users
     path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   get_user,     name="user-detail"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   update_user,  name="user-update"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   delete_user,  name="user-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>",   user_detail,     name="user-detail"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────
