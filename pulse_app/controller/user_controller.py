@@ -64,66 +64,40 @@ def create_user(request, org_id):
     data = UnifiedUserService.create_user(org_id, serializer.validated_data, request.user)
     return success_response(UserCodes.Success.USER_CREATED_SUCCESSFULLY, data)
 
-
+# ---- USERS - GET, PUT, DELETE -------------------------------------------------------------------------
 @extend_schema(
-    summary="Get User",
-    description="Fetch full user profile — personal + education + skill in one response.",
+    summary="Get / Update / Delete User",
+    description="GET: Fetch full profile. PUT: Update sections. DELETE: Soft-delete.",
     tags=["User"],
     parameters=[
         OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
         OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
     ],
-)
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def get_user(request, org_id, user_id):
-    """Delegate to UnifiedUserService.get_user — raises AppException if not found."""
-    logger.info("get_user called user_id=%s org=%s", user_id, org_id)
-    data = UnifiedUserService.get_user(org_id, user_id)
-    return success_response(UserCodes.Success.USER_FETCHED_SUCCESSFULLY, data)
-
-
-@extend_schema(
-    summary="Update User",
-    description="Update all sections. Send only the sections you want to update.",
     request=UnifiedUserSerializer,
-    tags=["User"],
-    parameters=[
-        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
 )
-@api_view(["PUT"])
+@api_view(["GET", "PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
-def update_user(request, org_id, user_id):
-    """Validate body → UnifiedUserService.update_user → return response."""
-    serializer = UnifiedUserSerializer(
-        data=request.data, context={"request": request, "user_id": user_id}
-    )
-    if not serializer.is_valid():
-        return validation_error_response(serializer.errors)
+def user_detail(request, org_id, user_id):
 
-    logger.info("update_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
-    data = UnifiedUserService.update_user(org_id, user_id, serializer.validated_data, request.user)
-    return success_response(UserCodes.Success.USER_UPDATED_SUCCESSFULLY, data)
+    if request.method == "GET":
+        logger.info("get_user called user_id=%s org=%s", user_id, org_id)
+        data = UnifiedUserService.get_user(org_id, user_id)
+        return success_response(UserCodes.Success.USER_FETCHED_SUCCESSFULLY, data)
 
+    elif request.method == "PUT":
+        serializer = UnifiedUserSerializer(
+            data=request.data, context={"request": request, "user_id": user_id}
+        )
+        if not serializer.is_valid():
+            return validation_error_response(serializer.errors)
+        logger.info("update_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
+        data = UnifiedUserService.update_user(org_id, user_id, serializer.validated_data, request.user)
+        return success_response(UserCodes.Success.USER_UPDATED_SUCCESSFULLY, data)
 
-@extend_schema(
-    summary="Delete User",
-    description="Soft-delete a user by setting is_deleted=True.",
-    tags=["User"],
-    parameters=[
-        OpenApiParameter("org_id",  OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-        OpenApiParameter("user_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
-    ],
-)
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_user(request, org_id, user_id):
-    """Delegate to UnifiedUserService.delete_user — raises AppException if not found."""
-    logger.info("delete_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
-    data = UnifiedUserService.delete_user(org_id, user_id, request.user)
-    return success_response(UserCodes.Success.USER_DELETED_SUCCESSFULLY, data)
+    elif request.method == "DELETE":
+        logger.info("delete_user called user_id=%s org=%s by user=%s", user_id, org_id, request.user.id)
+        data = UnifiedUserService.delete_user(org_id, user_id, request.user)
+        return success_response(UserCodes.Success.USER_DELETED_SUCCESSFULLY, data)
 
 
 # ── List Users ────────────────────────────────────────────────────────────────
