@@ -21,14 +21,10 @@ class AuthService:
 
     @staticmethod
     def login(email: str, password: str, request) -> dict:
-        """
-        Validate credentials and return token payload.
-        Raises AppException on any failure — never returns an HTTP response.
-        """
         logger.info("login attempt for email=%s", email)
 
         try:
-            user = User.objects.get(email=email)
+            user = User.objects.select_related("role", "organization").get(email=email)
         except User.DoesNotExist:
             logger.warning("login failed — user not found: %s", email)
             raise AppException(AuthCodes.Validation.INVALID_CREDENTIALS)
@@ -48,7 +44,11 @@ class AuthService:
         return {
             "user_id":         str(authenticated_user.id),
             "organisation_id": str(authenticated_user.organization.id)
-                               if authenticated_user.organization else None,
+                            if authenticated_user.organization else None,
+            "role_id":         str(authenticated_user.role.id)
+                            if authenticated_user.role else None,
+            "role_name":       authenticated_user.role.name
+                            if authenticated_user.role else None,
             "is_first_login":  authenticated_user.is_firstlogin,
             "access_token":    tokens["access"],
             "refresh_token":   tokens["refresh"],

@@ -28,7 +28,7 @@ class SSOService:
     @staticmethod
     def _get_user_for_sso(email: str):
         try:
-            user = User.objects.get(email=email)
+            user = User.objects.select_related("role", "organization").get(email=email)
         except User.DoesNotExist:
             raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
@@ -43,6 +43,8 @@ class SSOService:
         return {
             "user_id":         str(user.id),
             "organisation_id": str(user.organization.id) if user.organization else None,
+            "role_id":         str(user.role.id)         if user.role         else None,
+            "role_name":       user.role.name             if user.role         else None,
             "is_first_login":  user.is_firstlogin,
             "access_token":    tokens["access"],
             "refresh_token":   tokens["refresh"],
