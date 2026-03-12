@@ -138,4 +138,3 @@ def org_detail(request, org_id):
             return validation_error_response({"message": result})
 
         return success_response(code, data=result)
-

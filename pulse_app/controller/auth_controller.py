@@ -12,11 +12,24 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 
 from pulse_app.constants.auth_codes import AuthCodes
-from pulse_app.serializers.auth_serializers import LoginSerializer
+from pulse_app.serializers.auth_serializers import (
+    LoginSerializer,
+    ForgotPasswordSerializer,
+    VerifyOTPSerializer,
+    ResetPasswordSerializer,
+)
 from pulse_app.serializers.sso_serializers import GoogleSSOSerializer
 from pulse_app.service.auth_service import AuthService
 from pulse_app.service.sso_service import SSOService
-from pulse_app.utils.exception_handler import success_response, validation_error_response
+from pulse_app.service.user_service import (
+    forgot_password,
+    verify_otp,
+    reset_password,
+)
+from pulse_app.utils.exception_handler import (
+    success_response,
+    validation_error_response,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -66,3 +79,83 @@ def google_sso_login(request):
         serializer.validated_data["redirectUri"],
     )
     return success_response(AuthCodes.Success.LOGIN_COMPLETED_SUCCESSFULLY, data=data)
+
+
+# ── Forgot Password — Step 1: Send OTP ───────────────────────────────────────
+
+@extend_schema(
+    summary="Forgot Password - Send OTP",
+    description="Validates email format, checks DB, sends 6-digit OTP to email. Same endpoint for resend.",
+    request=ForgotPasswordSerializer,
+    tags=["Auth"],
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def forgot_password_api(request):
+    serializer = ForgotPasswordSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info(
+        "forgot_password_api called for email=%s",
+        serializer.validated_data["email"]
+    )
+    forgot_password(
+        serializer.validated_data["email"],
+        request=request,                    # 👈 passed for audit logging
+    )
+    return success_response(AuthCodes.Success.OTP_SENT_SUCCESSFULLY)
+
+
+# ── Forgot Password — Step 2: Verify OTP ─────────────────────────────────────
+
+@extend_schema(
+    summary="Forgot Password - Verify OTP",
+    description="Verify the 6-digit OTP sent to email. Stays on OTP page if resend was used.",
+    request=VerifyOTPSerializer,
+    tags=["Auth"],
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def verify_otp_api(request):
+    serializer = VerifyOTPSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info(
+        "verify_otp_api called for email=%s",
+        serializer.validated_data["email"]
+    )
+    verify_otp(
+        serializer.validated_data["email"],
+        serializer.validated_data["otp"],
+        request=request,                    # 👈 passed for audit logging
+    )
+    return success_response(AuthCodes.Success.OTP_VERIFIED_SUCCESSFULLY)
+
+
+# ── Forgot Password — Step 3: Reset Password ──────────────────────────────────
+
+@extend_schema(
+    summary="Forgot Password - Reset Password",
+    description="Submit email and new password after OTP verification. Sends confirmation email on success.",
+    request=ResetPasswordSerializer,
+    tags=["Auth"],
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def reset_password_api(request):
+    serializer = ResetPasswordSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info(
+        "reset_password_api called for email=%s",
+        serializer.validated_data["email"]
+    )
+    reset_password(
+        serializer.validated_data["email"],
+        serializer.validated_data["password"],
+        request=request,                    # 👈 passed for audit logging
+    )
+    return success_response(AuthCodes.Success.PASSWORD_RESET_SUCCESSFULLY)

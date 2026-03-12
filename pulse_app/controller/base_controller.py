@@ -3,9 +3,9 @@
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
-from .auth_controller import login, google_sso_login
+from .auth_controller import login, google_sso_login,verify_otp_api,forgot_password_api,reset_password_api
 from pulse_app.service.seed import seed_master_data
-from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees
+from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees,set_password_api as user_set_password_api
 
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
@@ -142,7 +142,9 @@ urlpatterns = [
     path("auth/sso/google",         google_sso_login,      name="auth-sso-google"),
     path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
     path("auth/password",           set_password_api,      name="auth-password"),
-
+    path("auth/forgot-password",    forgot_password_api,   name="auth-forgot-password"),  # send + resend OTP
+    path("auth/verify-otp",         verify_otp_api,        name="auth-verify-otp"),        # verify OTP
+    path("auth/reset-password",     reset_password_api,    name="auth-reset-password"),    # reset password
     # ── Organisation ──────────────────────────────────────────────────────────────
     # GET  /organisations        → list all
     # POST /organisations        → create new
