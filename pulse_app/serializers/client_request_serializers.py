@@ -32,5 +32,6 @@ class UpdateClientRequestSerializer(serializers.Serializer):
     contact_person = serializers.CharField(required=False, allow_blank=True)
     phone = serializers.CharField(required=False, allow_blank=True)
     locality = serializers.CharField(required=False, allow_blank=True)
+    industry = serializers.CharField(required=False, allow_blank=True)
     region = serializers.UUIDField(required=False)
     managed_by = serializers.UUIDField(required=False)

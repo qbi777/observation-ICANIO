@@ -136,6 +136,7 @@ class ClientService:
                 if client.region else None
             ),
             "locality":       client.locality,
+            "industry":       client.industry,
             "contact_person": client.contact_person,
             "contact_email":  client.contact_email,
             "phone":          client.phone,
