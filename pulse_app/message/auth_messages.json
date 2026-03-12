@@ -200,8 +200,8 @@
   "AUTH-050": {
   "httpStatus": 400,
   "type": "ERROR",
-  "message": "Password too short",
-  "description": "Password must be at least 6 characters."
+  "message": "Password does not meet requirements",
+  "description": "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one special character."
 },
 "AUTH-051": {
     "httpStatus": 200,
@@ -226,5 +226,11 @@
     "type": "ERROR",
     "message": "OTP expired",
     "description": "The OTP has expired. Please request a new one."
+  },
+  "AUTH-055": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "OTP resent successfully",
+    "description": "A new OTP has been sent to your email."
   }
 }

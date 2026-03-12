@@ -8,10 +8,13 @@ import jwt
 import logging
 import random
 import string
+import re
 
 from datetime import datetime, timedelta
 from django.core.cache import cache
-
+from pulse_app.utils.email_utils import send_otp_email,send_password_reset_success_email
+from pulse_app.utils.audit_logger import log_audit
+from pulse_app.model.audit_log import AuditLog
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.mail import send_mail
@@ -146,83 +149,141 @@ def set_password(uid, password, access_token):
     user.is_firstlogin  = False
     user.save()
 
-#send_otp_to_Email
-
-def _send_otp_email(user, otp):       
-    """Send OTP via email."""
-    html_content = render_to_string(
-        "otp_mail.html",
-        {
-            "name":  user.first_name,
-            "email": user.email,
-            "otp":   otp,
-        },
-    )
-    send_mail(
-        subject="Your Password Reset OTP",
-        message=f"Your OTP is {otp}. Valid for 10 minutes.",
-        from_email=settings.EMAIL_HOST_USER,
-        recipient_list=[user.email],
-        html_message=html_content,
-    )
-    logger.info("OTP email sent to %s", user.email)
 
 # ── Forgot Password — Step 1: Send OTP ───────────────────────
 
-def forgot_password(email: str):      
-    """
-    Check email in DB → generate OTP → send email.
-    """
+def forgot_password(email: str, request=None):
     try:
         user = User.objects.get(email=email, is_deleted=False)
     except User.DoesNotExist:
+        log_audit(
+            module=  AuditLog.Module.AUTH,
+            step=    AuditLog.Step.REQUEST_OTP,
+            status=  AuditLog.Status.FAILED,
+            request= request,
+        )
         raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
+    cache.delete(f"otp:{email}")
     otp = ''.join(random.choices(string.digits, k=6))
-    cache_key = f"otp:{email}"
-    cache.set(cache_key, otp, timeout=600)
+    cache.set(f"otp:{email}", otp, timeout=600)
+    send_otp_email(user, otp)
 
-    logger.info("OTP generated for email=%s", email)
-    _send_otp_email(user, otp)
-    return {"email": email}
+    log_audit(
+        module=  AuditLog.Module.AUTH,
+        step=    AuditLog.Step.REQUEST_OTP,
+        status=  AuditLog.Status.SUCCESS,
+        user=    user,
+        request= request,
+    )
+    return None
 
 
-def verify_otp(email: str, otp: str):
-    """Verify OTP → store verified flag."""
-    cache_key = f"otp:{email}"
-    cached_otp = cache.get(cache_key)
+def verify_otp(email: str, otp: str, request=None):
+    cached_otp = cache.get(f"otp:{email}")
 
     if cached_otp is None:
+        log_audit(
+            module=  AuditLog.Module.AUTH,
+            step=    AuditLog.Step.VERIFY_OTP,
+            status=  AuditLog.Status.FAILED,
+            request= request,
+        )
         raise AppException(AuthCodes.Validation.OTP_EXPIRED)
 
     if cached_otp != otp:
+        log_audit(
+            module=  AuditLog.Module.AUTH,
+            step=    AuditLog.Step.VERIFY_OTP,
+            status=  AuditLog.Status.FAILED,
+            request= request,
+        )
         raise AppException(AuthCodes.Validation.INVALID_OTP)
 
-    cache.delete(cache_key)
-    cache.set(f"otp_verified:{email}", True, timeout=600)
+    cache.delete(f"otp:{email}")
+    cache.set(f"otp_verified:{email}", True, timeout=300)
 
-    logger.info("OTP verified for email=%s", email)
-    return None    
+    try:
+        user = User.objects.get(email=email, is_deleted=False)
+    except User.DoesNotExist:
+        user = None
+
+    log_audit(
+        module=  AuditLog.Module.AUTH,
+        step=    AuditLog.Step.VERIFY_OTP,
+        status=  AuditLog.Status.SUCCESS,
+        user=    user,
+        request= request,
+    )
+    return None
 
 
-def reset_password(email: str, new_password: str):
-    """Check verified flag → set new password."""
-    if not cache.get(f"otp_verified:{email}"):
+def reset_password(email: str, new_password: str, request=None):
+    verified = cache.get(f"otp_verified:{email}")
+    if not verified:
+        log_audit(
+            module=  AuditLog.Module.AUTH,
+            step=    AuditLog.Step.RESET_PASSWORD,
+            status=  AuditLog.Status.FAILED,
+            request= request,
+        )
         raise AppException(AuthCodes.Validation.INVALID_OTP)
 
     try:
         user = User.objects.get(email=email, is_deleted=False)
     except User.DoesNotExist:
+        log_audit(
+            module=  AuditLog.Module.AUTH,
+            step=    AuditLog.Step.RESET_PASSWORD,
+            status=  AuditLog.Status.FAILED,
+            request= request,
+        )
         raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
     if user.check_password(new_password):
+        log_audit(
+            module=  AuditLog.Module.AUTH,
+            step=    AuditLog.Step.RESET_PASSWORD,
+            status=  AuditLog.Status.FAILED,
+            user=    user,
+            request= request,
+        )
         raise AppException(AuthCodes.Warning.SAME_PASSWORD_AS_CURRENT)
 
-    if len(new_password) < 6:
-        raise AppException(AuthCodes.Validation.PASSWORD_TOO_SHORT)
+    # Password strength validation
+    errors = []
+    if len(new_password) < 8:
+        errors.append("Password must be at least 8 characters.")
+    if not re.search(r'[A-Z]', new_password):
+        errors.append("Must contain at least one uppercase letter.")
+    if not re.search(r'[a-z]', new_password):
+        errors.append("Must contain at least one lowercase letter.")
+    if not re.search(r'[0-9]', new_password):
+        errors.append("Must contain at least one number.")
+    if not re.search(r'[!@#$%^&*(),.?\":{}|<>]', new_password):
+        errors.append("Must contain at least one special character.")
+    if errors:
+        log_audit(
+            module=  AuditLog.Module.AUTH,
+            step=    AuditLog.Step.RESET_PASSWORD,
+            status=  AuditLog.Status.FAILED,
+            user=    user,
+            request= request,
+        )
+        raise AppException(
+            AuthCodes.Validation.PASSWORD_TOO_SHORT,
+            data={"errors": errors}
+        )
 
     user.set_password(new_password)
     user.save()
     cache.delete(f"otp_verified:{email}")
+    send_password_reset_success_email(user)
 
-    logger.info("Password reset successfully for user=%s", user.id)
+    log_audit(
+        module=  AuditLog.Module.AUTH,
+        step=    AuditLog.Step.RESET_PASSWORD,
+        status=  AuditLog.Status.SUCCESS,
+        user=    user,
+        request= request,
+    )

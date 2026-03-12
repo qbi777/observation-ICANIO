@@ -153,7 +153,7 @@ urlpatterns = [
     path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
     path("auth/password",           set_password_api,      name="auth-password"),
     # Update urlpatterns — Auth section
-    path("auth/forgot-password",  forgot_password_api,     name="auth-forgot-password"),
+    path("auth/forgot-password",  forgot_password_api,     name="auth-forgot-password"), 
     path("auth/verify-otp",       verify_otp_api,          name="auth-verify-otp"),     
     path("auth/reset-password",   reset_password_api,      name="auth-reset-password"),
     # ── Organisation ──────────────────────────────────────────────────────────
@@ -199,9 +199,9 @@ urlpatterns = [
     # DELETE /org/:id/users/:id      → delete_user
     # GET    /users/:org_id          → list_users
     path("org/<uuid:org_id>/users",                  create_user,  name="user-create"), 
-    path("org/<uuid:org_id>/users-g/<uuid:user_id>", get_user,     name="user-detail"),
-    path("org/<uuid:org_id>/users-u/<uuid:user_id>", update_user,  name="user-update"),
-    path("org/<uuid:org_id>/users-d/<uuid:user_id>", delete_user,  name="user-delete"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>", get_user,     name="user-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>", update_user,  name="user-update"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>", delete_user,  name="user-delete"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────

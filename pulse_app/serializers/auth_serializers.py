@@ -1,4 +1,5 @@
 # pulse_app/serializers/auth_serializers.py
+import re
 from rest_framework import serializers
 from ..constants.validation_codes import ValidationCodes
 
@@ -58,6 +59,17 @@ class VerifyOTPSerializer(serializers.Serializer):
     )
 
 
+class ResendOTPSerializer(serializers.Serializer):
+    """Resend OTP — only needs email."""
+    email = serializers.EmailField(
+        required=True,
+        error_messages={
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
+            "invalid":  ValidationCodes.Input.INVALID_INPUT_DATA,
+        },
+    )
+
+
 class ResetPasswordSerializer(serializers.Serializer):
     """Step 3 — email + new password + confirm password."""
     email = serializers.EmailField(
@@ -69,7 +81,7 @@ class ResetPasswordSerializer(serializers.Serializer):
     )
     password = serializers.CharField(
         required=True,
-        min_length=6,
+        min_length=8,
         write_only=True,
         error_messages={
             "required":   ValidationCodes.Input.FIELD_REQUIRED,
@@ -86,15 +98,37 @@ class ResetPasswordSerializer(serializers.Serializer):
         },
     )
 
+    def validate_password(self, value):
+        errors = []
+
+        # Minimum length
+        if len(value) < 8:
+            errors.append("Password must be at least 8 characters.")
+
+        # Uppercase letter
+        if not re.search(r'[A-Z]', value):
+            errors.append("Password must contain at least one uppercase letter.")
+
+        # Lowercase letter
+        if not re.search(r'[a-z]', value):
+            errors.append("Password must contain at least one lowercase letter.")
+
+        # Number
+        if not re.search(r'[0-9]', value):
+            errors.append("Password must contain at least one number.")
+
+        # Special character
+        if not re.search(r'[!@#$%^&*(),.?\":{}|<>]', value):
+            errors.append("Password must contain at least one special character.")
+
+        if errors:
+            raise serializers.ValidationError(errors)
+
+        return value
+
     def validate(self, data):
-        # Check passwords match
         if data["password"] != data["confirm_password"]:
             raise serializers.ValidationError({
                 "confirm_password": "Passwords do not match."
-            })
-        # Check minimum length
-        if len(data["password"]) < 6:
-            raise serializers.ValidationError({
-                "password": ValidationCodes.Input.INVALID_INPUT_DATA
             })
         return data

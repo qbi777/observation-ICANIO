@@ -17,7 +17,8 @@ class AuthCodes:
         PASSWORD_SET_SUCCESSFULLY           = "AUTH-033"
         INVITATION_SENT_SUCCESSFULLY        = "AUTH-043"
         OTP_SENT_SUCCESSFULLY               = "AUTH-051" 
-        OTP_VERIFIED_SUCCESSFULLY           = "AUTH-052"  
+        OTP_VERIFIED_SUCCESSFULLY           = "AUTH-052"
+        OTP_RESENT_SUCCESSFULLY             = "AUTH-055"  
     class NotFound:
         USER_NOT_FOUND                      = "AUTH-006"
 

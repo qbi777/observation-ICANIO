@@ -112,6 +112,7 @@ SIMPLE_JWT = {
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": BASE_DIR / "cache"
     }
 }
 
