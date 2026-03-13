@@ -58,5 +58,11 @@
     "type": "SUCCESS",
     "message": "Delivery manager fetched successfully",
     "description": "Delivery manager assigned to the client returned"
+  },
+  "CLIENT-DUPLICATE-409": {
+    "httpStatus": 409,
+    "type": "ERROR",
+    "message": "Client already exists",
+    "description": "A client with the same name or email already exists in this organisation"
   }
 }
