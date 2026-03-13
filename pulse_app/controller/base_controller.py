@@ -184,7 +184,7 @@ urlpatterns = [
     # GET, PUT, DELETE    /org/:id/users/:id      → user_detail
     # POST    /users/:org_id          → list_users
     path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   user_detail,     name="user-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>",   user_detail,  name="user-detail"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────
