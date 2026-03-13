@@ -9,6 +9,9 @@ from django.utils.http import urlsafe_base64_encode
 
 logger = logging.getLogger(__name__)
 
+class ActivationTokenGenerator(PasswordResetTokenGenerator):
+    def _make_hash_value(self, user, timestamp):
+        return str(user.id) + str(timestamp) + str(user.is_active)
 
 def send_invitation_email(user, organization_name):
     """
@@ -16,7 +19,7 @@ def send_invitation_email(user, organization_name):
     """
 
     uid = urlsafe_base64_encode(force_bytes(user.id))
-    token = PasswordResetTokenGenerator().make_token(user)
+    token = ActivationTokenGenerator().make_token(user)
 
     activation_link = f"{settings.FRONTEND_URL}/activate/{uid}/{token}"
 
