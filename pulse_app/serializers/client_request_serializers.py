@@ -23,8 +23,8 @@ class ListClientsRequestSerializer(serializers.Serializer):
             "client_id": f.get("client_id", ""),
             "region_id": f.get("region_id", ""),
             "managed_id": f.get("managed_id", ""),
-            "sort_by": self.validated_data.get("sort_by", "created_at"),
-            "sort_order": self.validated_data.get("sort_order", "desc"),
+            "sort_by": f.get("sort_by") or self.validated_data.get("sort_by", "created_at"),
+            "sort_order": f.get("sort_order") or self.validated_data.get("sort_order", "desc"),
         }
 
 
