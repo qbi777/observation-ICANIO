@@ -259,42 +259,59 @@ class ReviewerService:
 
 
 # ── Consolidation ─────────────────────────────────────────────────────────────
-
+from datetime import datetime
+from pulse_app.model.project import Project
+from pulse_app.service.consolidation_service import upsert_consolidation
+from pulse_app.serializers.project_consolidation_serializer import ProjectConsolidationSerializer
+ 
+ 
 class ConsolidationService:
-
+ 
     @staticmethod
-    def get_project_consolidation(project, org_id, month):
-        validate_org(org_id)
+    def get_project_consolidation(project, org_id, month, year):
         """
         Returns consolidation response dict for a single project.
+        year is passed through so upsert_consolidation can scope
+        the review queries to the correct cycle.
         """
-        consolidation = upsert_consolidation(project=project, org_id=org_id, month=month)
-        serializer    = ProjectConsolidationSerializer(consolidation)
+        consolidation = upsert_consolidation(
+            project=project,
+            org_id=org_id,
+            month=month,
+            year=year,
+        )
+        serializer = ProjectConsolidationSerializer(consolidation)
         return {
             "org_id":       str(org_id),
             "project_id":   str(project.id),
             "project_name": project.name,
             "month":        month,
+            "year":         year,
             "data":         serializer.data,
         }
-
+ 
     @staticmethod
-    def get_org_consolidation(org_id, month):
-        validate_org(org_id)
+    def get_org_consolidation(org_id, month, year):
         """
         Returns consolidation response dict for all projects in an org.
         """
         projects = Project.objects.filter(organization_id=org_id, is_deleted=False)
         results  = []
         for project in projects:
-            consolidation = upsert_consolidation(project=project, org_id=org_id, month=month)
-            serializer    = ProjectConsolidationSerializer(consolidation)
+            consolidation = upsert_consolidation(
+                project=project,
+                org_id=org_id,
+                month=month,
+                year=year,
+            )
+            serializer = ProjectConsolidationSerializer(consolidation)
             results.append({
                 "project_id":   str(project.id),
                 "project_name": project.name,
                 **serializer.data,
             })
-        return {"org_id": str(org_id), "month": month, "data": results}
+        return {"org_id": str(org_id), "month": month, "year": year, "data": results}
+
 
 
 # ── Project Execution ─────────────────────────────────────────────────────────
