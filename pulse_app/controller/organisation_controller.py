@@ -15,9 +15,6 @@ METHODS:
   GET    /org/<org_id>                 → get detail
   PUT    /org/<org_id>                 → update (partial — send only changed fields)
   DELETE /org/<org_id>                 → soft-delete
-
-IMPORTS TO UPDATE IN base_controller.py:
-  from .organisation_controller import organisations, org_detail, list_organisations
 """
 
 import logging
@@ -25,7 +22,11 @@ import logging
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
-from pulse_app.utils.exception_handler import success_response, validation_error_response
+from pulse_app.utils.exception_handler import (
+    success_response,
+    validation_error_response,
+    AppException,
+)
 from pulse_app.service.organisation_service import (
     list_organisations_service,
     create_organisation_service,
@@ -56,35 +57,60 @@ def organisations(request):
 
     # ── LIST ──────────────────────────────────────────────────────────────────
     if request.method == "GET":
-        search      = request.query_params.get("search",      "").strip()
-        page_number = int(request.query_params.get("page_number", 1))
-        page_size   = int(request.query_params.get("page_size",  10))
+        try:
+            search      = request.query_params.get("search",      "").strip()
+            page_number = int(request.query_params.get("page_number", 1))
+            page_size   = int(request.query_params.get("page_size",  10))
 
-        logger.info("list_organisations called by user=%s", request.user.id)
+            logger.info("list_organisations called by user=%s", request.user.id)
 
-        result = list_organisations_service(
-            search=search,
-            page_number=page_number,
-            page_size=page_size,
-        )
-        return success_response(OrgCodes.Success.ORG_LIST_FETCHED_SUCCESSFULLY, data=result)
+            result = list_organisations_service(
+                search=      search,
+                page_number= page_number,
+                page_size=   page_size,
+            )
+            return success_response(
+                OrgCodes.Success.ORG_LIST_FETCHED_SUCCESSFULLY,
+                data=result
+            )
+
+        except AppException:
+            raise
+
+        except Exception as e:
+            logger.exception(
+                "list_organisations unexpected error | user=%s | error=%s",
+                request.user.id, str(e)
+            )
+            raise AppException(OrgCodes.Error.INTERNAL_SERVER_ERROR)
 
     # ── CREATE ────────────────────────────────────────────────────────────────
     elif request.method == "POST":
-        serializer = OrganisationCreateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return validation_error_response(serializer.errors)
+        try:
+            serializer = OrganisationCreateSerializer(data=request.data)
+            if not serializer.is_valid():
+                return validation_error_response(serializer.errors)
 
-        logger.info("create_organisation called by user=%s", request.user.id)
+            logger.info("create_organisation called by user=%s", request.user.id)
 
-        ok, result, code = create_organisation_service(
-            serializer.validated_data, request.user
-        )
-        if not ok:
-            errors = result if isinstance(result, dict) else {"message": result}
-            return validation_error_response(errors)
+            result = create_organisation_service(
+                serializer.validated_data,
+                request.user
+            )
+            return success_response(
+                OrgCodes.Success.ORG_CREATED_SUCCESSFULLY,
+                data=result
+            )
 
-        return success_response(code, data=result)
+        except AppException:
+            raise
+
+        except Exception as e:
+            logger.exception(
+                "create_organisation unexpected error | user=%s | error=%s",
+                request.user.id, str(e)
+            )
+            raise AppException(OrgCodes.Error.INTERNAL_SERVER_ERROR)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -102,39 +128,77 @@ def org_detail(request, org_id):
 
     # ── GET DETAIL ────────────────────────────────────────────────────────────
     if request.method == "GET":
-        logger.info("get_organisation called org=%s by user=%s", org_id, request.user.id)
+        try:
+            logger.info(
+                "get_organisation called org=%s by user=%s",
+                org_id, request.user.id
+            )
+            result = get_organisation_service(org_id)
+            return success_response(
+                OrgCodes.Success.ORG_FETCHED_SUCCESSFULLY,
+                data=result
+            )
 
-        found, result, code = get_organisation_service(org_id)
-        if not found:
-            return validation_error_response({"message": result})
+        except AppException:
+            raise
 
-        return success_response(code, data=result)
+        except Exception as e:
+            logger.exception(
+                "get_organisation unexpected error | org=%s | error=%s",
+                org_id, str(e)
+            )
+            raise AppException(OrgCodes.Error.INTERNAL_SERVER_ERROR)
 
     # ── UPDATE ────────────────────────────────────────────────────────────────
     elif request.method == "PUT":
-        serializer = OrganisationUpdateSerializer(data=request.data)
-        if not serializer.is_valid():
-            return validation_error_response(serializer.errors)
+        try:
+            serializer = OrganisationUpdateSerializer(data=request.data)
+            if not serializer.is_valid():
+                return validation_error_response(serializer.errors)
 
-        logger.info("update_organisation called org=%s by user=%s", org_id, request.user.id)
+            logger.info(
+                "update_organisation called org=%s by user=%s",
+                org_id, request.user.id
+            )
+            result = update_organisation_service(
+                org_id=          org_id,
+                data=            serializer.validated_data,
+                updated_by_user= request.user,
+            )
+            return success_response(
+                OrgCodes.Success.ORG_UPDATED_SUCCESSFULLY,
+                data=result
+            )
 
-        ok, result, code = update_organisation_service(
-            org_id=org_id,
-            data=serializer.validated_data,
-            updated_by_user=request.user,
-        )
-        if not ok:
-            errors = result if isinstance(result, dict) else {"message": result}
-            return validation_error_response(errors)
+        except AppException:
+            raise
 
-        return success_response(code, data=result)
+        except Exception as e:
+            logger.exception(
+                "update_organisation unexpected error | org=%s | error=%s",
+                org_id, str(e)
+            )
+            raise AppException(OrgCodes.Error.INTERNAL_SERVER_ERROR)
 
     # ── DELETE ────────────────────────────────────────────────────────────────
     elif request.method == "DELETE":
-        logger.info("delete_organisation called org=%s by user=%s", org_id, request.user.id)
+        try:
+            logger.info(
+                "delete_organisation called org=%s by user=%s",
+                org_id, request.user.id
+            )
+            result = delete_organisation_service(org_id, request.user)
+            return success_response(
+                OrgCodes.Success.ORG_DELETED_SUCCESSFULLY,
+                data=result
+            )
 
-        ok, result, code = delete_organisation_service(org_id, request.user)
-        if not ok:
-            return validation_error_response({"message": result})
+        except AppException:
+            raise
 
-        return success_response(code, data=result)
+        except Exception as e:
+            logger.exception(
+                "delete_organisation unexpected error | org=%s | error=%s",
+                org_id, str(e)
+            )
+            raise AppException(OrgCodes.Error.INTERNAL_SERVER_ERROR)
