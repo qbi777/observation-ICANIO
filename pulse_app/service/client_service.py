@@ -84,6 +84,8 @@ class ClientService:
                 | Q(managed_by__first_name__icontains=search)
                 | Q(managed_by__last_name__icontains=search)
                 | Q(region__name__icontains=search)
+                | Q(managed_by__first_name__icontains=search.split()[0],
+                    managed_by__last_name__icontains=search.split()[-1])
             )
         if client_id:
             queryset = queryset.filter(id=client_id)
