@@ -273,10 +273,10 @@ from datetime import datetime
 from pulse_app.model.project import Project
 from pulse_app.service.consolidation_service import upsert_consolidation
 from pulse_app.serializers.project_consolidation_serializer import ProjectConsolidationSerializer
- 
- 
+
+
 class ConsolidationService:
- 
+
     @staticmethod
     def get_project_consolidation(project, org_id, month, year):
         """
@@ -299,7 +299,7 @@ class ConsolidationService:
             "year":         year,
             "data":         serializer.data,
         }
- 
+
     @staticmethod
     def get_org_consolidation(org_id, month, year):
         """
@@ -321,6 +321,7 @@ class ConsolidationService:
                 **serializer.data,
             })
         return {"org_id": str(org_id), "month": month, "year": year, "data": results}
+
 
 
 
