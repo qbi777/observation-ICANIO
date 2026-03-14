@@ -70,6 +70,8 @@ class ClientService:
         client_id  = filter_params.get("client_id", "")
         region_id  = filter_params.get("region_id", "")
         managed_id = filter_params.get("managed_id", "")
+        sort_by = filter_params.get("sort_by", "created_at")
+        sort_order = filter_params.get("sort_order", "desc")
 
         queryset = Client.objects.filter(
             organization_id=org_id,
@@ -94,10 +96,20 @@ class ClientService:
         if managed_id:
             queryset = queryset.filter(managed_by_id=managed_id)
 
+        SORT_FIELD_MAP = {
+            "name": "name",
+            "region": "region__name",
+            "managed_by": "managed_by__first_name",
+            "created_at": "created_at",
+        }
+        order_field = SORT_FIELD_MAP.get(sort_by, "created_at")
+        if sort_order == "desc":
+            order_field = f"-{order_field}"
+
         queryset      = queryset.distinct().annotate(project_count=Count("projects"))
         total_records = queryset.count()
         total_page    = ceil(total_records / page_size) if page_size else 1
-        queryset      = queryset.order_by("-created_at")
+        queryset = queryset.order_by(order_field)
         start         = (page_number - 1) * page_size
         page_queryset = queryset[start : start + page_size]
 

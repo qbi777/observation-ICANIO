@@ -9,6 +9,12 @@ class ListClientsRequestSerializer(serializers.Serializer):
     filter = serializers.DictField(required=False, default=dict)
     page_size = serializers.IntegerField(default=10, min_value=1, max_value=100)
     page_number = serializers.IntegerField(default=1, min_value=1)
+    sort_by = serializers.CharField(required=False, default="created_at")
+    sort_order = serializers.ChoiceField(
+        choices=["asc", "desc"],
+        required=False,
+        default="desc"
+    )
 
     def get_filter_params(self):
         f = self.validated_data.get("filter") or {}
@@ -17,6 +23,8 @@ class ListClientsRequestSerializer(serializers.Serializer):
             "client_id": f.get("client_id", ""),
             "region_id": f.get("region_id", ""),
             "managed_id": f.get("managed_id", ""),
+            "sort_by": self.validated_data.get("sort_by", "created_at"),
+            "sort_order": self.validated_data.get("sort_order", "desc"),
         }
 
 
