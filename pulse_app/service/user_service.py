@@ -24,10 +24,6 @@ from pulse_app.utils.email_utils import send_invitation_email
 logger = logging.getLogger(__name__)
 
 
-class ActivationTokenGenerator(PasswordResetTokenGenerator):
-    def _make_hash_value(self, user, timestamp):
-        return str(user.id) + str(timestamp) + str(user.is_active)
-
 # ── Invite / Activation Email ─────────────────────────────────
 
 def invite_user(user, org_name):
@@ -64,10 +60,11 @@ def verify_activation(uid, token):
             "is_expired":   False,
         })
 
-    if not ActivationTokenGenerator().check_token(user, token):
+    # Invalid or expired token
+    if not PasswordResetTokenGenerator().check_token(user, token):
         raise AppException(AuthCodes.Validation.INVALID_ACTIVATION_LINK, data={
             "is_activated": False,
-            "is_expired": True,
+            "is_expired":   True,
         })
 
     # Issue short-lived JWT for the set-password step

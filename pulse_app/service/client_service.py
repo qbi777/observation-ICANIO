@@ -28,33 +28,6 @@ class ClientService:
         Returns the created Client instance.
         """
         validate_org(organisation_id)
-
-        # ── Duplicate check ───────────────────────────────────
-        name = validated_data.get("name", "").strip()
-        contact_email = validated_data.get("contact_email", "").strip()
-
-        duplicate = Client.objects.filter(
-            organization_id=organisation_id,
-            is_deleted=False,
-        ).filter(
-            Q(name__iexact=name) |
-            Q(contact_email__iexact=contact_email)
-        ).first()
-
-        if duplicate:
-            logger.warning(
-                "Duplicate client attempt: org=%s name=%s email=%s existing_id=%s",
-                organisation_id, name, contact_email, duplicate.id
-            )
-            raise AppException(
-                ClientCodes.Validation.DUPLICATE_CLIENT,
-                data={
-                    "existing_client": {
-                        "id": str(duplicate.id),
-                        "name": duplicate.name
-                    }
-                }
-            )
         region_id    = validated_data.pop("region", None)
         managed_by_id = validated_data.pop("managed_by", None)
         user_id      = validated_data.pop("user_id", None)
@@ -105,6 +78,7 @@ class ClientService:
         )
 
         if search:
+            search = search.strip()
             queryset = queryset.filter(
                 Q(name__icontains=search)
                 | Q(managed_by__first_name__icontains=search)
