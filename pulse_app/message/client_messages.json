@@ -64,5 +64,11 @@
     "type": "ERROR",
     "message": "Client already exists",
     "description": "A client with the same name or email already exists in this organisation"
+  },
+  "CLIENT-HAS-PROJECTS-400": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Client cannot be deleted",
+    "description": "Please delete all projects under this client before deleting the client"
   }
 }

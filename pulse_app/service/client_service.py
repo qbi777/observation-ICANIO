@@ -214,7 +214,11 @@ class ClientService:
         try:
             user = User.objects.get(id=user_id)
         except User.DoesNotExist:
-            raise AppException(ClientCodes.Validation.USER_NOT_FOUND)  # fixed: was UserCodes.Client.UserNotFound
+            raise AppException(ClientCodes.Validation.USER_NOT_FOUND) # fixed: was UserCodes.Client.UserNotFound
+
+        has_projects = client.projects.filter(is_deleted=False).exists()
+        if has_projects:
+            raise AppException(ClientCodes.Validation.CLIENT_HAS_PROJECTS)
 
         client.updated_by = user
         client.is_deleted = True
