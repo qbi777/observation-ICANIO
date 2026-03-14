@@ -97,7 +97,6 @@ class ClientService:
             queryset = queryset.filter(managed_by_id=managed_id)
 
         SORT_FIELD_MAP = {
-            "name": "name",
             "clientName": "name",
             "region": "region__name",
             "managed_by": "managed_by__first_name",
