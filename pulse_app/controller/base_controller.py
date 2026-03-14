@@ -142,9 +142,9 @@ urlpatterns = [
     path("auth/sso/google",         google_sso_login,      name="auth-sso-google"),
     path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
     path("auth/password",           set_password_api,      name="auth-password"),
-    path("auth/forgot-password",    forgot_password_api,   name="auth-forgot-password"),  # send + resend OTP
-    path("auth/verify-otp",         verify_otp_api,        name="auth-verify-otp"),        # verify OTP
-    path("auth/reset-password",     reset_password_api,    name="auth-reset-password"),    # reset password
+    path("auth/forgot-password",    forgot_password_api,   name="auth-forgot-password"),  
+    path("auth/verify-otp",         verify_otp_api,        name="auth-verify-otp"),        
+    path("auth/reset-password",     reset_password_api,    name="auth-reset-password"),   
     # ── Organisation ──────────────────────────────────────────────────────────────
     # GET  /organisations        → list all
     # POST /organisations        → create new

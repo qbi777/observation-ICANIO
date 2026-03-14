@@ -29,6 +29,7 @@ from pulse_app.service.user_service import (
 from pulse_app.utils.exception_handler import (
     success_response,
     validation_error_response,
+    AppException,
 )
 
 logger = logging.getLogger(__name__)
@@ -92,22 +93,33 @@ def google_sso_login(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def forgot_password_api(request):
-    serializer = ForgotPasswordSerializer(data=request.data)
-    if not serializer.is_valid():
-        return validation_error_response(serializer.errors)
+    try:
+        serializer = ForgotPasswordSerializer(data=request.data)
+        if not serializer.is_valid():
+            return validation_error_response(serializer.errors)
 
-    logger.info(
-        "forgot_password_api called for email=%s",
-        serializer.validated_data["email"]
-    )
-    forgot_password(
-        serializer.validated_data["email"],
-        request=request,                    # 👈 passed for audit logging
-    )
-    return success_response(AuthCodes.Success.OTP_SENT_SUCCESSFULLY)
+        logger.info(
+            "forgot_password_api called for email=%s",
+            serializer.validated_data["email"]
+        )
+        forgot_password(
+            serializer.validated_data["email"],
+            request=request,
+        )
+        return success_response(AuthCodes.Success.OTP_SENT_SUCCESSFULLY)
 
+    except AppException:
+        raise 
+
+    except Exception as e:
+        logger.exception(
+            "forgot_password_api unexpected error for email=%s | error=%s",
+            request.data.get("email"), str(e)
+        )
+        raise AppException(AuthCodes.Error.INTERNAL_SERVER_ERROR)
 
 # ── Forgot Password — Step 2: Verify OTP ─────────────────────────────────────
+
 
 @extend_schema(
     summary="Forgot Password - Verify OTP",
@@ -118,20 +130,31 @@ def forgot_password_api(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def verify_otp_api(request):
-    serializer = VerifyOTPSerializer(data=request.data)
-    if not serializer.is_valid():
-        return validation_error_response(serializer.errors)
+    try:
+        serializer = VerifyOTPSerializer(data=request.data)
+        if not serializer.is_valid():
+            return validation_error_response(serializer.errors)
 
-    logger.info(
-        "verify_otp_api called for email=%s",
-        serializer.validated_data["email"]
-    )
-    verify_otp(
-        serializer.validated_data["email"],
-        serializer.validated_data["otp"],
-        request=request,                    # 👈 passed for audit logging
-    )
-    return success_response(AuthCodes.Success.OTP_VERIFIED_SUCCESSFULLY)
+        logger.info(
+            "verify_otp_api called for email=%s",
+            serializer.validated_data["email"]
+        )
+        verify_otp(
+            serializer.validated_data["email"],
+            serializer.validated_data["otp"],
+            request=request,
+        )
+        return success_response(AuthCodes.Success.OTP_VERIFIED_SUCCESSFULLY)
+
+    except AppException:
+        raise  
+
+    except Exception as e:
+        logger.exception(
+            "verify_otp_api unexpected error for email=%s | error=%s",
+            request.data.get("email"), str(e)
+        )
+        raise AppException(AuthCodes.Error.INTERNAL_SERVER_ERROR)
 
 
 # ── Forgot Password — Step 3: Reset Password ──────────────────────────────────
@@ -145,17 +168,28 @@ def verify_otp_api(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def reset_password_api(request):
-    serializer = ResetPasswordSerializer(data=request.data)
-    if not serializer.is_valid():
-        return validation_error_response(serializer.errors)
+    try:
+        serializer = ResetPasswordSerializer(data=request.data)
+        if not serializer.is_valid():
+            return validation_error_response(serializer.errors)
 
-    logger.info(
-        "reset_password_api called for email=%s",
-        serializer.validated_data["email"]
-    )
-    reset_password(
-        serializer.validated_data["email"],
-        serializer.validated_data["password"],
-        request=request,                    # 👈 passed for audit logging
-    )
-    return success_response(AuthCodes.Success.PASSWORD_RESET_SUCCESSFULLY)
+        logger.info(
+            "reset_password_api called for email=%s",
+            serializer.validated_data["email"]
+        )
+        reset_password(
+            serializer.validated_data["email"],
+            serializer.validated_data["password"],
+            request=request,
+        )
+        return success_response(AuthCodes.Success.PASSWORD_RESET_SUCCESSFULLY)
+
+    except AppException:
+        raise 
+
+    except Exception as e:
+        logger.exception(
+            "reset_password_api unexpected error for email=%s | error=%s",
+            request.data.get("email"), str(e)
+        )
+        raise AppException(AuthCodes.Error.INTERNAL_SERVER_ERROR)
