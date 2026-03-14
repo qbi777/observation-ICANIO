@@ -114,36 +114,31 @@ class ProjectService:
     def get_projects_hub(body, org_id):
         validate_org(org_id)
 
-        page = int(body.get("page", 1))
+        page      = int(body.get("page", 1))
         page_size = int(body.get("page_size", 10))
-        filters = body.get("filter") or {}
+        filters   = body.get("filter") or {}
 
-        search = filters.get("search")
-
-        client_ids = filters.get("client_ids")
+        search      = filters.get("search")
+        client_ids  = filters.get("client_ids")
         project_ids = filters.get("project_ids")
-        status_ids = filters.get("status_ids")
+        status_ids  = filters.get("status_ids")
 
-        sort_by = body.get("sort_by")
-        sort_order = body.get("sort_order", "desc")
+        sort_fields = body.get("sort_by")  # list of {field, order} or None
 
         queryset = Project.objects.select_related(
             "client", "project_status"
         ).filter(
             organization_id=org_id,
             is_deleted=False,
-            is_active=True
+            is_active=True,
         )
 
-        # ── Search (ONLY project name + client name) ──
         if search:
             queryset = queryset.filter(
                 Q(name__icontains=search) |
                 Q(client__name__icontains=search)
             )
 
-        # ── Multiple filters ──
-        # ── Multiple filters ──
         if client_ids:
             queryset = queryset.filter(client_id__in=client_ids)
 
@@ -153,46 +148,61 @@ class ProjectService:
         if status_ids:
             queryset = queryset.filter(project_status_id__in=status_ids)
 
-        # ── Sorting ──
-        order_field = "created_at"
+        # ── Sorting ──────────────────────────────────────────────
+        # Map API field names → ORM field names
+        SORT_FIELD_MAP = {
+            "project_name": "name",
+            "client_name":  "client__name",
+            "status_name":  "project_status__name",
+            "technical":    "name",   # placeholder — scores are computed, not DB columns
+            "execution":    "name",   # placeholder
+            "devops":       "name",   # placeholder
+            "consolidated": "name",   # placeholder
+            "created_at":   "created_at",
+        }
 
-        if sort_by == "project_name":
-            order_field = "name"
+        order_terms = []
 
-        if sort_order == "desc":
-            order_field = f"-{order_field}"
+        if sort_fields:
+            for entry in sort_fields:
+                field     = entry.get("field", "created_at")
+                order     = entry.get("order", "asc")
+                orm_field = SORT_FIELD_MAP.get(field, "created_at")
+                order_terms.append(f"-{orm_field}" if order == "desc" else orm_field)
 
-        queryset = queryset.order_by(order_field)
+        if not order_terms:
+            order_terms = ["-created_at"]   # default when sort_by is null / empty
+
+        queryset = queryset.order_by(*order_terms)
+        # ─────────────────────────────────────────────────────────
 
         total_records = queryset.count()
-        total_pages = ceil(total_records / page_size) if page_size else 1
+        total_pages   = ceil(total_records / page_size) if page_size else 1
 
-        start = (page - 1) * page_size
+        start         = (page - 1) * page_size
         response_data = []
 
         for project in queryset[start:start + page_size]:
-
             technical, execution, devops, consolidated = ProjectHubSerializer.generate_scores()
-
             response_data.append({
-                "project_id": project.id,
-                "project_name": project.name,
-                "client_id": project.client.id if project.client else None,
-                "client_name": project.client.name if project.client else None,
-                "technical": technical,
-                "execution": execution,
-                "devops": devops,
-                "consolidated": consolidated,
-                "status_id": project.project_status.id if project.project_status else None,
-                "status_name": project.project_status.name if project.project_status else None,
+                "project_id":    project.id,
+                "project_name":  project.name,
+                "client_id":     project.client.id   if project.client   else None,
+                "client_name":   project.client.name if project.client   else None,
+                "technical":     technical,
+                "execution":     execution,
+                "devops":        devops,
+                "consolidated":  consolidated,
+                "status_id":     project.project_status.id   if project.project_status else None,
+                "status_name":   project.project_status.name if project.project_status else None,
             })
 
         return {
             "pagination": {
-                "page": page,
-                "page_size": page_size,
+                "page":          page,
+                "page_size":     page_size,
                 "total_records": total_records,
-                "total_pages": total_pages,
+                "total_pages":   total_pages,
             },
             "data": response_data,
         }
