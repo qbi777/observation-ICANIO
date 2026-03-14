@@ -81,14 +81,21 @@ class ClientService:
 
         if search:
             search = search.strip()
-            queryset = queryset.filter(
-                Q(name__icontains=search)
-                | Q(managed_by__first_name__icontains=search)
-                | Q(managed_by__last_name__icontains=search)
-                | Q(region__name__icontains=search)
-                | Q(managed_by__first_name__icontains=search.split()[0],
-                    managed_by__last_name__icontains=search.split()[-1])
+            parts = [p for p in search.split() if p]
+            q = (
+                    Q(name__icontains=search)
+                    | Q(managed_by__first_name__icontains=search)
+                    | Q(managed_by__last_name__icontains=search)
+                    | Q(region__name__icontains=search)
             )
+
+            if len(parts) >= 2:
+                q |= Q(
+                    managed_by__first_name__icontains=parts[0],
+                    managed_by__last_name__icontains=parts[-1]
+                )
+
+            queryset = queryset.filter(q)
         if client_id:
             queryset = queryset.filter(id=client_id)
         if region_id:
