@@ -22,6 +22,7 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
             'contact_person',
             'phone',
             'locality',
+            'industry',
             'region',
             'user_id',           
             'managed_by',
