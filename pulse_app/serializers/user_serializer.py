@@ -34,6 +34,32 @@ class UserPersonalSerializer(serializers.Serializer):
             raise serializers.ValidationError("User with this email already exists.")
         return value
 
+    def validate_employee_id(self, value):
+        """Block duplicate employee_id."""
+        if not value:
+            return value
+        from pulse_app.model.personal_profile import PersonalProfile
+        instance_user_id = self.context.get("user_id")
+        qs = PersonalProfile.objects.filter(employee_id=value)
+        if instance_user_id:
+            qs = qs.exclude(user_id=instance_user_id)
+        if qs.exists():
+            raise serializers.ValidationError("Employee ID already exists.")
+        return value
+
+    def validate_phone_number(self, value):
+        """Block duplicate phone numbers."""
+        if not value:
+            return value
+        from pulse_app.model.personal_profile import PersonalProfile
+        instance_user_id = self.context.get("user_id")
+        qs = PersonalProfile.objects.filter(phone_number=value)
+        if instance_user_id:
+            qs = qs.exclude(user_id=instance_user_id)
+        if qs.exists():
+            raise serializers.ValidationError("Phone number already exists.")
+        return value
+
 
 # ── Education section ─────────────────────────────────────────
 
