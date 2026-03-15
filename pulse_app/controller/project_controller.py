@@ -1,21 +1,25 @@
 """
 pulse_app/controller/project_controller.py
 """
+
 import logging
 from datetime import datetime
 
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+
 from pulse_app.constants.project import ProjectCodes, TechCodes, PECodes, DevOpsCodes
+from pulse_app.constants.project.project_codes import ProjectCodes
+
 from pulse_app.utils.exception_handler import (
     AppException,
     success_response,
     validation_error_response,
 )
-
-from django.db import transaction
-from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
 
 from pulse_app.model import Project
 from pulse_app.model.project_execution_models import (
@@ -24,26 +28,30 @@ from pulse_app.model.project_execution_models import (
     ProjectExecutionSubOutcome,
     ProjectExecutionReview,
 )
+
 from pulse_app.serializers.project_create_serializer import ProjectCreateSerializer
 from pulse_app.serializers.project_detail_serializer import ProjectDetailSerializer
 from pulse_app.serializers.project_update_serializer import ProjectUpdateSerializer
 from pulse_app.serializers.project_request_serializers import ListProjectsHubRequestSerializer
 from pulse_app.serializers.project_reviewer_serializer import ProjectReviewerSerializer
+
 from pulse_app.service.project_service import (
     ProjectService,
     ReviewerService,
     ConsolidationService,
 )
+
 from pulse_app.service.dropdown_service import (
     get_project_dropdown_service,
     get_org_project_dropdown_service,
 )
+
 from pulse_app.service.resource_allocation_service import ResourceAllocationService
+
 from pulse_app.utils.review_cycle_validator import validate_review_period
 
 
 logger = logging.getLogger(__name__)
-
 
 # ── Project CRUD ──────────────────────────────────────────────────────────────
 
@@ -237,21 +245,6 @@ def extend_resource_allocation(request, org_id, project_id, user_id):
         extensions=extensions, performed_by=performed_by,
     )
     return success_response(ProjectCodes.Success.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
-
-
-import logging
-from datetime import datetime
-from drf_spectacular.utils import extend_schema, OpenApiParameter
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
-from django.shortcuts import get_object_or_404
-
-from pulse_app.model.project import Project
-from pulse_app.constants.project.project_codes import ProjectCodes
-from pulse_app.utils.exception_handler import success_response
-from pulse_app.service.project_service import ConsolidationService
-
-logger = logging.getLogger(__name__)
 
 
 @extend_schema(

@@ -321,9 +321,9 @@ class PEReviewService:
             reviews = ProjectExecutionReview.objects.filter(
                 project=project, month=month, year=year
             )
-            for r in reviews:
-                key = (str(r.outcome_id), str(r.sub_outcome_id) if r.sub_outcome_id else None)
-                review_map[key] = r
+            for review in reviews:
+                key = (str(review.outcome_id), str(review.sub_outcome_id) if review.sub_outcome_id else None)
+                review_map[key] = review
 
         categories = ProjectExecutionCategory.objects.filter(org_id=org_id, is_deleted=False)
         data         = []
@@ -401,8 +401,6 @@ class PEReviewService:
             "review_started": review_started,
             "cycle_status":   cycle.status if cycle else None,
             "reviewer":       reviewer_data,
-            # total_score  = sum of scores for answered items (yes → weight%, no → 0)
-            # total_target = sum of all weight_percentages (= 100 by design)
             "total_score":    round(total_score, 2),
             "total_target":   round(total_target, 2),
             "overall_percentage": round((total_score / total_target) * 100, 2) if total_target else 0.0,
