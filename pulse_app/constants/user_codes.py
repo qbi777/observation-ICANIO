@@ -22,3 +22,4 @@ class UserCodes:
     class Validation:
         INVALID_USER_DATA                  = "USER-400"
         USER_SERVER_ERROR                  = "USER-500"
+        CANNOT_DELETE_SELF                 = "USER-401"

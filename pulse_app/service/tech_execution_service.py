@@ -28,11 +28,13 @@ logger = logging.getLogger(__name__)
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _calc_score(weightage_value, scoring_criteria, metric_percentage):
-    if not scoring_criteria or scoring_criteria == 0:
-        return Decimal("0.00")
+    # Default scoring scale is 0–5; treat 0 or None as 5 (never divide by zero)
+    sc = int(scoring_criteria) if scoring_criteria else 5
+    if sc == 0:
+        sc = 5
     result = (
         Decimal(str(weightage_value))
-        / Decimal(str(scoring_criteria))
+        / Decimal(str(sc))
         * Decimal(str(metric_percentage))
     )
     return result.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -160,7 +162,7 @@ class TechMetricService:
             "category_id":      str(category.id),
             "sub_category":     metric.sub_category,
             "metric_percentage": float(metric.metric_percentage),
-            "scoring_criteria": metric.scoring_criteria,
+            "scoring_criteria": metric.scoring_criteria or 5,
             "weight_percentage": metric.weight_percentage,
         }
 
@@ -183,7 +185,7 @@ class TechMetricService:
             "category_id":      str(metric.category.id),
             "sub_category":     metric.sub_category,
             "metric_percentage": float(metric.metric_percentage),
-            "scoring_criteria": metric.scoring_criteria,
+            "scoring_criteria": metric.scoring_criteria or 5,
             "weight_percentage": metric.weight_percentage,
         }
 
@@ -232,7 +234,7 @@ class TechReviewService:
         scoring_criteria  = (
             existing.snapshot_scoring_criteria
             if existing and existing.snapshot_scoring_criteria
-            else master_metric.scoring_criteria or 5
+            else (master_metric.scoring_criteria or 5)
         )
         metric_percentage = (
             existing.snapshot_metric_percentage
@@ -253,6 +255,9 @@ class TechReviewService:
             },
         )
         logger.info("TechReviewService.upsert project=%s metric=%s month=%s", project.id, master_metric_id, month)
+        # Keep consolidation table in sync
+        from pulse_app.service.consolidation_service import update_tech_consolidation
+        update_tech_consolidation(project, org_id, month, year, user)
         return _serialize_review(review)
 
     @staticmethod
@@ -280,6 +285,9 @@ class TechReviewService:
         review.updated_by = user
         review.save(update_fields=list(set(update_fields)))
         logger.info("TechReviewService.update_review id=%s", review_id)
+        # Keep consolidation table in sync
+        from pulse_app.service.consolidation_service import update_tech_consolidation
+        update_tech_consolidation(review.project, org_id, review.month, review.year, user)
         return _serialize_review(review)
 
     @staticmethod
@@ -305,20 +313,23 @@ class TechReviewService:
             review_map = {str(r.master_metric_id): r for r in reviews}
 
         categories  = TechExecutionMasterCategory.objects.filter(org_id=org_id, is_deleted=False)
-        total_score = 0.0
-        data        = []
+        total_score  = 0.0
+        total_target = 0.0
+        data         = []
 
         for category in categories:
             metrics      = TechExecutionMasterMetric.objects.filter(category=category, is_deleted=False)
             metrics_data = []
             for metric in metrics:
+                # total_target = sum of ALL metric_percentages (= 100 by design)
+                total_target += float(metric.metric_percentage)
                 review = review_map.get(str(metric.id))
                 if review:
                     entry = {
                         "id":               str(metric.id),
                         "sub_category":     review.snapshot_sub_category or metric.sub_category,
                         "metric_percentage": float(review.snapshot_metric_percentage) if review.snapshot_metric_percentage is not None else float(metric.metric_percentage),
-                        "scoring_criteria": review.snapshot_scoring_criteria or metric.scoring_criteria,
+                        "scoring_criteria": review.snapshot_scoring_criteria or metric.scoring_criteria or 5,
                         "category_name":    review.snapshot_category_name or category.name,
                         "review": {
                             "id": str(review.id),
@@ -338,7 +349,7 @@ class TechReviewService:
                         "id":               str(metric.id),
                         "sub_category":     metric.sub_category,
                         "metric_percentage": float(metric.metric_percentage),
-                        "scoring_criteria": metric.scoring_criteria,
+                        "scoring_criteria": metric.scoring_criteria or 5,
                         "category_name":    category.name,
                         "review":           None,
                     }
@@ -354,6 +365,10 @@ class TechReviewService:
             "review_started":         review_started,
             "cycle_status":           cycle.status if cycle else None,
             "reviewer":               reviewer_data,
+            # total_score_percentage = earned score so far (sum of score_percentage for reviewed metrics)
+            # total_target           = sum of all metric_percentages (= 100 by design)
             "total_score_percentage": round(total_score, 2),
+            "total_target":           round(total_target, 2),
+            "overall_percentage":     round((total_score / total_target) * 100, 2) if total_target else 0.0,
             "data":                   data,
         }
