@@ -53,6 +53,12 @@
     "message": "Failed to process user",
     "description": "An unexpected server error occurred."
   },
+  "USER-401": {
+    "httpStatus": 400,
+    "type": "VALIDATION",
+    "message": "User deletion not allowed",
+    "description": "You cannot delete your own account."
+  },
   "USER-DROPDOWN-001": {
     "httpStatus": 200,
     "type": "SUCCESS",

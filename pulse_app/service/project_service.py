@@ -31,11 +31,22 @@ from pulse_app.constants.user_codes import UserCodes
 
 from pulse_app.service.organisation_service import validate_org
 
+from datetime import datetime
+from pulse_app.model.project import Project
+from pulse_app.service.consolidation_service import upsert_consolidation
+from pulse_app.serializers.project_consolidation_serializer import ProjectConsolidationSerializer
+
 
 logger = logging.getLogger(__name__)
 
 STATUS_CHOICES = ["yes", "no"]
-
+# Map API field names → ORM field names
+SORT_FIELD_MAP = {
+    "project_name": "name",
+    "client_name":  "client__name",
+    "status_name":  "project_status__name",
+    "created_at":   "created_at",
+}
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -149,17 +160,7 @@ class ProjectService:
             queryset = queryset.filter(project_status_id__in=status_ids)
 
         # ── Sorting ──────────────────────────────────────────────
-        # Map API field names → ORM field names
-        SORT_FIELD_MAP = {
-            "project_name": "name",
-            "client_name":  "client__name",
-            "status_name":  "project_status__name",
-            "technical":    "name",   # placeholder — scores are computed, not DB columns
-            "execution":    "name",   # placeholder
-            "devops":       "name",   # placeholder
-            "consolidated": "name",   # placeholder
-            "created_at":   "created_at",
-        }
+        
 
         order_terms = []
 
@@ -269,10 +270,6 @@ class ReviewerService:
 
 
 # ── Consolidation ─────────────────────────────────────────────────────────────
-from datetime import datetime
-from pulse_app.model.project import Project
-from pulse_app.service.consolidation_service import upsert_consolidation
-from pulse_app.serializers.project_consolidation_serializer import ProjectConsolidationSerializer
 
 
 class ConsolidationService:

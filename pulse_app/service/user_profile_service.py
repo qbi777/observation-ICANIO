@@ -3,6 +3,8 @@ User profile and dropdown service: departments, reporting-to, universities, degr
 All business logic and DB access; no request/Response.
 """
 from math import ceil
+from django.db.models.functions import Concat
+from django.db.models import Value
 
 from django.db.models import Q, Sum, FloatField, Value
 from django.db.models.functions import Coalesce
@@ -85,13 +87,17 @@ class UserProfileService:
             organization_id=org_id,
             is_deleted=False,
             #is_active=True,
-        ).prefetch_related("personal_profile__designation")
+        ).prefetch_related("personal_profile__designation").annotate(
+            full_name=Concat("first_name", Value(" "), "last_name")
+        )
 
         if search:
             queryset = queryset.filter(
                 Q(first_name__icontains=search)
                 | Q(last_name__icontains=search)
+                | Q(full_name__icontains=search)
                 | Q(personal_profile__designation__name__icontains=search)
+                | Q(personal_profile__employee_id__icontains=search)
             )
         if designation_id:
             queryset = queryset.filter(
@@ -120,6 +126,7 @@ class UserProfileService:
             profile = user.personal_profile.first()
             results.append({
                 "id": str(user.id),
+                "employee_id": profile.employee_id if profile else None,
                 "name": f"{user.first_name} {user.last_name}",
                 "designation": (
                     profile.designation.name

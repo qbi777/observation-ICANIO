@@ -428,6 +428,9 @@ class UnifiedUserService:
         Soft-delete a user.
         Raises AppException if user not found.
         """
+        if str(request_user.id) == str(user_id):
+            raise AppException(UserCodes.Validation.CANNOT_DELETE_SELF)
+        
         try:
             user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
         except User.DoesNotExist:

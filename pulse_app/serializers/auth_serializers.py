@@ -24,3 +24,14 @@ class LoginSerializer(serializers.Serializer):
             "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
         },
     )
+
+class RefreshTokenSerializer(serializers.Serializer):
+
+    refresh_token = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        error_messages={
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+        },
+    )
