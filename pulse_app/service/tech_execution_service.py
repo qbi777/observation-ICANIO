@@ -22,6 +22,9 @@ from pulse_app.service.organisation_service import validate_org
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
 
+from pulse_app.service.consolidation_service import update_tech_consolidation
+from pulse_app.service.consolidation_service import update_tech_consolidation
+
 logger = logging.getLogger(__name__)
 
 
@@ -256,7 +259,6 @@ class TechReviewService:
         )
         logger.info("TechReviewService.upsert project=%s metric=%s month=%s", project.id, master_metric_id, month)
         # Keep consolidation table in sync
-        from pulse_app.service.consolidation_service import update_tech_consolidation
         update_tech_consolidation(project, org_id, month, year, user)
         return _serialize_review(review)
 
@@ -286,7 +288,6 @@ class TechReviewService:
         review.save(update_fields=list(set(update_fields)))
         logger.info("TechReviewService.update_review id=%s", review_id)
         # Keep consolidation table in sync
-        from pulse_app.service.consolidation_service import update_tech_consolidation
         update_tech_consolidation(review.project, org_id, review.month, review.year, user)
         return _serialize_review(review)
 

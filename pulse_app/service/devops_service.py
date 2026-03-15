@@ -20,6 +20,10 @@ from pulse_app.service.organisation_service import validate_org
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
 
+
+from pulse_app.service.consolidation_service import update_devops_consolidation
+from pulse_app.service.consolidation_service import update_devops_consolidation
+
 logger = logging.getLogger(__name__)
 
 STATUS_CHOICES = ["Yes", "No"]
@@ -185,7 +189,6 @@ class DevOpsReviewService:
             project.id, checklist_id, audit_item, status_val, actual_score, month,
         )
         # Keep consolidation table in sync
-        from pulse_app.service.consolidation_service import update_devops_consolidation
         update_devops_consolidation(project, org_id, month, year, user)
         return _serialize_review(review)
 
@@ -212,7 +215,6 @@ class DevOpsReviewService:
         review.save(update_fields=["status", "actual_score", "comment", "updated_by", "updated_at"])
         logger.info("DevOpsReviewService.update_review id=%s status=%s score=%s", review_id, status_val, actual_score)
         # Keep consolidation table in sync
-        from pulse_app.service.consolidation_service import update_devops_consolidation
         update_devops_consolidation(review.project, str(review.org_id), review.month, review.year, user)
         return _serialize_review(review)
 

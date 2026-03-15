@@ -22,6 +22,8 @@ from pulse_app.model.project_review_cycle import ProjectReviewCycle
 from pulse_app.model.project_reviewer import ProjectReviewer
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
+from pulse_app.service.consolidation_service import update_pe_consolidation
+from pulse_app.service.consolidation_service import update_pe_consolidation
 
 logger = logging.getLogger(__name__)
 
@@ -277,7 +279,6 @@ class PEReviewService:
             project.id, outcome_id, status, score,
         )
         # Keep consolidation table in sync
-        from pulse_app.service.consolidation_service import update_pe_consolidation
         update_pe_consolidation(project, org_id, month, year, user)
         return {"id": str(review.id), "score": float(review.score), "weighted_score": float(review.weighted_score)}
 
@@ -298,7 +299,6 @@ class PEReviewService:
         review.save(update_fields=["status", "score", "weighted_score", "comments", "reviewer", "updated_by", "updated_at"])
         logger.info("PEReviewService.update_review id=%s status=%s score=%s", review_id, status, score)
         # Keep consolidation table in sync
-        from pulse_app.service.consolidation_service import update_pe_consolidation
         update_pe_consolidation(review.project, str(review.project.organization_id), review.month, review.year, user)
         return {"id": str(review.id), "score": float(review.score), "weighted_score": float(review.weighted_score)}
 

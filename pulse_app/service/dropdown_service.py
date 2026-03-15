@@ -21,7 +21,10 @@ from pulse_app.model.role import Role
 from pulse_app.model.user import User
 
 from pulse_app.service.organisation_service import validate_org
-
+from pulse_app.utils.exception_handler import AppException
+from pulse_app.constants.client_codes import ClientCodes
+from pulse_app.model.university import University
+from pulse_app.model.degree import Degree
 
 # ── Project types ─────────────────────────────────────────────
 
@@ -132,14 +135,12 @@ def get_reporting_to_service(org_id):
 # ── Universities ──────────────────────────────────────────────
 
 def get_university_dropdown_service():
-    from pulse_app.model.university import University
     return list(University.objects.all().values("id", "name").order_by("name"))
 
 
 # ── Degrees ───────────────────────────────────────────────────
 
 def get_degree_dropdown_service():
-    from pulse_app.model.degree import Degree
     return list(Degree.objects.all().values("id", "name").order_by("name"))
 
 
@@ -184,8 +185,7 @@ def get_devops_users_service(org_id):
 
 
 # ── Client delivery manager ───────────────────────────────────
-from pulse_app.utils.exception_handler import AppException
-from pulse_app.constants.client_codes import ClientCodes
+
 def get_client_delivery_manager_service(org_id, client_id):
     validate_org(org_id)
     client = (
