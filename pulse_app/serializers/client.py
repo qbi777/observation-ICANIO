@@ -29,20 +29,49 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
             'created_at'
         ]
         read_only_fields = ['id', 'is_active', 'created_at']
-    def validate(self, attrs):
-        print("Validating ClientCreateSerializer with attrs:", attrs)
+
+    def validate_name(self, value):
+        """Block duplicate client name per org."""
+        if not value:
+            return value
         organisation_id = self.context.get("request").user.organization_id
-        print("Organization ID from context:", organisation_id)
-        name = attrs.get("name")
-
         if Client.objects.filter(
-            name=name.strip(),
-            organization_id=organisation_id,
-            is_deleted=False
+                name=value.strip(),
+                organization_id=organisation_id,
+                is_deleted=False
         ).exists():
-            raise AppException(ValidationCodes.Input.NAME_ALREADY_EXISTS)
+            raise serializers.ValidationError("Client with this name already exists.")
+        return value
 
+    def validate_contact_email(self, value):
+        """Block duplicate client email per org."""
+        if not value:
+            return value
+        organisation_id = self.context.get("request").user.organization_id
+        if Client.objects.filter(
+                contact_email__iexact=value.strip(),
+                organization_id=organisation_id,
+                is_deleted=False
+        ).exists():
+            raise serializers.ValidationError("Client with this email already exists.")
+        return value
+
+    def validate_phone(self, value):
+        """Block duplicate phone per org."""
+        if not value:
+            return value
+        organisation_id = self.context.get("request").user.organization_id
+        if Client.objects.filter(
+                phone=value.strip(),
+                organization_id=organisation_id,
+                is_deleted=False
+        ).exists():
+            raise serializers.ValidationError("Client with this phone number already exists.")
+        return value
+
+    def validate(self, attrs):
         return attrs
+
     def create(self, validated_data):
         # --- handle foreign keys ---
         region_id = validated_data.pop('region', None)

@@ -128,9 +128,13 @@ def _format_validation_errors(serializer_errors):
     """
     def first_error(errors_dict):
         for field, errors in errors_dict.items():
+            if isinstance(errors, dict):
+                return first_error(errors)
+            if isinstance(errors, list) and errors and isinstance(errors[0], dict):
+                return first_error(errors[0])
             first = errors[0] if isinstance(errors, list) else errors
             msg = _resolve_message(first)
-            return f"{field} {msg.lower()}"
+            return msg if msg else "Validation error"
         return "Validation error"
 
     if isinstance(serializer_errors, list):

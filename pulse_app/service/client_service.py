@@ -2,6 +2,7 @@
 Client service: all client-related business logic and DB access.
 Controllers only validate and call these methods; no request/Response here.
 """
+import re
 import logging
 from math import ceil
 
@@ -18,6 +19,10 @@ logger = logging.getLogger(__name__)
 
 from pulse_app.service.organisation_service import validate_org
 
+def _normalize_name(text):
+    """Remove spaces, special chars, lowercase for fuzzy name comparison."""
+    return re.sub(r'[\s\-_.,&]', '', text).lower()
+
 class ClientService:
     """Business logic for client CRUD and listing."""
 
@@ -32,26 +37,46 @@ class ClientService:
         # ── Duplicate check ───────────────────────────────────
         name = validated_data.get("name", "").strip()
         contact_email = validated_data.get("contact_email", "").strip()
+        phone = validated_data.get("phone", "").strip()
+        normalized_name = _normalize_name(name)
 
-        duplicate = Client.objects.filter(
+        existing_clients = Client.objects.filter(
             organization_id=organisation_id,
             is_deleted=False,
-        ).filter(
-            Q(name__iexact=name) |
-            Q(contact_email__iexact=contact_email)
+        )
+        duplicate = existing_clients.filter(
+            Q(contact_email__iexact=contact_email) |
+            Q(phone=phone)
         ).first()
 
-        if duplicate:
-            logger.warning(
-                "Duplicate client attempt: org=%s name=%s email=%s existing_id=%s",
-                organisation_id, name, contact_email, duplicate.id
-            )
+        if not duplicate:
+            for client in existing_clients:
+                if _normalize_name(client.name) == normalized_name:
+                    duplicate = client
+                    break
+
+            if duplicate:
+                matched_by = []
+                if _normalize_name(duplicate.name) == normalized_name:       matched_by.append("name")
+                if duplicate.contact_email.lower() == contact_email.lower(): matched_by.append("email")
+                if duplicate.phone == phone:                  matched_by.append("phone")
+
+                logger.warning(
+                    "Duplicate client attempt: org=%s name=%s email=%s phone=%s matched_by=%s existing_id=%s",
+                    organisation_id, name, contact_email, phone, matched_by, duplicate.id
+                )
+
             raise AppException(
                 ClientCodes.Validation.DUPLICATE_CLIENT,
                 data={
+                    "matched_by": matched_by,
                     "existing_client": {
                         "id": str(duplicate.id),
-                        "name": duplicate.name
+                        "name": duplicate.name,
+                        "contact_email": duplicate.contact_email,
+                        "phone": duplicate.phone,
+                        "contact_person": duplicate.contact_person,
+                        "locality": duplicate.locality,
                     }
                 }
             )
