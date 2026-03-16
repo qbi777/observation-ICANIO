@@ -58,5 +58,11 @@
     "type": "SUCCESS",
     "message": "Delivery manager fetched successfully",
     "description": "Delivery manager assigned to the client returned"
+  },
+  "CLIENT-HAS-PROJECTS-400": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Delete all projects under this client before deleting the client",
+    "description": "Please delete all projects under this client before deleting the client"
   }
 }
