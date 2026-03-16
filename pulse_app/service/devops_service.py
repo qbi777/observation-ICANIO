@@ -20,6 +20,10 @@ from pulse_app.service.organisation_service import validate_org
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.utils.trigger_review_initialization import ensure_review_initialized
 
+
+from pulse_app.service.consolidation_service import update_devops_consolidation
+from pulse_app.service.consolidation_service import update_devops_consolidation
+
 logger = logging.getLogger(__name__)
 
 STATUS_CHOICES = ["Yes", "No"]
@@ -126,7 +130,17 @@ class DevOpsReviewService:
 
     @staticmethod
     def upsert_review(project, org_id, data: dict, user):
-        """data = DevOpsReviewCreateSerializer.validated_data"""
+        """data = DevOpsReviewCreateSerializer.validated_data
+
+        Scoring rules (per CSV):
+          - Each checklist group (e.g. "Access & Authentication") has a max_score (e.g. 10).
+          - Each audit item under that group has its OWN actual_score entered by the reviewer.
+          - actual_score is submitted directly by the reviewer — it is NOT auto-derived from status.
+          - status="No" means actual_score must be 0 (enforced here).
+          - The checklist max_score is the CEILING for the whole group, not a per-item score.
+          - total_actual_score = sum of all audit items' actual_scores.
+          - overall_max_score  = sum of all checklist max_scores (typically 100).
+        """
         validate_org(org_id)
         checklist_id = data["checklist"]
         audit_item   = data["audit_item"]
@@ -134,36 +148,48 @@ class DevOpsReviewService:
         month        = data["month"]
         year         = int(data["year"])
         comment      = data.get("comment", "")
+        # Reviewer-supplied actual score for this specific audit item
+        actual_score = float(data.get("actual_score") or 0)
 
         if status_val not in STATUS_CHOICES:
             raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
 
+        # Enforce: No → score must be 0
+        if status_val == "No":
+            actual_score = 0.0
+
         checklist = get_object_or_404(Checklist, id=checklist_id, org_id=org_id, is_deleted=False)
         ensure_review_initialized(project, org_id, "devops", month, year)
 
-        existing = DevOpsReview.objects.filter(
+        existing  = DevOpsReview.objects.filter(
             project=project, checklist=checklist, audit_item=audit_item,
             month=month, year=year,
         ).first()
-        max_score = (
+        # snapshot_max_score is the checklist group ceiling (stored at init time)
+        snapshot_max = (
             existing.snapshot_max_score
             if existing and existing.snapshot_max_score is not None
             else float(checklist.scores or 0)
         )
-        actual_score = max_score if status_val == "Yes" else 0.0
 
         review, _ = DevOpsReview.objects.update_or_create(
             project=project, checklist=checklist, audit_item=audit_item,
             month=month, year=year,
             defaults={
-                "org_id":       org_id,
-                "status":       status_val,
-                "actual_score": actual_score,
-                "comment":      comment,
-                "updated_by":   user,
+                "org_id":              org_id,
+                "status":              status_val,
+                "actual_score":        actual_score,
+                "snapshot_max_score":  snapshot_max,
+                "comment":             comment,
+                "updated_by":          user,
             },
         )
-        logger.info("DevOpsReviewService.upsert project=%s checklist=%s month=%s", project.id, checklist_id, month)
+        logger.info(
+            "DevOpsReviewService.upsert project=%s checklist=%s item=%s status=%s score=%s month=%s",
+            project.id, checklist_id, audit_item, status_val, actual_score, month,
+        )
+        # Keep consolidation table in sync
+        update_devops_consolidation(project, org_id, month, year, user)
         return _serialize_review(review)
 
     @staticmethod
@@ -172,23 +198,24 @@ class DevOpsReviewService:
         review     = get_object_or_404(DevOpsReview, id=review_id)
         status_val = data["status"]
         comment    = data.get("comment", "")
+        # Reviewer-supplied actual score for this specific audit item
+        actual_score = float(data.get("actual_score") or 0)
 
         if status_val not in STATUS_CHOICES:
             raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
 
-        max_score = (
-            review.snapshot_max_score
-            if review.snapshot_max_score is not None
-            else float(review.checklist.scores or 0)
-        )
-        actual_score = max_score if status_val == "Yes" else 0.0
+        # Enforce: No → score must be 0
+        if status_val == "No":
+            actual_score = 0.0
 
         review.status       = status_val
         review.actual_score = actual_score
         review.comment      = comment
         review.updated_by   = user
         review.save(update_fields=["status", "actual_score", "comment", "updated_by", "updated_at"])
-        logger.info("DevOpsReviewService.update_review id=%s", review_id)
+        logger.info("DevOpsReviewService.update_review id=%s status=%s score=%s", review_id, status_val, actual_score)
+        # Keep consolidation table in sync
+        update_devops_consolidation(review.project, str(review.org_id), review.month, review.year, user)
         return _serialize_review(review)
 
     @staticmethod
@@ -226,21 +253,26 @@ class DevOpsReviewService:
 
         for checklist in checklists:
             if review_started:
-                cl_reviews = [r for r in review_map.values() if str(r.checklist_id) == str(checklist.id)]
-                first      = cl_reviews[0] if cl_reviews else None
-                cl_name    = first.snapshot_checklist_name if first and first.snapshot_checklist_name else checklist.checklist
-                max_score  = first.snapshot_max_score if first and first.snapshot_max_score is not None else float(checklist.scores or 0)
-                cl_actual  = sum(float(r.actual_score or 0) for r in cl_reviews)
-                score_pct  = round((cl_actual / max_score) * 100, 2) if max_score else 0.0
+                cl_reviews  = [r for r in review_map.values() if str(r.checklist_id) == str(checklist.id)]
+                first       = cl_reviews[0] if cl_reviews else None
+                cl_name     = first.snapshot_checklist_name if first and first.snapshot_checklist_name else checklist.checklist
+                max_score   = first.snapshot_max_score if first and first.snapshot_max_score is not None else float(checklist.scores or 0)
+                cl_actual   = sum(float(r.actual_score or 0) for r in cl_reviews)
+                score_pct   = round((cl_actual / max_score) * 100, 2) if max_score else 0.0
                 total_actual += cl_actual
                 overall_max  += max_score
+
+                # Distribute checklist max_score equally across its audit items
+                item_count        = len(cl_reviews) if cl_reviews else 1
+                per_item_max      = round(max_score / item_count, 2)
+
                 items_data = [
                     {
                         "id":           str(r.id),
                         "audit_item":   r.audit_item,
                         "status":       r.status,
                         "actual_score": float(r.actual_score or 0),
-                        "max_score":    max_score,
+                        "max_score":    per_item_max,      # distributed share
                         "comment":      r.comment,
                     }
                     for r in sorted(cl_reviews, key=lambda x: str(x.created_at))
@@ -248,26 +280,31 @@ class DevOpsReviewService:
                 data.append({
                     "id":                 str(checklist.id),
                     "checklist":          cl_name,
-                    "max_score":          max_score,
+                    "max_score":          max_score,       # checklist ceiling stays as-is
                     "total_actual_score": round(cl_actual, 2),
                     "score_percentage":   score_pct,
                     "audit_items":        items_data,
                 })
             else:
-                master_items = DevOpsAuditItemMaster.objects.filter(
+                master_items = list(DevOpsAuditItemMaster.objects.filter(
                     checklist=checklist, is_deleted=False
-                ).values_list("audit_item", flat=True)
+                ).values_list("audit_item", flat=True))
                 max_score    = float(checklist.scores or 0)
                 overall_max += max_score
+
+                # Distribute checklist max_score equally across its audit items
+                item_count   = len(master_items) if master_items else 1
+                per_item_max = round(max_score / item_count, 2)
+
                 data.append({
                     "id":                 str(checklist.id),
                     "checklist":          checklist.checklist,
-                    "max_score":          max_score,
+                    "max_score":          max_score,       # checklist ceiling stays as-is
                     "total_actual_score": 0.0,
                     "score_percentage":   0.0,
                     "audit_items": [
                         {"id": None, "audit_item": ai, "status": None,
-                         "actual_score": None, "max_score": max_score, "comment": None}
+                         "actual_score": None, "max_score": per_item_max, "comment": None}
                         for ai in master_items
                     ],
                 })
@@ -281,8 +318,10 @@ class DevOpsReviewService:
             "review_started":     review_started,
             "cycle_status":       cycle.status if cycle else None,
             "reviewer":           reviewer_data,
+            # total_actual_score = sum of reviewer-entered actual_scores across all audit items
             "total_actual_score": round(total_actual, 2),
-            "overall_max_score":  overall_max,
+            # total_target = sum of all checklist group max_scores (= 100 by design)
+            "total_target":       round(overall_max, 2),
             "overall_percentage": round((total_actual / overall_max) * 100, 2) if overall_max else 0.0,
             "data":               data,
         }

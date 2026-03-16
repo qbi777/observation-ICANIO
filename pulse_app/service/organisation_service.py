@@ -56,10 +56,10 @@ def _validate_org_fields(name, contact_email, locality, region_id=None, exclude_
     elif len(str(name).strip()) > 200:
         errors["name"] = "Organisation name must be 200 characters or fewer."
     else:
-        qs = Organisation.objects.filter(name__iexact=name.strip(), is_deleted=False)
+        query_set = Organisation.objects.filter(name__iexact=name.strip(), is_deleted=False)
         if exclude_id:
-            qs = qs.exclude(id=exclude_id)
-        if qs.exists():
+            query_set = query_set.exclude(id=exclude_id)
+        if query_set.exists():
             errors["name"] = f"An organisation named '{name.strip()}' already exists."
 
     # ── contact_email ─────────────────────────────────────────────────────────
@@ -71,13 +71,13 @@ def _validate_org_fields(name, contact_email, locality, region_id=None, exclude_
         except DjangoValidationError:
             errors["contact_email"] = "Enter a valid email address."
         else:
-            qs = Organisation.objects.filter(
+            query_set = Organisation.objects.filter(
                 contact_email__iexact=contact_email.strip(),
                 is_deleted=False,
             )
             if exclude_id:
-                qs = qs.exclude(id=exclude_id)
-            if qs.exists():
+                query_set = query_set.exclude(id=exclude_id)
+            if query_set.exists():
                 errors["contact_email"] = (
                     f"An organisation with email '{contact_email.strip()}' already exists."
                 )
@@ -195,7 +195,7 @@ def list_organisations_service(search="", page_number=1, page_size=10):
           "data":          [serialized_org, ...]
         }
     """
-    qs = (
+    query_set = (
         Organisation.objects
         .filter(is_deleted=False, is_active=True)
         .select_related("region")
@@ -203,18 +203,18 @@ def list_organisations_service(search="", page_number=1, page_size=10):
     )
 
     if search:
-        qs = qs.filter(
+        query_set = query_set.filter(
             Q(name__icontains=search)          |
             Q(contact_email__icontains=search) |
             Q(locality__icontains=search)
         )
 
-    total_records = qs.count()
+    total_records = query_set.count()
     total_pages   = ceil(total_records / page_size) if page_size else 1
 
     start      = (page_number - 1) * page_size
     end        = start + page_size
-    serializer = OrganisationSerializer(qs[start:end], many=True)
+    serializer = OrganisationSerializer(query_set[start:end], many=True)
 
     return {
         "total_records": total_records,

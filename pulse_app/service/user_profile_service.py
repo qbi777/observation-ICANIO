@@ -3,6 +3,8 @@ User profile and dropdown service: departments, reporting-to, universities, degr
 All business logic and DB access; no request/Response.
 """
 from math import ceil
+from django.db.models.functions import Concat
+from django.db.models import Value
 
 from django.db.models import Q, Sum, FloatField, Value
 from django.db.models.functions import Coalesce
@@ -75,8 +77,8 @@ class UserProfileService:
         validate_org(org_id)
         """
         List users with search, designation filter, experience filter, pagination.
-        Returns dict: queryset (sliced), total_records, total_pages, page, page_size, results (list of dicts).
         """
+
         search = filter_params.get("search", "")
         designation_id = filter_params.get("designation_id", "")
         experience = filter_params.get("experience")
@@ -84,20 +86,30 @@ class UserProfileService:
         queryset = User.objects.filter(
             organization_id=org_id,
             is_deleted=False,
-            #is_active=True,
         ).prefetch_related("personal_profile__designation")
 
+        # ---- Search ----
         if search:
-            queryset = queryset.filter(
-                Q(first_name__icontains=search)
-                | Q(last_name__icontains=search)
-                | Q(personal_profile__designation__name__icontains=search)
-            )
+            parts = search.strip().split()
+
+            search_query = Q()
+            for part in parts:
+                search_query &= (
+                    Q(first_name__icontains=part)
+                    | Q(last_name__icontains=part)
+                    | Q(personal_profile__designation__name__icontains=part)
+                    | Q(personal_profile__employee_id__icontains=part)
+                )
+
+            queryset = queryset.filter(search_query)
+
+        # ---- Designation Filter ----
         if designation_id:
             queryset = queryset.filter(
                 personal_profile__designation_id=designation_id
             )
 
+        # ---- Experience Annotation ----
         queryset = queryset.annotate(
             total_exp=Coalesce(
                 Sum("experiences__years_exp"),
@@ -105,21 +117,28 @@ class UserProfileService:
                 output_field=FloatField(),
             )
         )
+
         if experience is not None and experience != "":
             queryset = queryset.filter(total_exp=float(experience))
 
         queryset = queryset.distinct().order_by("-created_at")
+
         total_records = queryset.count()
         total_pages = ceil(total_records / page_size) if page_size else 1
+
         start = (page_number - 1) * page_size
         end = start + page_size
+
         page_queryset = queryset[start:end]
 
         results = []
+
         for user in page_queryset:
             profile = user.personal_profile.first()
+
             results.append({
                 "id": str(user.id),
+                "employee_id": profile.employee_id if profile else None,
                 "name": f"{user.first_name} {user.last_name}",
                 "designation": (
                     profile.designation.name

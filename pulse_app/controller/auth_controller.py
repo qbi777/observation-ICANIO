@@ -18,6 +18,8 @@ from pulse_app.service.auth_service import AuthService
 from pulse_app.service.sso_service import SSOService
 from pulse_app.utils.exception_handler import success_response, validation_error_response
 
+from pulse_app.serializers.auth_serializers import RefreshTokenSerializer
+
 logger = logging.getLogger(__name__)
 
 
@@ -66,3 +68,27 @@ def google_sso_login(request):
         serializer.validated_data["redirectUri"],
     )
     return success_response(AuthCodes.Success.LOGIN_COMPLETED_SUCCESSFULLY, data=data)
+
+# ── Refresh Token ───────────────────────────────────────────────────────────
+
+@extend_schema(
+    summary="Refresh Access Token",
+    description="Generate new access token using refresh token.",
+    request=RefreshTokenSerializer,
+    tags=["Auth"],
+)
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def refresh_token(request):
+
+    serializer = RefreshTokenSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info("refresh token attempt")
+
+    data = AuthService.refresh_access_token(
+        serializer.validated_data["refresh_token"]
+    )
+
+    return success_response(AuthCodes.Success.TOKEN_REFRESHED_SUCCESSFULLY, data=data)

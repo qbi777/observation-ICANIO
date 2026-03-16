@@ -24,7 +24,7 @@ from .model import department
 from .model.tech_weightage import TechWeightage
 from .model.university import University
 from .model.degree import Degree
-
+from .model.project_consolidation import ProjectConsolidation
 
 # Use __all__ to explicitly export these for Django
 
@@ -50,4 +50,5 @@ __all__ = [
     "department",
     "ProjectAssignmentExtension",
     "TechWeightage",
+    "ProjectConsolidation",
 ]

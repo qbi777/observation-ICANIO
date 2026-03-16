@@ -6,6 +6,7 @@ Serializers for user endpoints — validation only, no DB logic.
 from rest_framework import serializers
 from pulse_app.model.user import User
 
+from pulse_app.model.personal_profile import PersonalProfile
 
 # ── Personal section ──────────────────────────────────────────
 
@@ -27,11 +28,35 @@ class UserPersonalSerializer(serializers.Serializer):
     def validate_email(self, value):
         """Block duplicate emails; on update exclude the current user."""
         instance_user_id = self.context.get("user_id")
-        qs = User.objects.filter(email=value)
+        query_set = User.objects.filter(email=value)
         if instance_user_id:
-            qs = qs.exclude(id=instance_user_id)
-        if qs.exists():
+            query_set = query_set.exclude(id=instance_user_id)
+        if query_set.exists():
             raise serializers.ValidationError("User with this email already exists.")
+        return value
+
+    def validate_employee_id(self, value):
+        """Block duplicate employee_id."""
+        if not value:
+            return value
+        instance_user_id = self.context.get("user_id")
+        query_set = PersonalProfile.objects.filter(employee_id=value)
+        if instance_user_id:
+            query_set = query_set.exclude(user_id=instance_user_id)
+        if query_set.exists():
+            raise serializers.ValidationError("Employee ID already exists.")
+        return value
+
+    def validate_phone_number(self, value):
+        """Block duplicate phone numbers."""
+        if not value:
+            return value
+        instance_user_id = self.context.get("user_id")
+        query_set = PersonalProfile.objects.filter(phone_number=value)
+        if instance_user_id:
+            query_set = query_set.exclude(user_id=instance_user_id)
+        if query_set.exists():
+            raise serializers.ValidationError("Phone number already exists.")
         return value
 
 

@@ -3,7 +3,7 @@
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
-from .auth_controller import login, google_sso_login
+from .auth_controller import login, google_sso_login, refresh_token
 from pulse_app.service.seed import seed_master_data
 from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees
 
@@ -142,6 +142,7 @@ urlpatterns = [
     path("auth/sso/google",         google_sso_login,      name="auth-sso-google"),
     path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
     path("auth/password",           set_password_api,      name="auth-password"),
+    path("auth/refresh-token",      refresh_token,         name="auth-refresh-token"),
 
     # ── Organisation ──────────────────────────────────────────────────────────────
     # GET  /organisations        → list all
