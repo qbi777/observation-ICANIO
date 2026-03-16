@@ -338,10 +338,10 @@ class PEReviewService:
                 if sub_outcomes.exists():
                     sub_outcomes_data = []
                     for sub in sub_outcomes:
-                        r = review_map.get((str(outcome.id), str(sub.id)))
-                        if r:
-                            total_score  += float(r.score)
-                            total_target += float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else 0.0
+                        review = review_map.get((str(outcome.id), str(sub.id)))
+                        if review:
+                            total_score  += float(review.score)
+                            total_target += float(review.snapshot_weight_percentage) if review.snapshot_weight_percentage is not None else 0.0
                         else:
                             total_target += float(sub.weight_percentage)
                         sub_outcomes_data.append({
@@ -349,13 +349,13 @@ class PEReviewService:
                             "name":             sub.name,
                             "weight_percentage": float(sub.weight_percentage),
                             "review": {
-                                "id":               str(r.id),
-                                "status":           r.status,
-                                "score":            float(r.score),
-                                "weighted_score":   float(r.weighted_score),
-                                "weight_percentage": float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else None,
-                                "comments":         r.comments,
-                            } if r else None,
+                                "id":               str(review.id),
+                                "status":           review.status,
+                                "score":            float(review.score),
+                                "weighted_score":   float(review.weighted_score),
+                                "weight_percentage": float(review.snapshot_weight_percentage) if review.snapshot_weight_percentage is not None else None,
+                                "comments":         review.comments,
+                            } if review else None,
                         })
                     outcomes_data.append({
                         "id":               str(outcome.id),
@@ -365,10 +365,10 @@ class PEReviewService:
                         "review":           None,
                     })
                 else:
-                    r = review_map.get((str(outcome.id), None))
-                    if r:
-                        total_score  += float(r.score)
-                        total_target += float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else 0.0
+                    review = review_map.get((str(outcome.id), None))
+                    if review:
+                        total_score  += float(review.score)
+                        total_target += float(review.snapshot_weight_percentage) if review.snapshot_weight_percentage is not None else 0.0
                     else:
                         total_target += float(outcome.weight_percentage)
                     outcomes_data.append({
@@ -377,13 +377,13 @@ class PEReviewService:
                         "weight_percentage": float(outcome.weight_percentage),
                         "sub_outcomes":     [],
                         "review": {
-                            "id":               str(r.id),
-                            "status":           r.status,
-                            "score":            float(r.score),
-                            "weighted_score":   float(r.weighted_score),
-                            "weight_percentage": float(r.snapshot_weight_percentage) if r.snapshot_weight_percentage is not None else None,
-                            "comments":         r.comments,
-                        } if r else None,
+                            "id":               str(review.id),
+                            "status":           review.status,
+                            "score":            float(review.score),
+                            "weighted_score":   float(review.weighted_score),
+                            "weight_percentage": float(review.snapshot_weight_percentage) if review.snapshot_weight_percentage is not None else None,
+                            "comments":         review.comments,
+                        } if review else None,
                     })
             data.append({
                 "id":               str(category.id),
