@@ -135,6 +135,15 @@ class UnifiedUserSerializer(serializers.Serializer):
                 "At least one section (personal, education, skill) must be provided."
             )
         return data
+    
+    def validate_phone_number(self, value):
+        user_id = self.context.get("user_id")
+        existing_user = User.objects.filter(phone_number=value)
+        if user_id:
+            existing_user = existing_user.exclude(id=user_id)
+        if existing_user.exists():
+            raise serializers.ValidationError("Phone number already exists.")
+        return value
 
 
 # ── Auth serializers ──────────────────────────────────────────

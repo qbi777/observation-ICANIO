@@ -86,7 +86,8 @@ def user_detail(request, org_id, user_id):
 
     elif request.method == "PUT":
         serializer = UnifiedUserSerializer(
-            data=request.data, context={"request": request, "user_id": user_id}
+            data=request.data, 
+            context={"request": request, "user_id": user_id}
         )
         if not serializer.is_valid():
             return validation_error_response(serializer.errors)
