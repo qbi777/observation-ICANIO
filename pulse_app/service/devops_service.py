@@ -194,30 +194,47 @@ class DevOpsReviewService:
 
     @staticmethod
     def update_review(review_id, data: dict, user):
-        """data = DevOpsReviewUpdateSerializer.validated_data"""
+
         review     = get_object_or_404(DevOpsReview, id=review_id)
         status_val = data["status"]
         comment    = data.get("comment", "")
-        # Reviewer-supplied actual score for this specific audit item
-        actual_score = float(data.get("actual_score") or 0)
 
         if status_val not in STATUS_CHOICES:
             raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
 
-        # Enforce: No → score must be 0
-        if status_val == "No":
+        # Auto assign score
+        if status_val == "Yes":
+            actual_score = review.snapshot_max_score
+        else:
             actual_score = 0.0
 
         review.status       = status_val
         review.actual_score = actual_score
         review.comment      = comment
         review.updated_by   = user
-        review.save(update_fields=["status", "actual_score", "comment", "updated_by", "updated_at"])
-        logger.info("DevOpsReviewService.update_review id=%s status=%s score=%s", review_id, status_val, actual_score)
-        # Keep consolidation table in sync
-        update_devops_consolidation(review.project, str(review.org_id), review.month, review.year, user)
-        return _serialize_review(review)
 
+        review.save(update_fields=[
+            "status",
+            "actual_score",
+            "comment",
+            "updated_by",
+            "updated_at"
+        ])
+
+        logger.info(
+            "DevOpsReviewService.update_review id=%s status=%s score=%s",
+            review_id, status_val, actual_score
+        )
+
+        update_devops_consolidation(
+            review.project,
+            str(review.org_id),
+            review.month,
+            review.year,
+            user
+        )
+
+        return _serialize_review(review)
     @staticmethod
     def delete_review(review_id):
         review        = get_object_or_404(DevOpsReview, id=review_id)
