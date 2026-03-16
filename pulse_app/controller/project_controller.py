@@ -49,6 +49,7 @@ from pulse_app.service.dropdown_service import (
 from pulse_app.service.resource_allocation_service import ResourceAllocationService
 
 from pulse_app.utils.review_cycle_validator import validate_review_period
+from pulse_app.model.user import User
 
 
 logger = logging.getLogger(__name__)
@@ -216,7 +217,6 @@ def _validate_allocations(allocations):
 @permission_classes([IsAuthenticated])
 def save_resource_allocation(request, org_id, project_id, user_id):
     _validate_allocations(request.data.get("allocations"))
-    from pulse_app.model.user import User
     performed_by = User.objects.filter(id=str(user_id), is_active=True, is_deleted=False).first()
     logger.info("save_resource_allocation project=%s org=%s by user=%s", project_id, org_id, user_id)
     result = ResourceAllocationService.save_bulk_allocation(
@@ -237,7 +237,7 @@ def extend_resource_allocation(request, org_id, project_id, user_id):
         if not item.get("assignment_id") or not item.get("start_date") or not item.get("end_date"):
             raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
 
-    from pulse_app.model.user import User
+    
     performed_by = User.objects.filter(id=str(user_id), is_active=True, is_deleted=False).first()
     logger.info("extend_resource_allocation project=%s org=%s by user=%s", project_id, org_id, user_id)
     result = ResourceAllocationService.extend_allocation(

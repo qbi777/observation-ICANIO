@@ -67,10 +67,10 @@ def get_delivery_manager_dropdown_service(org_id):
 # ── Designations ──────────────────────────────────────────────
 
 def get_designation_dropdown_service(org_id=None):
-    qs = Designation.objects.filter(is_deleted=False)
+    query_set = Designation.objects.filter(is_deleted=False)
     if org_id:
-        qs = qs.filter(organisation_id=org_id)
-    return list(qs.values("id", "name"))
+        query_set = query_set.filter(organisation_id=org_id)
+    return list(query_set.values("id", "name"))
 
 
 # ── Project statuses ──────────────────────────────────────────

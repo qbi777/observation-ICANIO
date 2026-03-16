@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.conf import settings
+
 # ─────────────────────────────────────────────────────────────────────────────
 # pulse_app/model/devops_models.py  (UPDATED WITH YEAR)
 # Changes:
@@ -41,9 +42,6 @@ Populated by sync_devops_execution from CSV.
 Used by initialize_devops_execution_reviews to create per-project review rows.
 """
 
-import uuid
-from django.db import models
-from django.conf import settings
 
 
 class DevOpsAuditItemMaster(models.Model):
@@ -77,10 +75,6 @@ class DevOpsAuditItemMaster(models.Model):
         return f"{self.checklist.checklist} → {self.audit_item[:60]}"
     
  # pulse_app/model/devops_models.py  (DevOpsReview only — merge into your existing file)
-import uuid
-from django.db import models
-from django.conf import settings
-
 
 class DevOpsReview(models.Model):
 

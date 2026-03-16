@@ -126,15 +126,15 @@ def calculate_devops_score(project, month: str, year: int) -> Decimal:
     for review in reviews:
         total_actual += Decimal(str(review.actual_score or 0))
 
-        cl_id = str(review.checklist_id)
-        if cl_id not in seen_checklists:
+        check_list_id = str(review.checklist_id)
+        if check_list_id not in seen_checklists:
             # Record the group ceiling exactly once
             max_score = Decimal(
                 str(review.snapshot_max_score)
                 if review.snapshot_max_score is not None
                 else str(review.checklist.scores or 0)
             )
-            seen_checklists[cl_id] = max_score
+            seen_checklists[check_list_id] = max_score
 
     total_max = sum(seen_checklists.values(), _ZERO)
 
@@ -233,9 +233,9 @@ def calculate_devops_target(project, month: str, year: int) -> Decimal:
 
     seen = {}
     for review in reviews:
-        cl_id = str(review.checklist_id)
-        if cl_id not in seen:
-            seen[cl_id] = Decimal(
+        check_list_id = str(review.checklist_id)
+        if check_list_id not in seen:
+            seen[check_list_id] = Decimal(
                 str(review.snapshot_max_score)
                 if review.snapshot_max_score is not None
                 else str(review.checklist.scores or 0)
