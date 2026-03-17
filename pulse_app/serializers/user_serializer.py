@@ -84,7 +84,7 @@ class UserSkillSerializer(serializers.Serializer):
     primary_skill_exp = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
     secondary_skill   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     other_skills      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
-    total_experience  = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
+    total_experience  = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True,)
     current_role      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     profile_summary   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     linkedin_url      = serializers.URLField(required=False, allow_blank=True, allow_null=True)
