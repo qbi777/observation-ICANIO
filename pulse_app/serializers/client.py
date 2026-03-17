@@ -6,7 +6,8 @@ from pulse_app.model.region import Region
 from pulse_app.model.user import User
 from pulse_app.constants.validation_codes import ValidationCodes
 from pulse_app.utils.exception_handler import AppException
-import uuid
+from pulse_app.service.client_service import _normalize_name
+
 
 class  ClientCreateSerializer(serializers.ModelSerializer):
     region = serializers.UUIDField(write_only=True)
@@ -31,20 +32,33 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'is_active', 'created_at']
 
     def validate_name(self, value):
-        """Block duplicate client name per org."""
         if not value:
-            return value
+           return value
         organisation_id = self.context.get("request").user.organization_id
+        normalized_input = _normalize_name(value)
+        duplicate = False
+
         if Client.objects.filter(
-                name=value.strip(),
-                organization_id=organisation_id,
-                is_deleted=False
-        ).exists():
+           name__iexact=value.strip(),
+           organization_id=organisation_id,
+           is_deleted=False
+    ).exists():
+         duplicate = True
+
+        if not duplicate:
+           for client in Client.objects.filter(
+               organization_id=organisation_id,
+               is_deleted=False
+        ):
+            if _normalize_name(client.name) == normalized_input:
+                duplicate = True
+                break
+
+        if duplicate:
             raise serializers.ValidationError("Client with this name already exists.")
         return value
 
     def validate_contact_email(self, value):
-        """Block duplicate client email per org."""
         if not value:
             return value
         organisation_id = self.context.get("request").user.organization_id
@@ -57,7 +71,6 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
         return value
 
     def validate_phone(self, value):
-        """Block duplicate phone per org."""
         if not value:
             return value
         organisation_id = self.context.get("request").user.organization_id
