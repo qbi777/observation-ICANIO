@@ -76,9 +76,6 @@ class UserProfileService:
     @staticmethod
     def list_users(org_id, filter_params, page_size, page_number):
         validate_org(org_id)
-        """
-        List users with search, designation filter, experience filter, pagination.
-        """
 
         search = filter_params.get("search", "")
         designation_id = filter_params.get("designation_id", "")
