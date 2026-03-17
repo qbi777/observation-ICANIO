@@ -24,7 +24,7 @@ from pulse_app.model.educational_profile import (
     EducationProfileSchool,
     EducationalProfileCollege,
 )
-from pulse_app.model.experience_profile import ExperienceProfile  # ✅ added import
+from pulse_app.model.experience_profile import ExperienceProfile  
 
 from pulse_app.service.organisation_service import validate_org
 
@@ -87,9 +87,6 @@ class UserProfileService:
 
         ).prefetch_related("personal_profile__designation","experiences",)
 
-        
-    
-        
         logger.info(f"Initial queryset: {queryset}")
 
         if search:
@@ -144,7 +141,7 @@ class UserProfileService:
             )
 
         if experience is not None and experience != "":
-            queryset = queryset.filter(total_exp=float(experience))  # ✅ removed wrong user.save() line
+            queryset = queryset.filter(total_exp=float(experience)) 
 
         allowed_sort_fields = [
             "first_name",
