@@ -23,14 +23,21 @@ class ProjectCreateSerializer(serializers.Serializer):
     # ------------------------------
     def validate_project_name(self, value):
         org_id = self.context.get("org_id")
+        project = self.instance  # current project (for update)
 
-        if Project.objects.filter(
-            name=value.strip(),
+        qs = Project.objects.filter(
+            name__iexact=value.strip(),
             organization_id=org_id,
             is_deleted=False
-        ).exists():
+        )
+
+        if project:
+            qs = qs.exclude(id=project.id)
+
+        if qs.exists():
             raise AppException(ValidationCodes.Input.NAME_ALREADY_EXISTS)
-        return value
+
+        return value.strip()
 
     # ------------------------------
     # Validate resources payload
