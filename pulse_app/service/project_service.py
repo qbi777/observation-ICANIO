@@ -35,7 +35,7 @@ from datetime import datetime
 from pulse_app.model.project import Project
 from pulse_app.service.consolidation_service import upsert_consolidation
 from pulse_app.serializers.project_consolidation_serializer import ProjectConsolidationSerializer
-
+from pulse_app.model import Project, ProjectResourceRequirement, BillingType
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +84,63 @@ def _serialize_review(review):
 # ── Project CRUD ──────────────────────────────────────────────────────────────
 
 class ProjectService:
+
+    @staticmethod
+    def create_project(validated_data, org_id, client_id, user_id):
+
+        resources = validated_data.pop("resources", [])
+
+        # 🔹 CREATE PROJECT
+        project = Project.objects.create(
+            name=validated_data.get("project_name"),
+            project_scope=validated_data.get("project_scope"),
+            project_description=validated_data.get("description"),
+
+            project_type_id=validated_data.get("project_type_id"),
+            project_status_id=validated_data.get("status_id"),
+            delivery_manager_id=validated_data.get("delivery_manager_id"),
+
+            start_date=validated_data.get("start_date"),
+            end_date=validated_data.get("end_date"),
+
+            organization_id=org_id,
+            client_id=client_id,
+            created_by_id=user_id,
+        )
+
+        # 🔹 CREATE RESOURCES
+        resource_objs = []
+
+        for res in resources:
+
+            # validate billing_type_id exists
+            billing_type = BillingType.objects.filter(
+                id=res["billing_type_id"],
+                is_deleted=False
+            ).first()
+
+            if not billing_type:
+                raise AppException("Invalid billing_type_id")
+
+            resource_objs.append(
+                ProjectResourceRequirement(
+                    project=project,
+                    designation_id=res["role_id"],
+                    organisation_id=org_id,
+                    count=res["count"],
+                    amount=res["amount"],
+                    currency_id=res["currency_id"],
+
+                    is_billable=res["is_billable"],                # ✅ NEW
+                    billing_type_id=res["billing_type_id"],        # ✅ NEW
+
+                    created_by_id=user_id
+                )
+            )
+
+        ProjectResourceRequirement.objects.bulk_create(resource_objs)
+
+        return project
 
     @staticmethod
     def get_project_detail(project_id, org_id):
