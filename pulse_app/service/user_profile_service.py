@@ -92,7 +92,7 @@ class UserProfileService:
             is_deleted=False,
         ).select_related("skillset", "role"
 
-                         ).prefetch_related("personal_profile__designation", "experiences", )
+        ).prefetch_related("personal_profile__designation","experiences", )
 
         logger.info(f"Initial queryset: {queryset}")
 
