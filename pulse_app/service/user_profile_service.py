@@ -76,13 +76,10 @@ class UserProfileService:
     @staticmethod
     def list_users(org_id, filter_params, page_size, page_number):
         validate_org(org_id)
-<<<<<<< HEAD
         """
         List users with search, designation filter, experience filter, pagination.
         """
 
-=======
->>>>>>> feature/users-update
         search = filter_params.get("search", "")
         designation_id = filter_params.get("designation_id", "")
         experience = filter_params.get("experience")
@@ -92,15 +89,11 @@ class UserProfileService:
         queryset = User.objects.filter(
             organization_id=org_id,
             is_deleted=False,
-<<<<<<< HEAD
-        ).prefetch_related("personal_profile__designation")
-=======
         ).select_related( "skillset","role"
 
         ).prefetch_related("personal_profile__designation","experiences",)
 
         logger.info(f"Initial queryset: {queryset}")
->>>>>>> feature/users-update
 
         # ---- Search ----
         if search:
@@ -131,13 +124,6 @@ class UserProfileService:
                 output_field=FloatField(),
             )
         )
-<<<<<<< HEAD
-
-        if experience is not None and experience != "":
-            queryset = queryset.filter(total_exp=float(experience))
-
-        queryset = queryset.distinct().order_by("-created_at")
-=======
 
         school_subquery = EducationProfileSchool.objects.filter(
             user=OuterRef("pk")
@@ -198,7 +184,6 @@ class UserProfileService:
             queryset = queryset.distinct().order_by(f"-{sort_by}")
         else:
             queryset = queryset.distinct().order_by(sort_by)
->>>>>>> feature/users-update
 
         total_records = queryset.count()
         total_pages = ceil(total_records / page_size) if page_size else 1
@@ -212,14 +197,11 @@ class UserProfileService:
 
         for user in page_queryset:
             profile = user.personal_profile.first()
-<<<<<<< HEAD
-=======
             skill = getattr(user, "skillset", None)
             school = EducationProfileSchool.objects.filter(user=user).first()
             college = EducationalProfileCollege.objects.filter(user=user).first()
             university = getattr(user, "university_name", None)
             degree = getattr(user, "degree_name", None)
->>>>>>> feature/users-update
 
             results.append({
                 "id": str(user.id),

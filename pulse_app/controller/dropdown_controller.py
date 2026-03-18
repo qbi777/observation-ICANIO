@@ -10,6 +10,7 @@ from django.http import JsonResponse
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
+from pulse_app.constants.project.project_codes import ProjectCodes
 
 from pulse_app.serializers.dropdown_serializers import (
     SimpleDropdownSerializer,
@@ -42,6 +43,10 @@ from pulse_app.utils.exception_handler import (
     success_response,
     validation_error_response,
 )
+
+from pulse_app.serializers.billing_type_serializer import BillingTypeSerializer
+from pulse_app.service.billing_type_service import BillingTypeService
+from pulse_app.model import BillingType
 
 logger = logging.getLogger(__name__)
 
@@ -226,3 +231,69 @@ def get_client_delivery_manager(request, org_id, client_id):
     logger.info("get_client_delivery_manager org=%s client=%s", org_id, client_id)
     manager = get_client_delivery_manager_service(org_id, client_id)
     return success_response(ClientCodes.Success.DELIVERY_MANAGER_FETCHED_SUCCESSFULLY, data={"delivery_manager": manager})
+
+
+# CREATE
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def create_billing_type(request, org_id, user_id):
+    serializer = BillingTypeSerializer(data=request.data, context={"org_id": org_id})
+
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+    obj = BillingTypeService.create_billing_type(serializer.validated_data, user_id)
+    return success_response(
+        ProjectCodes.Success.BILLING_TYPE_CREATED_SUCCESSFULLY,
+        data={"id": str(obj.id)}
+    )
+
+
+# UPDATE
+@api_view(["PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def billing_type_detail(request, org_id, user_id, billing_type_id):
+
+    try:
+        instance = BillingType.objects.get(id=billing_type_id, is_deleted=False)
+    except BillingType.DoesNotExist:
+        return validation_error_response({"error": "Billing type not found"})
+
+    if request.method == "PUT":
+
+        serializer = BillingTypeSerializer(
+            data=request.data,
+            context={"org_id": org_id}
+        )
+
+        if not serializer.is_valid():
+            return validation_error_response(serializer.errors)
+
+        BillingTypeService.update_billing_type(
+            instance,
+            serializer.validated_data,
+            user_id
+        )
+
+        return success_response(
+            ProjectCodes.Success.BILLING_TYPE_UPDATED_SUCCESSFULLY
+        )
+
+    if request.method == "DELETE":
+
+        BillingTypeService.delete_billing_type(billing_type_id)
+
+        return success_response(
+            ProjectCodes.Success.BILLING_TYPE_DELETED_SUCCESSFULLY
+        )
+
+
+# GET DROPDOWN
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def get_billing_type_dropdown(request, org_id, user_id):
+
+    data = BillingTypeService.get_dropdown()
+    return success_response(
+        ProjectCodes.Success.BILLING_TYPE_FETCHED_SUCCESSFULLY,
+        data=list(data)
+    )

@@ -29,6 +29,30 @@
     "message": "Internal server error",
     "description": "An unexpected internal server error occurred while processing the project request."
   },
+    "PROJECT-006": {
+      "httpStatus": 201,
+      "type": "SUCCESS",
+      "message": "Billing type created successfully",
+      "description": "Billing type was created successfully."
+    },
+    "PROJECT-007": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Billing type updated successfully",
+      "description": "Billing type was updated successfully."
+    },
+    "PROJECT-008": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Billing type deleted successfully",
+      "description": "Billing type was deleted successfully."
+    },
+    "PROJECT-009": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Billing type list fetched successfully",
+      "description": "Billing type dropdown data fetched successfully."
+    },
   "PROJECT-NOT-FOUND": {
     "httpStatus": 404,
     "type": "ERROR",
