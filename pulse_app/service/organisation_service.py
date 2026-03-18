@@ -49,14 +49,11 @@ def _validate_org_fields(name, contact_email, locality, region_id=None, exclude_
     elif len(str(name).strip()) > 200:
         errors["name"] = "Organisation name must be 200 characters or fewer."
     else:
-<<<<<<< HEAD
         qs = Organisation.objects.filter(
             name__iexact=name.strip(),
             is_deleted=False
         )
-=======
         query_set = Organisation.objects.filter(name__iexact=name.strip(), is_deleted=False)
->>>>>>> dev-merge
         if exclude_id:
             query_set = query_set.exclude(id=exclude_id)
         if query_set.exists():
