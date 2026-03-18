@@ -1,3 +1,4 @@
+# pulse_app/model/otp.py
 import uuid
 from django.db import models
 from django.utils import timezone
@@ -29,11 +30,7 @@ class OTPVerification(models.Model):
                  )
     is_used    = models.BooleanField(
                     default=False,
-                    help_text="True after OTP is verified"
-                 )
-    is_verified = models.BooleanField(
-                    default=False,
-                    help_text="True after OTP step is verified — allows reset"
+                    help_text="False=active, True=verified and ready for reset"
                  )
     expires_at = models.DateTimeField(
                     help_text="OTP expiry time"
