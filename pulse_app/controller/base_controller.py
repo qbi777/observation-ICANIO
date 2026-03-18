@@ -45,6 +45,39 @@ from .dropdown_controller import (
     get_billing_type_dropdown
 )
 
+# ── Asset ────────────────────────────────────────────────────────────────────
+from pulse_app.controller.asset_controller import (
+    # Asset
+    create_asset,
+    list_assets,
+    view_asset,
+    update_asset,
+    delete_asset,
+
+    # Configuration
+    create_configuration,
+    list_configurations,
+    view_configuration,
+    update_configuration,
+    delete_configuration,
+
+    # AssetItem
+    list_asset_items,
+    view_asset_item,
+    update_asset_item,
+    delete_asset_item,
+    view_lifecycle_history,
+
+    # Assigning
+    assign_asset,
+    list_assignments,
+    view_assignment,
+    update_assignment,
+    delete_assignment
+)
+
+
+
 # ── Client ────────────────────────────────────────────────────────────────────
 from .client_controller import (
     create_client,
@@ -355,6 +388,7 @@ urlpatterns = [
     path("admin/devops-audit-items",   migrate_devops_audit_items, name="admin-devops-audit-items"),
 
 
+
     # ── Resource Requests ─────────────────────────────────────────────────────
     # Sub-paths (employees, incoming, outgoing, direct-allocation) MUST
     # appear before the generic <uuid:request_id> patterns.
@@ -374,4 +408,31 @@ urlpatterns = [
          update_resource_request, name="rr-update"),
     path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
          cancel_resource_request, name="rr-cancel"),
+
+
+    # ── Asset ─────────────────────────────────────────────
+    path("asset/create", create_asset, name="create-asset"),
+    path("asset/list", list_assets, name="list-assets"),
+    path("asset/view/<int:asset_id>", view_asset, name="view-asset"),
+    path("asset/update/<int:asset_id>", update_asset, name="update-asset"),
+    path("asset/delete/<int:asset_id>", delete_asset, name="delete-asset"),
+    # ── Configuration ─────────────────────────────────────
+    path("config/create", create_configuration, name="create-config"),
+    path("config/list", list_configurations, name="list-config"),
+    path("config/view/<int:config_id>", view_configuration, name="view-config"),
+    path("config/update/<int:config_id>", update_configuration, name="update-config"),
+    path("config/delete/<int:config_id>", delete_configuration, name="delete-config"),
+    # ── AssetItem ─────────────────────────────────────────
+    path("asset-item/list", list_asset_items, name="list-asset-items"),
+    path("asset-item/view/<str:asset_item_id>", view_asset_item, name="view-asset-item"),
+    path("asset-item/update/<str:asset_item_id>", update_asset_item, name="update-asset-item"),
+    path("asset-item/delete/<str:asset_item_id>", delete_asset_item, name="delete-asset-item"),
+    path("asset-item/<str:asset_item_id>/history", view_lifecycle_history, name="view-asset-item-history"),
+    # ── Assigning ─────────────────────────────────────────
+    path("assign/create", assign_asset, name="assign-asset"),
+    path("assign/list", list_assignments, name="list-assignments"),
+    path("assign/view/<int:assignment_id>", view_assignment, name="view-assignment"),
+    path("assign/update/<int:assignment_id>", update_assignment, name="update-assignment"),
+    path("assign/delete/<int:assignment_id>", delete_assignment, name="delete-assignment"),
 ]
+
