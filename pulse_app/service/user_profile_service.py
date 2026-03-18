@@ -3,14 +3,17 @@ User profile and dropdown service: departments, reporting-to, universities, degr
 All business logic and DB access; no request/Response.
 """
 from math import ceil
+from django.db.models.functions import Concat
+from django.db.models import Value
 
 from django.db.models import Q, Sum, FloatField, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.db import transaction
-
+from django.db.models import OuterRef, Subquery
 from datetime import date
-
+import logging
+logger = logging.getLogger(__name__)
 from pulse_app.model.department import Department
 from pulse_app.model.designation_role import Designation
 from pulse_app.model.organisation import Organisation
@@ -23,6 +26,7 @@ from pulse_app.model.educational_profile import (
     EducationProfileSchool,
     EducationalProfileCollege,
 )
+from pulse_app.model.experience_profile import ExperienceProfile  
 
 from pulse_app.service.organisation_service import validate_org
 
@@ -32,7 +36,6 @@ class UserProfileService:
     @staticmethod
     def create_personal_profile(org_id, validated_data, created_by):
         validate_org(org_id)
-        """Create user and personal profile. Returns (user, profile). Raises ValidationError on invalid FKs."""
         with transaction.atomic():
             role = Role.objects.filter(id=validated_data["role_id"]).first()
             if not role:
@@ -73,31 +76,54 @@ class UserProfileService:
     @staticmethod
     def list_users(org_id, filter_params, page_size, page_number):
         validate_org(org_id)
+<<<<<<< HEAD
         """
         List users with search, designation filter, experience filter, pagination.
-        Returns dict: queryset (sliced), total_records, total_pages, page, page_size, results (list of dicts).
         """
+
+=======
+>>>>>>> feature/users-update
         search = filter_params.get("search", "")
         designation_id = filter_params.get("designation_id", "")
         experience = filter_params.get("experience")
+        sort_by = filter_params.get("sort_by", "created_at")
+        sort_order = filter_params.get("sort_order", "desc")
 
         queryset = User.objects.filter(
             organization_id=org_id,
             is_deleted=False,
-            #is_active=True,
+<<<<<<< HEAD
         ).prefetch_related("personal_profile__designation")
+=======
+        ).select_related( "skillset","role"
 
+        ).prefetch_related("personal_profile__designation","experiences",)
+
+        logger.info(f"Initial queryset: {queryset}")
+>>>>>>> feature/users-update
+
+        # ---- Search ----
         if search:
-            queryset = queryset.filter(
-                Q(first_name__icontains=search)
-                | Q(last_name__icontains=search)
-                | Q(personal_profile__designation__name__icontains=search)
-            )
+            parts = search.strip().split()
+
+            search_query = Q()
+            for part in parts:
+                search_query &= (
+                    Q(first_name__icontains=part)
+                    | Q(last_name__icontains=part)
+                    | Q(personal_profile__designation__name__icontains=part)
+                    | Q(personal_profile__employee_id__icontains=part)
+                )
+
+            queryset = queryset.filter(search_query)
+
+        # ---- Designation Filter ----
         if designation_id:
             queryset = queryset.filter(
                 personal_profile__designation_id=designation_id
             )
 
+        # ---- Experience Annotation ----
         queryset = queryset.annotate(
             total_exp=Coalesce(
                 Sum("experiences__years_exp"),
@@ -105,28 +131,135 @@ class UserProfileService:
                 output_field=FloatField(),
             )
         )
+<<<<<<< HEAD
+
         if experience is not None and experience != "":
             queryset = queryset.filter(total_exp=float(experience))
 
         queryset = queryset.distinct().order_by("-created_at")
+=======
+
+        school_subquery = EducationProfileSchool.objects.filter(
+            user=OuterRef("pk")
+            ).values("school_name")[:1]
+
+        queryset = queryset.annotate(
+        school_name=Subquery(school_subquery)
+        )
+
+        college_subquery = EducationalProfileCollege.objects.filter(
+           user=OuterRef("pk")
+           ).values("college_name")[:1]
+
+        queryset = queryset.annotate(
+        college_name=Subquery(college_subquery)
+       )
+        
+        university_subquery = EducationalProfileCollege.objects.filter(
+          user=OuterRef("pk")
+          ).values("university__name")[:1]
+
+        queryset = queryset.annotate(
+        university_name=Subquery(university_subquery)
+          )
+        
+        degree_subquery = EducationalProfileCollege.objects.filter(
+            user=OuterRef("pk")
+            ).values("degree__name")[:1]
+
+        queryset = queryset.annotate(
+        degree_name=Subquery(degree_subquery)
+            )
+
+        if experience is not None and experience != "":
+            queryset = queryset.filter(total_exp=float(experience)) 
+
+        allowed_sort_fields = [
+            "first_name",
+            "last_name",
+            "role__name",
+            "created_at",
+            "personal_profile__designation__name",
+            "skillset__total_experience",
+            "personal_profile__department__name",
+            "reporting_to__first_name",
+            "reporting_to__last_name",
+            "email",
+            "school_name",
+            "college_name",
+            "university_name",
+            "degree_name",
+        ]
+
+        if sort_by not in allowed_sort_fields:
+            sort_by = "created_at"
+
+        if sort_order == "desc":
+            queryset = queryset.distinct().order_by(f"-{sort_by}")
+        else:
+            queryset = queryset.distinct().order_by(sort_by)
+>>>>>>> feature/users-update
+
         total_records = queryset.count()
         total_pages = ceil(total_records / page_size) if page_size else 1
+
         start = (page_number - 1) * page_size
         end = start + page_size
+
         page_queryset = queryset[start:end]
 
         results = []
+
         for user in page_queryset:
             profile = user.personal_profile.first()
+<<<<<<< HEAD
+=======
+            skill = getattr(user, "skillset", None)
+            school = EducationProfileSchool.objects.filter(user=user).first()
+            college = EducationalProfileCollege.objects.filter(user=user).first()
+            university = getattr(user, "university_name", None)
+            degree = getattr(user, "degree_name", None)
+>>>>>>> feature/users-update
+
             results.append({
                 "id": str(user.id),
+                "employee_id": profile.employee_id if profile else None,
                 "name": f"{user.first_name} {user.last_name}",
+                "email": user.email,
                 "designation": (
                     profile.designation.name
                     if profile and profile.designation
                     else None
                 ),
-                "total_experience": user.total_exp,
+
+                "reporting_to": (
+                    f"{user.reporting_to.first_name} {user.reporting_to.last_name}"
+                    if user.reporting_to
+                    else None
+              ),
+
+                 "role": (
+                    user.role.name
+                    if user.role
+                    else None
+                 ),
+
+                 "department": (
+                     profile.department.name
+                     if profile and profile.department
+                     else None),
+
+                 "total_experience": (
+                     skill.total_experience if skill else None),
+
+                  "school_name": school.school_name if school else None,
+
+                  "college_name": college.college_name if college else None,
+
+                  "university_name": university if university else None,
+
+                  "degree_name": degree if degree else None,
+
             })
 
         return {
@@ -137,12 +270,9 @@ class UserProfileService:
             "page_size": page_size,
         }
 
+
     @staticmethod
     def create_education_profile(user_id, validated_data, created_by):
-        """
-        Create school and college records from validated_data. Returns dict with user id and name.
-        Raises ValueError if user_id not found.
-        """
         try:
             profile_user = User.objects.get(id=user_id)
         except User.DoesNotExist:

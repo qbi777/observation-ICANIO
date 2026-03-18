@@ -32,7 +32,6 @@ class ClientService:
         Returns the created Client instance.
         """
         validate_org(organisation_id)
-
         region_id    = validated_data.pop("region", None)
         managed_by_id = validated_data.pop("managed_by", None)
         user_id      = validated_data.pop("user_id", None)
@@ -75,6 +74,8 @@ class ClientService:
         client_id  = filter_params.get("client_id", "")
         region_id  = filter_params.get("region_id", "")
         managed_id = filter_params.get("managed_id", "")
+        sort_by = filter_params.get("sort_by", "created_at")
+        sort_order = filter_params.get("sort_order", "desc")
 
         queryset = Client.objects.filter(
             organization_id=org_id,
@@ -83,12 +84,22 @@ class ClientService:
         )
 
         if search:
-            queryset = queryset.filter(
-                Q(name__icontains=search)
-                | Q(managed_by__first_name__icontains=search)
-                | Q(managed_by__last_name__icontains=search)
-                | Q(region__name__icontains=search)
+            search = search.strip()
+            parts = [p for p in search.split() if p]
+            search_filter = (
+                    Q(name__icontains=search)
+                    | Q(managed_by__first_name__icontains=search)
+                    | Q(managed_by__last_name__icontains=search)
+                    | Q(region__name__icontains=search)
             )
+
+            if len(parts) >= 2:
+                search_filter |= Q(
+                    managed_by__first_name__icontains=parts[0],
+                    managed_by__last_name__icontains=parts[-1]
+                )
+
+            queryset = queryset.filter(search_filter)
         if client_id:
             queryset = queryset.filter(id=client_id)
         if region_id:
@@ -96,10 +107,20 @@ class ClientService:
         if managed_id:
             queryset = queryset.filter(managed_by_id=managed_id)
 
+        SORT_FIELD_MAP = {
+            "clientName": "name",
+            "region": "region__name",
+            "managed_by": "managed_by__first_name",
+            "created_at": "created_at",
+        }
+        order_field = SORT_FIELD_MAP.get(sort_by, "created_at")
+        if sort_order == "desc":
+            order_field = f"-{order_field}"
+
         queryset      = queryset.distinct().annotate(project_count=Count("projects"))
         total_records = queryset.count()
         total_page    = ceil(total_records / page_size) if page_size else 1
-        queryset      = queryset.order_by("-created_at")
+        queryset = queryset.order_by(order_field)
         start         = (page_number - 1) * page_size
         page_queryset = queryset[start : start + page_size]
 
@@ -141,6 +162,7 @@ class ClientService:
                 if client.region else None
             ),
             "locality":       client.locality,
+            "industry":       client.industry,
             "contact_person": client.contact_person,
             "contact_email":  client.contact_email,
             "phone":          client.phone,
@@ -203,7 +225,11 @@ class ClientService:
         try:
             user = User.objects.get(id=user_id)
         except User.DoesNotExist:
-            raise AppException(ClientCodes.Validation.USER_NOT_FOUND)  # fixed: was UserCodes.Client.UserNotFound
+            raise AppException(ClientCodes.Validation.USER_NOT_FOUND) # fixed: was UserCodes.Client.UserNotFound
+
+        has_projects = client.projects.filter(is_deleted=False).exists()
+        if has_projects:
+            raise AppException(ClientCodes.Validation.CLIENT_HAS_PROJECTS)
 
         client.updated_by = user
         client.is_deleted = True

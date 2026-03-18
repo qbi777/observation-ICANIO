@@ -6,6 +6,7 @@ Serializers for user endpoints — validation only, no DB logic.
 from rest_framework import serializers
 from pulse_app.model.user import User
 
+from pulse_app.model.personal_profile import PersonalProfile
 
 # ── Personal section ──────────────────────────────────────────
 
@@ -27,11 +28,35 @@ class UserPersonalSerializer(serializers.Serializer):
     def validate_email(self, value):
         """Block duplicate emails; on update exclude the current user."""
         instance_user_id = self.context.get("user_id")
-        qs = User.objects.filter(email=value)
+        query_set = User.objects.filter(email=value)
         if instance_user_id:
-            qs = qs.exclude(id=instance_user_id)
-        if qs.exists():
+            query_set = query_set.exclude(id=instance_user_id)
+        if query_set.exists():
             raise serializers.ValidationError("User with this email already exists.")
+        return value
+
+    def validate_employee_id(self, value):
+        """Block duplicate employee_id."""
+        if not value:
+            return value
+        instance_user_id = self.context.get("user_id")
+        query_set = PersonalProfile.objects.filter(employee_id=value)
+        if instance_user_id:
+            query_set = query_set.exclude(user_id=instance_user_id)
+        if query_set.exists():
+            raise serializers.ValidationError("Employee ID already exists.")
+        return value
+
+    def validate_phone_number(self, value):
+        """Block duplicate phone numbers."""
+        if not value:
+            return value
+        instance_user_id = self.context.get("user_id")
+        query_set = PersonalProfile.objects.filter(phone_number=value)
+        if instance_user_id:
+            query_set = query_set.exclude(user_id=instance_user_id)
+        if query_set.exists():
+            raise serializers.ValidationError("Phone number already exists.")
         return value
 
 
@@ -84,7 +109,7 @@ class UserSkillSerializer(serializers.Serializer):
     primary_skill_exp = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
     secondary_skill   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     other_skills      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
-    total_experience  = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True)
+    total_experience  = serializers.DecimalField(max_digits=4, decimal_places=1, required=False, allow_null=True,)
     current_role      = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     profile_summary   = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     linkedin_url      = serializers.URLField(required=False, allow_blank=True, allow_null=True)
@@ -110,6 +135,15 @@ class UnifiedUserSerializer(serializers.Serializer):
                 "At least one section (personal, education, skill) must be provided."
             )
         return data
+    
+    def validate_phone_number(self, value):
+        user_id = self.context.get("user_id")
+        existing_user = User.objects.filter(phone_number=value)
+        if user_id:
+            existing_user = existing_user.exclude(id=user_id)
+        if existing_user.exists():
+            raise serializers.ValidationError("Phone number already exists.")
+        return value
 
 
 # ── Auth serializers ──────────────────────────────────────────

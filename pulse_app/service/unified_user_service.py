@@ -22,10 +22,15 @@ from pulse_app.service.user_service import invite_user
 from pulse_app.utils.exception_handler import AppException
 
 from pulse_app.service.organisation_service import validate_org
+from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
+from pulse_app.model.skill_profile import SkillSet, Certification
+from ..constants.user_codes import UserCodes
+from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
+from pulse_app.model.skill_profile import SkillSet, Certification
 
 logger = logging.getLogger(__name__)
 
-from ..constants.user_codes import UserCodes
+
 
 class UnifiedUserService:
     """Handles all CRUD operations for the unified user profile."""
@@ -195,8 +200,6 @@ class UnifiedUserService:
         Returns dict of all sections.
         Raises AppException if user not found.
         """
-        from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
-        from pulse_app.model.skill_profile import SkillSet, Certification
 
         try:
             user = User.objects.prefetch_related(
@@ -288,8 +291,6 @@ class UnifiedUserService:
         Returns summary dict.
         Raises AppException if user not found.
         """
-        from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
-        from pulse_app.model.skill_profile import SkillSet, Certification
 
         try:
             user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
@@ -428,6 +429,9 @@ class UnifiedUserService:
         Soft-delete a user.
         Raises AppException if user not found.
         """
+        if str(request_user.id) == str(user_id):
+            raise AppException(UserCodes.Validation.CANNOT_DELETE_SELF)
+        
         try:
             user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
         except User.DoesNotExist:

@@ -74,7 +74,7 @@ class UserSeedService:
 
     @classmethod
     def seed_delivery_managers(cls, organization_id=None):
-        validate_org(organization_id)
+        
         """
         Seed Delivery Manager users from delivery_manager.csv
 
