@@ -20,7 +20,7 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from pulse_app.model.otp import OTPVerification
+from pulse_app.model.otp import OTPVerification,OTPVerifiedToken
 from django.utils import timezone
 from pulse_app.model.user import User
 from pulse_app.utils.exception_handler import AppException, success_response
@@ -154,7 +154,7 @@ def set_password(uid, password, access_token):
 # ── Forgot Password — Step 1: Send OTP ───────────────────────
 
 def forgot_password(email: str, request=None):
-    """Check email in DB → generate OTP → save to DB → send email."""
+    """Delete old OTPs → generate new OTP → save → send email."""
     try:
         user = User.objects.get(email=email, is_deleted=False)
     except User.DoesNotExist:
@@ -166,12 +166,16 @@ def forgot_password(email: str, request=None):
         )
         raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
-    # Invalidate all previous active OTPs for this user
+    # Delete all previous OTPs and verified tokens for this user
     OTPVerification.objects.filter(
         user=    user,
         purpose= OTPVerification.Purpose.FORGOT_PASSWORD,
-        is_used= False,
-    ).update(is_used=True)
+    ).delete()
+
+    OTPVerifiedToken.objects.filter(
+        user=    user,
+        purpose= OTPVerifiedToken.Purpose.FORGOT_PASSWORD,
+    ).delete()
 
     # Generate new OTP
     otp = ''.join(random.choices(string.digits, k=6))
@@ -204,9 +208,8 @@ def forgot_password(email: str, request=None):
 
 def verify_otp(email: str, otp: str, request=None):
     """
-    Verify OTP from DB.
-    is_used = False → active OTP
-    is_used = True  → OTP verified → reset step allowed
+    Verify OTP → delete OTP record → create verified token.
+    Verified token proves step 2 was completed.
     """
     try:
         user = User.objects.get(email=email, is_deleted=False)
@@ -219,14 +222,13 @@ def verify_otp(email: str, otp: str, request=None):
         )
         raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
-    # Get latest active OTP for this user
+    # Get latest OTP record for this user
     otp_record = OTPVerification.objects.filter(
         user=    user,
         purpose= OTPVerification.Purpose.FORGOT_PASSWORD,
-        is_used= False,                 # ✅ active only
     ).order_by("-created_at").first()
 
-    # No active OTP found
+    # No OTP record found
     if not otp_record:
         log_audit(
             module=  AuditLog.Module.AUTH,
@@ -256,9 +258,14 @@ def verify_otp(email: str, otp: str, request=None):
         )
         raise AppException(AuthCodes.Validation.INVALID_OTP)
 
-    # ✅ Mark OTP as used — this allows reset step
-    otp_record.is_used = True
-    otp_record.save()
+    otp_record.delete()
+
+
+    OTPVerifiedToken.objects.create(
+        user=       user,
+        purpose=    OTPVerifiedToken.Purpose.FORGOT_PASSWORD,
+        expires_at= timezone.now() + timedelta(minutes=5),
+    )
 
     log_audit(
         module=  AuditLog.Module.AUTH,
@@ -276,8 +283,7 @@ def verify_otp(email: str, otp: str, request=None):
 
 def reset_password(email: str, new_password: str, request=None):
     """
-    Check used OTP exists in DB → validate strength → set new password.
-    is_used = True means OTP was verified in step 2.
+    Check verified token exists → validate strength → set new password.
     """
     try:
         user = User.objects.get(email=email, is_deleted=False)
@@ -290,14 +296,13 @@ def reset_password(email: str, new_password: str, request=None):
         )
         raise AppException(AuthCodes.NotFound.USER_NOT_FOUND)
 
-    # Check used OTP exists — proves step 2 was completed
-    otp_record = OTPVerification.objects.filter(
+    # Check verified token exists — proves step 2 was completed
+    verified_token = OTPVerifiedToken.objects.filter(
         user=    user,
-        purpose= OTPVerification.Purpose.FORGOT_PASSWORD,
-        is_used= True,                  # ✅ only is_used — no is_verified
+        purpose= OTPVerifiedToken.Purpose.FORGOT_PASSWORD,
     ).order_by("-created_at").first()
 
-    if not otp_record:
+    if not verified_token or verified_token.is_expired():
         log_audit(
             module=  AuditLog.Module.AUTH,
             step=    AuditLog.Step.RESET_PASSWORD,
@@ -347,10 +352,10 @@ def reset_password(email: str, new_password: str, request=None):
     user.set_password(new_password)
     user.save()
 
-    # Clean up — delete all OTP records for this user
-    OTPVerification.objects.filter(
+    # Clean up — delete verified token
+    OTPVerifiedToken.objects.filter(
         user=    user,
-        purpose= OTPVerification.Purpose.FORGOT_PASSWORD,
+        purpose= OTPVerifiedToken.Purpose.FORGOT_PASSWORD,
     ).delete()
 
     send_password_reset_success_email(user)
