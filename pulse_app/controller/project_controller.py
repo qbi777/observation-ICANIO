@@ -1,21 +1,25 @@
 """
 pulse_app/controller/project_controller.py
 """
+
 import logging
 from datetime import datetime
 
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+
 from pulse_app.constants.project import ProjectCodes, TechCodes, PECodes, DevOpsCodes
+from pulse_app.constants.project.project_codes import ProjectCodes
+
 from pulse_app.utils.exception_handler import (
     AppException,
     success_response,
     validation_error_response,
 )
-
-from django.db import transaction
-from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
 
 from pulse_app.model import Project
 from pulse_app.model.project_execution_models import (
@@ -24,27 +28,31 @@ from pulse_app.model.project_execution_models import (
     ProjectExecutionSubOutcome,
     ProjectExecutionReview,
 )
+
 from pulse_app.serializers.project_create_serializer import ProjectCreateSerializer
 from pulse_app.serializers.project_detail_serializer import ProjectDetailSerializer
 from pulse_app.serializers.project_update_serializer import ProjectUpdateSerializer
 from pulse_app.serializers.project_request_serializers import ListProjectsHubRequestSerializer
 from pulse_app.serializers.project_reviewer_serializer import ProjectReviewerSerializer
+
 from pulse_app.service.project_service import (
     ProjectService,
     ReviewerService,
-    ConsolidationService
+    ConsolidationService,
 )
+
 from pulse_app.service.dropdown_service import (
     get_project_dropdown_service,
     get_org_project_dropdown_service,
 )
+
 from pulse_app.service.resource_allocation_service import ResourceAllocationService
+
 from pulse_app.utils.review_cycle_validator import validate_review_period
-from pulse_app.utils.exception_handler import AppException, success_response, validation_error_response
+from pulse_app.model.user import User
 
 
 logger = logging.getLogger(__name__)
-
 
 # ── Project CRUD ──────────────────────────────────────────────────────────────
 
@@ -82,10 +90,9 @@ def get_project_detail(request, org_id, project_id):
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def update_project(request, org_id, client_id, user_id, project_id):
-    project = ProjectService.get_project_detail(project_id, org_id)
+    project    = ProjectService.get_project_detail(project_id, org_id)
     serializer = ProjectUpdateSerializer(
-        instance=project,
-        data=request.data,
+        instance=project, data=request.data,
         context={"org_id": org_id, "client_id": client_id, "user_id": user_id},
     )
     if not serializer.is_valid():
@@ -125,7 +132,10 @@ def get_projects_hub(request, org_id):
 @permission_classes([IsAuthenticated])
 def get_project_dropdown(request, org_id, client_id):
     logger.info("get_project_dropdown org=%s client=%s", org_id, client_id)
-    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=get_project_dropdown_service(org_id, client_id))
+    return success_response(
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
+        data=get_project_dropdown_service(org_id, client_id),
+    )
 
 
 @extend_schema(summary="Organisation Projects Dropdown", tags=["Dropdown"])
@@ -133,7 +143,10 @@ def get_project_dropdown(request, org_id, client_id):
 @permission_classes([IsAuthenticated])
 def get_org_project_dropdown(request, org_id):
     logger.info("get_org_project_dropdown org=%s", org_id)
-    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=get_org_project_dropdown_service(org_id))
+    return success_response(
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
+        data=get_org_project_dropdown_service(org_id),
+    )
 
 
 # ── Reviewer ──────────────────────────────────────────────────────────────────
@@ -144,7 +157,10 @@ def get_org_project_dropdown(request, org_id):
 def add_or_update_reviewer(request, project_id):
     project = get_object_or_404(Project, id=project_id, is_deleted=False)
     reviewer_obj, created = ReviewerService.upsert_reviewer(project, request.data)
-    code = ProjectCodes.Success.REVIEWER_CREATED_SUCCESSFULLY if created else ProjectCodes.Success.REVIEWER_UPDATED_SUCCESSFULLY
+    code = (
+        ProjectCodes.Success.REVIEWER_CREATED_SUCCESSFULLY if created
+        else ProjectCodes.Success.REVIEWER_UPDATED_SUCCESSFULLY
+    )
     return success_response(code, data=ProjectReviewerSerializer(reviewer_obj).data)
 
 
@@ -154,7 +170,10 @@ def add_or_update_reviewer(request, project_id):
 def get_add_reviewer(request, project_id):
     project = get_object_or_404(Project, id=project_id)
     logger.info("get_add_reviewer project=%s", project_id)
-    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=ReviewerService.get_reviewer_data(project))
+    return success_response(
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
+        data=ReviewerService.get_reviewer_data(project),
+    )
 
 
 # ── Resource Allocation ───────────────────────────────────────────────────────
@@ -170,11 +189,13 @@ def get_project_resource_allocation_detail(request, org_id, project_id):
     if overview is None:
         raise AppException(ProjectCodes.NotFound.PROJECT_NOT_FOUND)
     is_fixed = overview.pop("is_fixed", False)
-    return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=[] if is_fixed else overview)
+    return success_response(
+        ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
+        data=[] if is_fixed else overview,
+    )
 
 
 def _validate_allocations(allocations):
-    """Raise AppException if allocation payload is structurally invalid."""
     if not allocations or not isinstance(allocations, list):
         raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
     for item in allocations:
@@ -196,7 +217,6 @@ def _validate_allocations(allocations):
 @permission_classes([IsAuthenticated])
 def save_resource_allocation(request, org_id, project_id, user_id):
     _validate_allocations(request.data.get("allocations"))
-    from pulse_app.model.user import User
     performed_by = User.objects.filter(id=str(user_id), is_active=True, is_deleted=False).first()
     logger.info("save_resource_allocation project=%s org=%s by user=%s", project_id, org_id, user_id)
     result = ResourceAllocationService.save_bulk_allocation(
@@ -217,7 +237,7 @@ def extend_resource_allocation(request, org_id, project_id, user_id):
         if not item.get("assignment_id") or not item.get("start_date") or not item.get("end_date"):
             raise AppException(ProjectCodes.Validation.RESOURCE_ALLOCATION_ERROR)
 
-    from pulse_app.model.user import User
+    
     performed_by = User.objects.filter(id=str(user_id), is_active=True, is_deleted=False).first()
     logger.info("extend_resource_allocation project=%s org=%s by user=%s", project_id, org_id, user_id)
     result = ResourceAllocationService.extend_allocation(
@@ -227,28 +247,46 @@ def extend_resource_allocation(request, org_id, project_id, user_id):
     return success_response(ProjectCodes.Success.RESOURCE_ALLOCATION_SAVED_SUCCESSFULLY, data=result)
 
 
-# ── Consolidation ─────────────────────────────────────────────────────────────
-
-@extend_schema(summary="Get Project Consolidation", tags=["Consolidation"])
+@extend_schema(
+    summary="Get Project Consolidation",
+    tags=["Consolidation"],
+    parameters=[
+        OpenApiParameter(name="month", type=str, location="query",
+                         description="Month name, e.g. March", required=False),
+        OpenApiParameter(name="year",  type=int, location="query",
+                         description="4-digit year, e.g. 2026",  required=False),
+    ],
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_project_consolidation(request, org_id, project_id):
     project = get_object_or_404(Project, id=project_id, is_deleted=False)
     month   = request.query_params.get("month", datetime.now().strftime("%B"))
-    logger.info("get_project_consolidation project=%s month=%s", project_id, month)
+    year    = int(request.query_params.get("year",  datetime.now().year))
+    logger.info("get_project_consolidation project=%s month=%s year=%s", project_id, month, year)
     return success_response(
         ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
-        data=ConsolidationService.get_project_consolidation(project, org_id, month),
+        data=ConsolidationService.get_project_consolidation(project, org_id, month, year),
     )
 
 
-@extend_schema(summary="Get Org Consolidation", tags=["Consolidation"])
+@extend_schema(
+    summary="Get Org Consolidation",
+    tags=["Consolidation"],
+    parameters=[
+        OpenApiParameter(name="month", type=str, location="query",
+                         description="Month name, e.g. March", required=False),
+        OpenApiParameter(name="year",  type=int, location="query",
+                         description="4-digit year, e.g. 2026",  required=False),
+    ],
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_org_consolidation(request, org_id):
     month = request.query_params.get("month", datetime.now().strftime("%B"))
-    logger.info("get_org_consolidation org=%s month=%s", org_id, month)
+    year  = int(request.query_params.get("year",  datetime.now().year))
+    logger.info("get_org_consolidation org=%s month=%s year=%s", org_id, month, year)
     return success_response(
         ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY,
-        data=ConsolidationService.get_org_consolidation(org_id, month),
+        data=ConsolidationService.get_org_consolidation(org_id, month, year),
     )

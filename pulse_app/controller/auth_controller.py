@@ -32,6 +32,8 @@ from pulse_app.utils.exception_handler import (
     AppException,
 )
 
+from pulse_app.serializers.auth_serializers import RefreshTokenSerializer
+
 logger = logging.getLogger(__name__)
 
 
@@ -88,6 +90,13 @@ def google_sso_login(request):
     summary="Forgot Password - Send OTP",
     description="Validates email format, checks DB, sends 6-digit OTP to email. Same endpoint for resend.",
     request=ForgotPasswordSerializer,
+)
+# ── Refresh Token ───────────────────────────────────────────────────────────
+
+@extend_schema(
+    summary="Refresh Access Token",
+    description="Generate new access token using refresh token.",
+    request=RefreshTokenSerializer,
     tags=["Auth"],
 )
 @api_view(["POST"])
@@ -193,3 +202,16 @@ def reset_password_api(request):
             request.data.get("email"), str(e)
         )
         raise AppException(AuthCodes.Error.INTERNAL_SERVER_ERROR)
+def refresh_token(request):
+
+    serializer = RefreshTokenSerializer(data=request.data)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    logger.info("refresh token attempt")
+
+    data = AuthService.refresh_access_token(
+        serializer.validated_data["refresh_token"]
+    )
+
+    return success_response(AuthCodes.Success.TOKEN_REFRESHED_SUCCESSFULLY, data=data)

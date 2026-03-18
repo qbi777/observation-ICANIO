@@ -79,9 +79,6 @@ class ProjectExecutionSubOutcome(models.Model):
         return self.name
 
 # pulse_app/model/project_execution_models.py  (ProjectExecutionReview only — merge into your existing file)
-import uuid
-from django.db import models
-from django.conf import settings
 
 
 class ProjectExecutionReview(models.Model):

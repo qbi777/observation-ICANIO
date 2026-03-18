@@ -132,3 +132,13 @@ class ResetPasswordSerializer(serializers.Serializer):
                 "confirm_password": "Passwords do not match."
             })
         return data
+class RefreshTokenSerializer(serializers.Serializer):
+
+    refresh_token = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        error_messages={
+            "required": ValidationCodes.Input.FIELD_REQUIRED,
+            "blank": ValidationCodes.Input.FIELD_CANNOT_BE_BLANK,
+        },
+    )

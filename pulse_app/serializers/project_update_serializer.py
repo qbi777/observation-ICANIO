@@ -20,16 +20,24 @@ class ProjectUpdateSerializer(serializers.Serializer):
 
     def validate_project_name(self, value):
         org_id = self.context.get("org_id")
+        client_id = self.context.get("client_id")
         project = self.instance
 
-        if Project.objects.filter(
+        queryset = Project.objects.filter(
             name=value.strip(),
             organization_id=org_id,
+            client_id=client_id,
             is_deleted=False
-        ).exclude(id=project.id).exists():
+        )
+
+        # Exclude current project during update
+        if project:
+            queryset = queryset.exclude(id=project.id)
+
+        if queryset.exists():
             raise AppException(ValidationCodes.Input.NAME_ALREADY_EXISTS)
 
-        return value
+        return value.strip()
     
     def update(self, instance, validated_data):
         org_id = self.context["org_id"]

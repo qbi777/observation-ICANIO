@@ -3,7 +3,7 @@
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
-from .auth_controller import login, google_sso_login,verify_otp_api,forgot_password_api,reset_password_api
+from .auth_controller import login, google_sso_login,verify_otp_api,forgot_password_api,reset_password_api,refresh_token
 from pulse_app.service.seed import seed_master_data
 from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees,set_password_api as user_set_password_api
 
@@ -145,6 +145,8 @@ urlpatterns = [
     path("auth/forgot-password",    forgot_password_api,   name="auth-forgot-password"),  
     path("auth/verify-otp",         verify_otp_api,        name="auth-verify-otp"),        
     path("auth/reset-password",     reset_password_api,    name="auth-reset-password"),   
+    path("auth/refresh-token",      refresh_token,         name="auth-refresh-token"),
+
     # ── Organisation ──────────────────────────────────────────────────────────────
     # GET  /organisations        → list all
     # POST /organisations        → create new
@@ -186,7 +188,7 @@ urlpatterns = [
     # GET, PUT, DELETE    /org/:id/users/:id      → user_detail
     # POST    /users/:org_id          → list_users
     path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
-    path("org/<uuid:org_id>/users/<uuid:user_id>",   user_detail,     name="user-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>",   user_detail,  name="user-detail"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────

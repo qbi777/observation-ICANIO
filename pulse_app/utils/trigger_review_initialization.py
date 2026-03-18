@@ -18,15 +18,22 @@ Snapshot philosophy:
 """
 
 from pulse_app.model.project_review_cycle import ProjectReviewCycle
-
+from pulse_app.model.tech_execution_master_metric import TechExecutionMasterMetric
+from pulse_app.model.tech_execution_project_review import TechExecutionProjectReview
+from pulse_app.model.project_execution_models import (
+    ProjectExecutionCategory,
+    ProjectExecutionOutcome,
+    ProjectExecutionSubOutcome,
+    ProjectExecutionReview,
+)
+from pulse_app.model.devops_models import Checklist, DevOpsReview, DevOpsAuditItemMaster
+from pulse_app.model.project_reviewer import ProjectReviewer
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Tech Execution initializer
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _init_tech_reviews(project, org_id, month, year, reviewer):
-    from pulse_app.model.tech_execution_master_metric import TechExecutionMasterMetric
-    from pulse_app.model.tech_execution_project_review import TechExecutionProjectReview
 
     metrics = TechExecutionMasterMetric.objects.filter(
         is_deleted=False
@@ -70,13 +77,6 @@ def _init_tech_reviews(project, org_id, month, year, reviewer):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _init_project_reviews(project, org_id, month, year, reviewer):
-    from pulse_app.model.project_execution_models import (
-        ProjectExecutionCategory,
-        ProjectExecutionOutcome,
-        ProjectExecutionSubOutcome,
-        ProjectExecutionReview,
-    )
-
     categories = ProjectExecutionCategory.objects.filter(
         org_id=org_id, is_deleted=False
     )
@@ -143,7 +143,6 @@ def _init_project_reviews(project, org_id, month, year, reviewer):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _init_devops_reviews(project, org_id, month, year, reviewer):
-    from pulse_app.model.devops_models import Checklist, DevOpsReview, DevOpsAuditItemMaster
 
     checklists = Checklist.objects.filter(org_id=org_id, is_deleted=False)
 
@@ -223,7 +222,6 @@ def ensure_review_initialized(project, org_id, review_type, month, year):
     reviewer_field, init_fn = REVIEW_TYPE_MAP[review_type]
 
     try:
-        from pulse_app.model.project_reviewer import ProjectReviewer
         project_reviewer = ProjectReviewer.objects.filter(
             project=project
         ).select_related(reviewer_field).first()
