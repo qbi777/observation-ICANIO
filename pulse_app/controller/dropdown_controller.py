@@ -254,9 +254,9 @@ def create_billing_type(request, org_id, user_id):
 def billing_type_detail(request, org_id, user_id, billing_type_id):
 
     try:
-        instance = BillingType.objects.get(id=billing_type_id, is_deleted=False)
-    except BillingType.DoesNotExist:
-        return validation_error_response({"error": "Billing type not found"})
+        instance = BillingTypeService.get_billing_type(billing_type_id)
+    except Exception as e:
+        return validation_error_response({"error": str(e)})
 
     if request.method == "PUT":
 
