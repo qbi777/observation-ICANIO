@@ -44,53 +44,19 @@ class ProjectCreateSerializer(serializers.Serializer):
     # ------------------------------
     def validate_resources(self, value):
         for idx, res in enumerate(value):
-            if "role_id" not in res:
-                raise serializers.ValidationError(f"Resource at index {idx} missing 'role_id'")
-            if "count" not in res:
-                raise serializers.ValidationError(f"Resource at index {idx} missing 'count'")
-            if "amount" not in res:
-                raise serializers.ValidationError(f"Resource at index {idx} missing 'amount'")
-            if "currency_id" not in res:
-                raise serializers.ValidationError(f"Resource at index {idx} missing 'currency_id'")
+
+            required_fields = [
+                "role_id", "count", "amount",
+                "currency_id", "is_billable", "billing_type_id"
+            ]
+
+            for field in required_fields:
+                if field not in res:
+                    raise serializers.ValidationError(f"{field} missing at index {idx}")
+
+            # boolean check
+            if not isinstance(res["is_billable"], bool):
+                raise serializers.ValidationError(f"is_billable must be true/false at index {idx}")
+
         return value
-    def create(self, validated_data):
-
-        org_id = self.context["org_id"]
-        client_id = self.context["client_id"]
-        user_id = self.context["user_id"]
-
-        resources = validated_data.pop("resources", [])
-
-        project = Project.objects.create(
-            name=validated_data.pop("project_name"),
-            project_scope=validated_data.pop("project_scope", None),
-            project_description=validated_data.pop("description", None),
-
-            project_type_id=validated_data.pop("project_type_id"),
-            project_status_id=validated_data.pop("status_id"),
-            delivery_manager_id=validated_data.pop("delivery_manager_id"),
-
-            start_date=validated_data["start_date"],
-            end_date=validated_data.get("end_date"),
-
-            organization_id=org_id,
-            client_id=client_id,
-            created_by_id=user_id,
-        )
-
-        # Save resource requirements
-        for res in resources:
-            print("RESOURCE PAYLOAD:", res)
-
-            ProjectResourceRequirement.objects.create(
-                project=project,
-                designation_id=res["role_id"],
-                organisation_id=org_id,
-                count=res["count"],
-                amount=res["amount"],
-                currency_id=res["currency_id"],
-                created_by_id=user_id
-            )
-
-        print("CREATED PROJECT:", project.id, project.name) 
-        return project
+    

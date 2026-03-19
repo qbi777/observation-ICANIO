@@ -63,13 +63,20 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
                 "designation": {
                     "id": r.designation.id,
                     "name": r.designation.name
-                } if r.designation else {"id":"", "name":""},
+                } if r.designation else {"id": "", "name": ""},
+
                 "count": r.count,
                 "amount": r.amount,
+
                 "currency": {
-                    "id":r.currency.id,
-                    "symbol" : r.currency.symbol
-                }
+                    "id": r.currency.id,
+                    "symbol": r.currency.symbol
+                } if r.currency else None,
+                "is_billable": r.is_billable,
+                "billing_type": {
+                    "id": r.billing_type.id,
+                    "name": r.billing_type.billing_type
+                } if r.billing_type else None
             }
             for r in resources
         ]
