@@ -1,5 +1,12 @@
 from rest_framework import serializers
-from pulse_app.model.asset import Asset, Configuration, AssetItem, Assigning,AssetLifecycle
+from pulse_app.model.asset import Asset
+from pulse_app.model.asset_configuration import Configuration
+from pulse_app.model.asset_assigning import Assigning
+from pulse_app.model.asset_item import AssetItem
+from pulse_app.model.asset_lifecycle import AssetLifecycle
+
+
+
 
 class AssetSerializer(serializers.ModelSerializer):
     class Meta:

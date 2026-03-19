@@ -13,13 +13,12 @@ from pulse_app.serializers.asset_serializer import (
     AssigningSerializer,
     AssetLifecycleSerializer
 )
-from pulse_app.service.asset_service import (
-    AssetService,
-    ConfigurationService,
-    AssetItemService,
-    AssigningService,
-    AssetLifecycle
-)
+from pulse_app.service.asset_service import AssetService
+from pulse_app.service.asset_configuration_service import ConfigurationService
+from pulse_app.service.asset_item_service import AssetItemService
+from pulse_app.service.asset_assign_service import AssigningService
+
+
 from pulse_app.utils.exception_handler import (
     success_response,
     validation_error_response

@@ -411,28 +411,34 @@ urlpatterns = [
 
 
     # ── Asset ─────────────────────────────────────────────
-    path("asset/create", create_asset, name="create-asset"),
-    path("asset/list", list_assets, name="list-assets"),
-    path("asset/view/<int:asset_id>", view_asset, name="view-asset"),
-    path("asset/update/<int:asset_id>", update_asset, name="update-asset"),
-    path("asset/delete/<int:asset_id>", delete_asset, name="delete-asset"),
+    # POST   /org/:id/assets              → create_asset
+    # GET    /org/:id/assets/:id          → view_asset
+    # PUT    /org/:id/assets/:id          → update_asset
+    # DELETE /org/:id/assets/:id          → delete_asset
+    # GET    /assets/:org_id              → list_assets
+   
+    path("org/<uuid:org_id>/assets", create_asset, name="asset-create"),
+    path("org/<uuid:org_id>/assets/<int:asset_id>", view_asset, name="asset-detail"),
+    path("org/<uuid:org_id>/assets/<int:asset_id>", update_asset, name="asset-update"),
+    path("org/<uuid:org_id>/assets/<int:asset_id>", delete_asset, name="asset-delete"),
+    path("assets/<uuid:org_id>", list_assets, name="asset-list"),
     # ── Configuration ─────────────────────────────────────
-    path("config/create", create_configuration, name="create-config"),
-    path("config/list", list_configurations, name="list-config"),
-    path("config/view/<int:config_id>", view_configuration, name="view-config"),
-    path("config/update/<int:config_id>", update_configuration, name="update-config"),
-    path("config/delete/<int:config_id>", delete_configuration, name="delete-config"),
+    path("org/<uuid:org_id>/configurations", create_configuration, name="config-create"),
+    path("org/<uuid:org_id>/configurations/<int:config_id>", view_configuration, name="config-detail"),
+    path("org/<uuid:org_id>/configurations/<int:config_id>", update_configuration, name="config-update"),
+    path("org/<uuid:org_id>/configurations/<int:config_id>", delete_configuration, name="config-delete"),
+    path("configurations/<uuid:org_id>", list_configurations, name="config-list"),
     # ── AssetItem ─────────────────────────────────────────
-    path("asset-item/list", list_asset_items, name="list-asset-items"),
-    path("asset-item/view/<str:asset_item_id>", view_asset_item, name="view-asset-item"),
-    path("asset-item/update/<str:asset_item_id>", update_asset_item, name="update-asset-item"),
-    path("asset-item/delete/<str:asset_item_id>", delete_asset_item, name="delete-asset-item"),
-    path("asset-item/<str:asset_item_id>/history", view_lifecycle_history, name="view-asset-item-history"),
+    path("org/<uuid:org_id>/asset-items", list_asset_items, name="asset-item-list"),
+    path("org/<uuid:org_id>/asset-items/<str:asset_item_id>", view_asset_item, name="asset-item-detail"),
+    path("org/<uuid:org_id>/asset-items/<str:asset_item_id>", update_asset_item, name="asset-item-update"),
+    path("org/<uuid:org_id>/asset-items/<str:asset_item_id>", delete_asset_item, name="asset-item-delete"),
+    path("org/<uuid:org_id>/asset-items/<str:asset_item_id>/history", view_lifecycle_history, name="asset-item-history"),
     # ── Assigning ─────────────────────────────────────────
-    path("assign/create", assign_asset, name="assign-asset"),
-    path("assign/list", list_assignments, name="list-assignments"),
-    path("assign/view/<int:assignment_id>", view_assignment, name="view-assignment"),
-    path("assign/update/<int:assignment_id>", update_assignment, name="update-assignment"),
-    path("assign/delete/<int:assignment_id>", delete_assignment, name="delete-assignment"),
+    path("org/<uuid:org_id>/assignments", assign_asset, name="assign-create"),
+    path("org/<uuid:org_id>/assignments/<int:assignment_id>", view_assignment, name="assign-detail"),
+    path("org/<uuid:org_id>/assignments/<int:assignment_id>", update_assignment, name="assign-update"),
+    path("org/<uuid:org_id>/assignments/<int:assignment_id>", delete_assignment, name="assign-delete"),
+    path("assignments/<uuid:org_id>", list_assignments, name="assign-list"),
 ]
 
