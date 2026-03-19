@@ -123,6 +123,25 @@ from .organisation_controller import organisations, org_detail
 # ── User CRUD ─────────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
 
+# ── Document ───────────────────────────────────────────────────────────────────
+
+from pulse_app.controller.document_controller import (
+    # Educational Certificates
+    upload_educational_certificate,
+    list_educational_certificates,
+    replace_educational_certificate,
+    delete_educational_certificate,
+    # Project Documents
+    upload_project_document,
+    list_project_documents,
+    replace_project_document,
+    # Client Documents
+    upload_client_document,
+    list_client_documents,
+    replace_client_document,
+)
+
+
 
 # =============================================================================
 # URL PATTERNS
@@ -318,3 +337,41 @@ urlpatterns = [
     path("admin/review-data",          clear_review_data,          name="admin-review-data"),
     path("admin/devops-audit-items",   migrate_devops_audit_items, name="admin-devops-audit-items"),
 ]
+
+
+"""
+# ── Documents (S3) ────────────────────────────────────────────────────────────
+#
+# Educational Certificates — any authenticated user (own certs only)
+#   POST   /org/:id/users/:id/educational-certificates          → upload
+#   GET    /org/:id/users/:id/educational-certificates          → list
+#   PUT    /org/:id/documents/:doc_id/educational-certificates  → replace
+#   DELETE /org/:id/documents/:doc_id/educational-certificates  → delete
+#
+# Project Documents — Sales, Finance, Admin only
+#   POST   /org/:id/projects/:id/project-documents              → upload
+#   GET    /org/:id/projects/:id/project-documents              → list
+#   PUT    /org/:id/documents/:doc_id/project-documents         → replace
+#
+# Client Documents — Sales, Finance, Admin only
+#   POST   /org/:id/clients/:id/client-documents                → upload
+#   GET    /org/:id/clients/:id/client-documents                → list
+#   PUT    /org/:id/documents/:doc_id/client-documents          → replace
+"""
+ 
+DOCUMENT_URL_PATTERNS = [
+    path("user-docs/<uuid:user_id>/educational-certificates",      upload_educational_certificate,  name="edu-cert-upload"),
+    path("user-docs/<uuid:user_id>/educational-certificates/list", list_educational_certificates,   name="edu-cert-list"),
+    path("edu-docs/<uuid:doc_id>/replace",                         replace_educational_certificate, name="edu-cert-replace"),
+    path("edu-docs/<uuid:doc_id>/delete",                          delete_educational_certificate,  name="edu-cert-delete"),
+
+    path("project-docs/<uuid:project_id>/upload",                  upload_project_document,         name="project-doc-upload"),
+    path("project-docs/<uuid:project_id>/list",                    list_project_documents,          name="project-doc-list"),
+    path("project-docs/<uuid:doc_id>/replace",                     replace_project_document,        name="project-doc-replace"),
+
+    path("client-docs/<uuid:client_id>/upload",                    upload_client_document,          name="client-doc-upload"),
+    path("client-docs/<uuid:client_id>/list",                      list_client_documents,           name="client-doc-list"),
+    path("client-docs/<uuid:doc_id>/replace",                      replace_client_document,         name="client-doc-replace"),
+]
+
+urlpatterns += DOCUMENT_URL_PATTERNS

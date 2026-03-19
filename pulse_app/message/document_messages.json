@@ -1,0 +1,74 @@
+{
+  "DOC-001": {
+    "httpStatus": 201,
+    "type": "SUCCESS",
+    "message": "Document uploaded successfully",
+    "description": "File uploaded to S3 and metadata saved."
+  },
+  "DOC-002": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Documents fetched successfully",
+    "description": "List of documents returned."
+  },
+  "DOC-003": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Document updated successfully",
+    "description": "File replaced in S3 and metadata updated."
+  },
+  "DOC-004": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Document deleted successfully",
+    "description": "File removed from S3 and record soft-deleted."
+  },
+  "DOC-NOT-FOUND": {
+    "httpStatus": 404,
+    "type": "ERROR",
+    "message": "Document not found",
+    "description": "No active document found for the given ID."
+  },
+  "DOC-S3-UPLOAD-FAILED": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "File upload failed",
+    "description": "An error occurred while uploading the file to S3."
+  },
+  "DOC-S3-DELETE-FAILED": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "File deletion failed",
+    "description": "An error occurred while deleting the file from S3."
+  },
+  "DOC-S3-URL-FAILED": {
+    "httpStatus": 500,
+    "type": "ERROR",
+    "message": "Failed to generate download URL",
+    "description": "Could not generate a pre-signed URL for the file."
+  },
+  "DOC-VAL-001": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "No file provided",
+    "description": "Request must include a file."
+  },
+  "DOC-VAL-002": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid document category",
+    "description": "Category must be educational_certificate, project_document, or client_document."
+  },
+  "DOC-VAL-003": {
+    "httpStatus": 403,
+    "type": "ERROR",
+    "message": "Permission denied",
+    "description": "You do not have permission to perform this action."
+  },
+  "DOC-VAL-004": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "File too large",
+    "description": "Maximum allowed file size is 10 MB."
+  }
+}
