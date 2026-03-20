@@ -77,7 +77,8 @@ class UserProfileService:
             return new_user, profile, org_name
 
     @staticmethod
-    def list_users(org_id, filter_params, page_size, page_number):
+    def _get_filtered_queryset(org_id, filter_params):
+        """Build filtered, annotated, and sorted queryset."""
         validate_org(org_id)
         """
         List users with search, designation filter, experience filter, pagination.
@@ -90,9 +91,18 @@ class UserProfileService:
         sort_by = filter_params.get("sort_by", "created_at")
         sort_order = filter_params.get("sort_order", "desc")
 
+        # Base queryset
         queryset = User.objects.filter(
             organization_id=org_id,
             is_deleted=False,
+        ).select_related("skillset", "role")\
+         .prefetch_related("personal_profile__designation", "experiences")
+
+        # Search filter
+        if search:
+            q = Q()
+            for part in search.strip().split():
+                q &= (
         ).select_related("skillset", "role"
         ).prefetch_related("personal_profile__designation", "experiences")
 
@@ -113,17 +123,11 @@ class UserProfileService:
 
         # ---- Designation Filter ----
         if designation_id:
-            queryset = queryset.filter(
-                personal_profile__designation_id=designation_id
-            )
+            queryset = queryset.filter(personal_profile__designation_id=designation_id)
 
-        # ---- Experience Annotation ----
+        # Experience annotation
         queryset = queryset.annotate(
-            total_exp=Coalesce(
-                Sum("experiences__years_exp"),
-                Value(0),
-                output_field=FloatField(),
-            )
+            total_exp=Coalesce(Sum("experiences__years_exp"), Value(0), output_field=FloatField())
         )
 
         school_subquery = EducationProfileSchool.objects.filter(
@@ -161,24 +165,18 @@ class UserProfileService:
             queryset = queryset.filter(total_exp=float(experience))
 
         allowed_sort_fields = [
-            "first_name",
-            "last_name",
-            "role__name",
-            "created_at",
-            "personal_profile__designation__name",
-            "skillset__total_experience",
-            "personal_profile__department__name",
-            "reporting_to__first_name",
-            "reporting_to__last_name",
-            "email",
-            "school_name",
-            "college_name",
-            "university_name",
-            "degree_name",
+            "first_name", "last_name", "role__name", "created_at",
+            "personal_profile__designation__name", "skillset__total_experience",
+            "personal_profile__department__name", "reporting_to__first_name",
+            "reporting_to__last_name", "email", "school_name", "college_name",
+            "university_name", "degree_name"
         ]
-
         if sort_by not in allowed_sort_fields:
             sort_by = "created_at"
+        prefix = "-" if sort_order == "desc" else ""
+        queryset = queryset.order_by(f"{prefix}{sort_by}")
+
+        return queryset.distinct()
 
         if sort_order == "desc":
             queryset = queryset.distinct().order_by(f"-{sort_by}")
@@ -190,11 +188,9 @@ class UserProfileService:
 
         start = (page_number - 1) * page_size
         end = start + page_size
-
         page_queryset = queryset[start:end]
 
         results = []
-
         for user in page_queryset:
             profile = user.personal_profile.first()
             skill = getattr(user, "skillset", None)
