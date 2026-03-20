@@ -2,6 +2,7 @@
 Client service: all client-related business logic and DB access.
 Controllers only validate and call these methods; no request/Response here.
 """
+import re
 import logging
 from math import ceil
 
@@ -13,10 +14,13 @@ from pulse_app.model.region import Region
 from pulse_app.model.organisation import Organisation
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.constants.client_codes import ClientCodes
+from pulse_app.service.organisation_service import validate_org
 
 logger = logging.getLogger(__name__)
 
-from pulse_app.service.organisation_service import validate_org
+def _normalize_name(text):
+    """Remove spaces, special chars, lowercase for fuzzy name comparison."""
+    return re.sub(r'[\s\-_.,&]', '', text).lower()
 
 class ClientService:
     """Business logic for client CRUD and listing."""

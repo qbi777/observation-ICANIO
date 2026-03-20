@@ -24,7 +24,10 @@ from .dropdown_controller import (
     list_regions,
     list_roles,
     tech_lead,
-    devops_dropdown
+    devops_dropdown,
+    create_billing_type,
+    billing_type_detail,
+    get_billing_type_dropdown
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
@@ -166,6 +169,13 @@ urlpatterns = [
     path("org/<uuid:org_id>/reporting-to/dropdown",             reporting_to,           name="reporting-to-dropdown"),
     path("org/<uuid:org_id>/tech-leads/dropdown",               tech_lead,              name="tech-lead-dropdown"),
     path("org/<uuid:org_id>/devops-members/dropdown",           devops_dropdown,        name="devops-dropdown"),
+    
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type", create_billing_type),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/dropdown", get_billing_type_dropdown),
+
+
 
     # ── Client ────────────────────────────────────────────────────────────────
     # POST   /clients                → create_client
