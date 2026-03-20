@@ -23,6 +23,7 @@ from pulse_app.utils.trigger_review_initialization import ensure_review_initiali
 
 from pulse_app.service.consolidation_service import update_devops_consolidation
 from pulse_app.service.consolidation_service import update_devops_consolidation
+from pulse_app.model import ProjectExecutionCategory
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +31,18 @@ STATUS_CHOICES = ["Yes", "No"]
 
 
 def _serialize_review(review):
+    # Calculate per-item max score
+    item_count = DevOpsAuditItemMaster.objects.filter(
+        checklist=review.checklist,
+        is_deleted=False
+    ).count() or 1
+
+    per_item_max = float(review.snapshot_max_score or 0) / item_count
     return {
         "id":           str(review.id),
         "checklist_id": str(review.checklist_id),
         "checklist":    review.snapshot_checklist_name,
-        "max_score":    review.snapshot_max_score,
+        "max_score":    round(per_item_max, 2),
         "audit_item":   review.audit_item,
         "status":       review.status,
         "actual_score": float(review.actual_score or 0),
@@ -153,9 +161,28 @@ class DevOpsReviewService:
 
         if status_val not in STATUS_CHOICES:
             raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
+        
+        checklist_id = data["checklist"]
+        checklist = get_object_or_404(
+            Checklist,
+            id=checklist_id,
+            org_id=org_id,
+            is_deleted=False
+        )
+        item_count = DevOpsAuditItemMaster.objects.filter(
+            checklist=checklist,
+            is_deleted=False
+        ).count() or 1
+
+        if item_count == 0:
+            item_count = 1  
+
+        per_item_score = float(checklist.scores or 0) / item_count
 
         # Enforce: No → score must be 0
-        if status_val == "No":
+        if status_val == "Yes":
+            actual_score = round(per_item_score, 2)
+        else:
             actual_score = 0.0
 
         checklist = get_object_or_404(Checklist, id=checklist_id, org_id=org_id, is_deleted=False)
@@ -203,8 +230,19 @@ class DevOpsReviewService:
             raise AppException(DevOpsCodes.Validation.DEVOPS_REVIEW_ERROR)
 
         # Auto assign score
+        # Recalculate per item score
+        item_count = DevOpsAuditItemMaster.objects.filter(
+            checklist=review.checklist,
+            is_deleted=False
+        ).count()
+
+        if item_count == 0:
+            item_count = 1
+
+        per_item_score = float(review.snapshot_max_score or 0) / item_count
+
         if status_val == "Yes":
-            actual_score = review.snapshot_max_score
+            actual_score = round(per_item_score, 2)
         else:
             actual_score = 0.0
 
@@ -277,23 +315,35 @@ class DevOpsReviewService:
                 cl_actual   = sum(float(r.actual_score or 0) for r in cl_reviews)
                 score_pct   = round((cl_actual / max_score) * 100, 2) if max_score else 0.0
                 total_actual += cl_actual
-                overall_max  += max_score
+                categories = ProjectExecutionCategory.objects.filter(
+                    project=project,
+                    review_type="devops"
+                )
+
+                total_target = sum(float(c.weight_percentage or 0) for c in categories)
 
                 # Distribute checklist max_score equally across its audit items
-                item_count        = len(cl_reviews) if cl_reviews else 1
+                item_count = DevOpsAuditItemMaster.objects.filter(
+                    checklist=checklist,
+                    is_deleted=False
+                ).count() or 1
                 per_item_max      = round(max_score / item_count, 2)
+                
+                items_data = []
+                for r in sorted(cl_reviews, key=lambda x: str(x.created_at)):
 
-                items_data = [
-                    {
+                    item_max = round(max_score / item_count, 2)
+
+                    actual_score = item_max if r.status == "Yes" else 0.0
+
+                    items_data.append({
                         "id":           str(r.id),
                         "audit_item":   r.audit_item,
                         "status":       r.status,
-                        "actual_score": float(r.actual_score or 0),
-                        "max_score":    per_item_max,      # distributed share
+                        "actual_score": actual_score,
+                        "max_score":    item_max,
                         "comment":      r.comment,
-                    }
-                    for r in sorted(cl_reviews, key=lambda x: str(x.created_at))
-                ]
+                    })
                 data.append({
                     "id":                 str(checklist.id),
                     "checklist":          cl_name,
@@ -307,7 +357,13 @@ class DevOpsReviewService:
                     checklist=checklist, is_deleted=False
                 ).values_list("audit_item", flat=True))
                 max_score    = float(checklist.scores or 0)
-                overall_max += max_score
+
+                categories = ProjectExecutionCategory.objects.filter(
+                    org_id=org_id,
+                    is_deleted=False
+                )
+
+                total_target = sum(float(c.weight_percentage or 0) for c in categories)
 
                 # Distribute checklist max_score equally across its audit items
                 item_count   = len(master_items) if master_items else 1
@@ -335,11 +391,9 @@ class DevOpsReviewService:
             "review_started":     review_started,
             "cycle_status":       cycle.status if cycle else None,
             "reviewer":           reviewer_data,
-            # total_actual_score = sum of reviewer-entered actual_scores across all audit items
             "total_actual_score": round(total_actual, 2),
-            # total_target = sum of all checklist group max_scores (= 100 by design)
-            "total_target":       round(overall_max, 2),
-            "overall_percentage": round((total_actual / overall_max) * 100, 2) if overall_max else 0.0,
+            "total_target":       round(total_target, 2),
+            "overall_percentage": round((total_actual / total_target) * 100, 2) if total_target else 0.0,
             "data":               data,
         }
 
