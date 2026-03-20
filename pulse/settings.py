@@ -131,6 +131,20 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 ACTIVATION_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 10))
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", 3600))
 
+# Timezone
+TIME_ZONE = "Asia/Kolkata"
+USE_TZ = True
+
+CELERY_BROKER_URL        = os.getenv("CELERY_BROKER_URL",     "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND    = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
+CELERY_ACCEPT_CONTENT    = ["json"]
+CELERY_TASK_SERIALIZER   = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE          = TIME_ZONE   # inherits Django TIME_ZONE
+ 
+# Keep task results for 1 hour (enough for debugging; not indefinitely)
+CELERY_RESULT_EXPIRES = 3600
+
 # ── Logging ───────────────────────────────────────────────────────────────────
 LOGGING = {
     "version": 1,

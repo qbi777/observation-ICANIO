@@ -1,0 +1,110 @@
+{
+    "RR-001": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Employees fetched successfully",
+      "description": "Employee listing with DM, designation, role and allocation percentage."
+    },
+    "RR-002": {
+      "httpStatus": 201,
+      "type": "SUCCESS",
+      "message": "Resource request sent successfully",
+      "description": "Request created with status = pending. Notification email queued for receiving DM."
+    },
+    "RR-003": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Requests fetched successfully",
+      "description": "Incoming, outgoing, or admin list of resource allocation requests."
+    },
+    "RR-004": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Request approved successfully",
+      "description": "Request status updated to approved. Project assignment created. Notification emails queued."
+    },
+    "RR-005": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Request rejected successfully",
+      "description": "Request status updated to rejected. Rejection reason saved. Notification email queued."
+    },
+    "RR-006": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "Request cancelled successfully",
+      "description": "Pending request soft-deleted by the requesting DM."
+    },
+    "RR-007": {
+      "httpStatus": 200,
+      "type": "SUCCESS",
+      "message": "DM team fetched successfully",
+      "description": "Employee list under a specific Delivery Manager with availability detail."
+    },
+    "RR-NOT-001": {
+      "httpStatus": 404,
+      "type": "ERROR",
+      "message": "Resource request not found",
+      "description": "No active request found with the given ID."
+    },
+    "RR-NOT-002": {
+      "httpStatus": 404,
+      "type": "ERROR",
+      "message": "Project not found",
+      "description": "No active project found with the given ID for this organisation."
+    },
+    "RR-NOT-003": {
+      "httpStatus": 404,
+      "type": "ERROR",
+      "message": "Employee not found",
+      "description": "No active employee found with the given ID."
+    },
+    "RR-NOT-004": {
+      "httpStatus": 404,
+      "type": "ERROR",
+      "message": "Delivery Manager not found",
+      "description": "No Delivery Manager found with the given ID in this organisation."
+    },
+    "RR-VAL-001": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Invalid request payload",
+      "description": "One or more required fields are missing or invalid."
+    },
+    "RR-VAL-002": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Cannot request your own team member",
+      "description": "The requested employee belongs to the requesting DM's own team."
+    },
+    "RR-VAL-003": {
+      "httpStatus": 403,
+      "type": "ERROR",
+      "message": "You are not the receiving DM for this request",
+      "description": "Only the DM who received the request can approve or reject it."
+    },
+    "RR-VAL-004": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Request is no longer pending",
+      "description": "This request has already been approved or rejected."
+    },
+    "RR-VAL-005": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Rejection reason is required",
+      "description": "A rejection_reason must be provided when rejecting a request."
+    },
+    "RR-VAL-006": {
+      "httpStatus": 409,
+      "type": "ERROR",
+      "message": "A pending request already exists for this employee and project",
+      "description": "Duplicate request blocked. Wait for the existing request to be resolved before raising another."
+    },
+    "RR-VAL-007": {
+      "httpStatus": 400,
+      "type": "ERROR",
+      "message": "Only pending requests can be cancelled",
+      "description": "Cannot cancel a request that has already been approved or rejected."
+    }
+  }
