@@ -50,6 +50,7 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
         return None
 
     # Resources include cost_per_hour from creation
+    
     def get_resources(self, obj):
         standard_hours_per_day = 8
         standard_hours_per_week = 48
@@ -71,7 +72,7 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
                     per_hour = r.amount / standard_hours_per_week
                 elif billing_name == "monthly":
                     per_hour = r.amount / standard_hours_per_month
-
+            
             result.append({
                 "designation": {
                     "id": r.designation.id,
@@ -87,7 +88,7 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
                     "name": r.billing_type.billing_type
                 } if r.billing_type else None,
 
-                "per_hour": round(per_hour, 2),
+                "cost_per_hour": round(per_hour, 2),
             })
 
         return result

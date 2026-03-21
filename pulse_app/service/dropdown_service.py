@@ -25,6 +25,7 @@ from pulse_app.utils.exception_handler import AppException
 from pulse_app.constants.client_codes import ClientCodes
 from pulse_app.model.university import University
 from pulse_app.model.degree import Degree
+from pulse_app.model.industry import Industry
 
 # ── Project types ─────────────────────────────────────────────
 
@@ -208,3 +209,7 @@ def get_client_delivery_manager_service(org_id, client_id):
         "name":  f"{manager.first_name} {manager.last_name}".strip(),
         "email": manager.email,
     }
+# ── Industries ──────────────────────────────────────────────
+
+def get_industry_dropdown_service():
+    return list(Industry.objects.all().values("id", "name").order_by("name"))

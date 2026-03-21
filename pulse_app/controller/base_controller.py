@@ -27,7 +27,11 @@ from .dropdown_controller import (
     devops_dropdown,
     create_billing_type,
     billing_type_detail,
-    get_billing_type_dropdown
+    get_billing_type_dropdown,
+    industry_dropdown,
+    create_industry,                                                             # ← NEW
+    update_industry,                                                             # ← NEW
+    delete_industry,                                                             # ← NEW
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
@@ -38,7 +42,6 @@ from .client_controller import (
     update_client,
     delete_client,
 )
-
 
 from pulse_app.controller.user_controller import verify_activation_api, set_password_api
 
@@ -120,7 +123,6 @@ from pulse_app.service.seed import (
 )
 
 # ── Organisation ──────────────────────────────────────────────────────────────
-# imports
 from .organisation_controller import organisations, org_detail
 
 # ── User CRUD ─────────────────────────────────────────────────────────────────
@@ -129,8 +131,6 @@ from pulse_app.controller.user_controller import create_user, user_detail, list_
 
 # =============================================================================
 # URL PATTERNS
-# REST principle: URLs identify resources. HTTP method expresses the action.
-# No verbs (create / update / delete / get / list / view) in URL segments.
 # =============================================================================
 urlpatterns = [
 
@@ -147,10 +147,7 @@ urlpatterns = [
     path("auth/password",           set_password_api,      name="auth-password"),
     path("auth/refresh-token",      refresh_token,         name="auth-refresh-token"),
 
-    # ── Organisation ──────────────────────────────────────────────────────────────
-    # GET  /organisations        → list all
-    # POST /organisations        → create new
-    # GET, PUT, DELETE  /org/:id              → single detail
+    # ── Organisation ──────────────────────────────────────────────────────────
     path("organisations",         organisations, name="org-list"),
     path("org/<uuid:org_id>",     org_detail,    name="org-detail"),
 
@@ -169,44 +166,35 @@ urlpatterns = [
     path("org/<uuid:org_id>/reporting-to/dropdown",             reporting_to,           name="reporting-to-dropdown"),
     path("org/<uuid:org_id>/tech-leads/dropdown",               tech_lead,              name="tech-lead-dropdown"),
     path("org/<uuid:org_id>/devops-members/dropdown",           devops_dropdown,        name="devops-dropdown"),
-    
+
+    # ── Industries CRUD ───────────────────────────────────────────────────────
+    # GET     industries/dropdown              → list all (dropdown)
+    # POST    industries/                      → create new
+    # PUT     industries/<id>/                 → update name
+    # DELETE  industries/<id>/                 → soft-delete
+    path("industries/dropdown",                       industry_dropdown, name="industry-dropdown"),
+    path("industries/",                               create_industry,   name="industry-create"),   # ← NEW
+    path("industries/<uuid:industry_id>/",            update_industry,   name="industry-update"),   # ← NEW
+    path("industries/<uuid:industry_id>/",            delete_industry,   name="industry-delete"),   # ← NEW
+
     path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type", create_billing_type),
     path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
     path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
     path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/dropdown", get_billing_type_dropdown),
 
-
-
     # ── Client ────────────────────────────────────────────────────────────────
-    # POST   /clients                → create_client
-    # POST   /org/:id/clients        → list_clients  (POST because of filter body)
-    # GET    /clients/:id            → view_client
-    # PUT    /org/:id/clients/:id/users/:id  → update_client
-    # DELETE /clients/:id            → delete_client
     path("clients",                                                                    create_client, name="client-create"),
     path("org/<uuid:org_id>/clients",                                                  list_clients,  name="client-list"),
     path("clients/<uuid:client_id>",                                                   view_client,   name="client-detail"),
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>",            update_client, name="client-update"),
     path("client/<uuid:client_id>",                                                   delete_client, name="client-delete"),
 
-
     # ── Users ─────────────────────────────────────────────────────────────────
-    # POST   /org/:id/users          → create_user
-    # GET, PUT, DELETE    /org/:id/users/:id      → user_detail
-    # POST    /users/:org_id          → list_users
     path("org/<uuid:org_id>/users",                  create_user,  name="user-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>",   user_detail,  name="user-detail"),
     path("users/<uuid:org_id>",                      list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────
-    # POST   /org/:id/clients/:id/users/:id/projects          → create_project
-    # GET    /org/:id/projects/:id                            → get_project_detail
-    # PUT    /org/:id/clients/:id/users/:id/projects/:id      → update_project
-    # DELETE /org/:id/clients/:id/users/:id/projects/:id      → delete_project
-    # GET    /org/:id/clients/:id/projects/dropdown           → get_project_dropdown
-    # POST   /org/:id/projects/hub                            → get_projects_hub
-    # GET    /org/:id/projects                                → get_org_project_dropdown
-    # GET   /org/:id/client/:id/delivery-manager              → get_client_delivery_manager
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects",                              create_project,          name="project-create"),
     path("org/<uuid:org_id>/projects/<uuid:project_id>",                                                           get_project_detail,       name="project-detail"),
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>",             update_project,          name="project-update"),
@@ -217,37 +205,21 @@ urlpatterns = [
     path("org/<uuid:org_id>/client/<uuid:client_id>/delivery-manager", get_client_delivery_manager, name="client-delivery-manager"),
 
     # ── Project Reviewer ──────────────────────────────────────────────────────
-    # POST   /projects/:id/reviewer  → add_or_update_reviewer
-    # GET    /projects/:id/reviewer  → get_add_reviewer
     path("projects/<uuid:project_id>/reviewer",  add_or_update_reviewer, name="project-reviewer"),
     path("projects/<uuid:project_id>/reviewers",  get_add_reviewer,       name="project-reviewer-detail"),
 
     # ── Resource Allocation ───────────────────────────────────────────────────
-    # GET    /org/:id/projects/:id/resource-allocations                → detail
-    # POST   /org/:id/projects/:id/users/:id/resource-allocations      → save (bulk)
-    # PATCH  /org/:id/projects/:id/users/:id/resource-allocations      → extend
     path("org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocations",                             get_project_resource_allocation_detail, name="resource-allocation-detail"),
     path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        save_resource_allocation,               name="resource-allocation-save"),
     path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        extend_resource_allocation,             name="resource-allocation-extend"),
 
     # ── Tech Weightage ────────────────────────────────────────────────────────
-    # GET    /org/:id/tech-weightage                          → list
-    # POST   /org/:id/users/:id/tech-weightage                → create
-    # PUT    /org/:id/users/:id/tech-weightage/:id            → update
-    # DELETE /org/:id/users/:id/tech-weightage/:id            → delete
     path("org/<uuid:org_id>/tech-weightage",                                                 list_tech_weightage,   name="tech-weightage-list"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage",                            create_tech_weightage, name="tech-weightage-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>",        update_tech_weightage, name="tech-weightage-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-weightage/<uuid:weightage_id>",        delete_tech_weightage, name="tech-weightage-delete"),
 
     # ── Tech Execution — Master ───────────────────────────────────────────────
-    # POST   .../tech-execution/categories               → create category
-    # PUT    .../tech-execution/categories/:id           → update category
-    # DELETE .../tech-execution/categories/:id           → delete category
-    # POST   .../tech-execution/metrics                  → create metric
-    # PUT    .../tech-execution/metrics/:id              → update metric
-    # DELETE .../tech-execution/metrics/:id              → delete metric
-    # DELETE .../tech-execution/reviews/:id              → delete review
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categories",                         create_tech_execution_master_category, name="tech-execution-category-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categories/<uuid:category_id>",      update_tech_execution_master_category, name="tech-execution-category-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/categorie/<uuid:category_id>",      delete_tech_execution_master_category, name="tech-execution-category-delete"),
@@ -257,9 +229,6 @@ urlpatterns = [
     path("org/<uuid:org_id>/users/<uuid:user_id>/tech-execution/reviews/<uuid:review_id>",           delete_tech_execution_project_review,  name="tech-execution-review-delete"),
 
     # ── Tech Execution — Reviews ──────────────────────────────────────────────
-    # GET    /org/:id/projects/:id/tech-execution                     → get
-    # POST   /org/:id/users/:id/projects/:id/tech-execution/reviews   → create/update
-    # PUT    /org/:id/users/:id/tech-execution/reviews/:id            → update by id
     path("org/<uuid:org_id>/projects/<uuid:project_id>/tech-execution",
          get_project_tech_execution, name="tech-execution-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/tech-execution/reviews",
@@ -268,9 +237,6 @@ urlpatterns = [
          update_tech_execution_project_review, name="tech-execution-review-detail"),
 
     # ── Project Execution — Master ────────────────────────────────────────────
-    # POST/PUT/DELETE  .../project-execution/categories[/:id]
-    # POST/PUT/DELETE  .../project-execution/outcomes[/:id]
-    # POST/PUT/DELETE  .../project-execution/sub-outcomes[/:id]
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categories",                              create_project_execution_category,    name="pe-category-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categories/<uuid:category_id>",           update_project_execution_category,    name="pe-category-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/categorie/<uuid:category_id>",           delete_project_execution_category,    name="pe-category-delete"),
@@ -282,9 +248,6 @@ urlpatterns = [
     path("org/<uuid:org_id>/users/<uuid:user_id>/project-execution/sub-outcome/<uuid:sub_outcome_id>",      delete_project_execution_sub_outcome, name="pe-sub-outcome-delete"),
 
     # ── Project Execution — Reviews ───────────────────────────────────────────
-    # GET    /org/:id/projects/:id/project-execution                  → get
-    # POST   /org/:id/users/:id/projects/:id/project-execution/reviews → create/update
-    # PUT    /org/:id/users/:id/project-execution/reviews/:id          → update by id
     path("org/<uuid:org_id>/projects/<uuid:project_id>/project-execution",
          get_project_execution, name="pe-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/project-execution/reviews",
@@ -293,17 +256,12 @@ urlpatterns = [
          update_project_execution_review, name="pe-review-detail"),
 
     # ── DevOps — Master ───────────────────────────────────────────────────────
-    # POST/PUT/DELETE  .../devops/checklists[/:id]
-    # DELETE           .../devops/reviews/:id
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklists",                          create_devops_checklist, name="devops-checklist-create"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklists/<uuid:checklist_id>",      update_devops_checklist, name="devops-checklist-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops/checklist/<uuid:checklist_id>",      delete_devops_checklist, name="devops-checklist-delete"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/devops/reviews/<uuid:review_id>",            delete_devops_review,    name="devops-review-delete"),
 
     # ── DevOps — Reviews ──────────────────────────────────────────────────────
-    # GET    /org/:id/projects/:id/devops-execution                   → get
-    # POST   /org/:id/users/:id/projects/:id/devops-execution/reviews → create/update
-    # PUT    /org/:id/users/:id/devops-execution/reviews/:id          → update by id
     path("org/<uuid:org_id>/projects/<uuid:project_id>/devops-execution",
          get_devops_execution, name="devops-execution-detail"),
     path("org/<uuid:org_id>/users/<uuid:user_id>/projects/<uuid:project_id>/devops-execution/reviews",

@@ -1,7 +1,8 @@
 from rest_framework import serializers
-from pulse_app.model import Project, ProjectResourceRequirement
+from pulse_app.model import Project, ProjectResourceRequirement, BillingType
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.constants.validation_codes import ValidationCodes
+
 
 class ProjectUpdateSerializer(serializers.Serializer):
 
@@ -18,6 +19,9 @@ class ProjectUpdateSerializer(serializers.Serializer):
 
     resources = serializers.ListField(child=serializers.DictField(), required=False)
 
+    # -------------------------------
+    # VALIDATION
+    # -------------------------------
     def validate_project_name(self, value):
         org_id = self.context.get("org_id")
         client_id = self.context.get("client_id")
@@ -30,7 +34,6 @@ class ProjectUpdateSerializer(serializers.Serializer):
             is_deleted=False
         )
 
-        # Exclude current project during update
         if project:
             queryset = queryset.exclude(id=project.id)
 
@@ -38,13 +41,18 @@ class ProjectUpdateSerializer(serializers.Serializer):
             raise AppException(ValidationCodes.Input.NAME_ALREADY_EXISTS)
 
         return value.strip()
-    
+
+    # -------------------------------
+    # UPDATE METHOD
+    # -------------------------------
     def update(self, instance, validated_data):
         org_id = self.context["org_id"]
         client_id = self.context["client_id"]
         user_id = self.context["user_id"]
 
-        # Update main fields
+        # -------------------------------
+        # Update Project Fields
+        # -------------------------------
         instance.name = validated_data.get("project_name", instance.name)
         instance.project_scope = validated_data.get("project_scope", instance.project_scope)
         instance.project_description = validated_data.get("description", instance.project_description)
@@ -58,19 +66,57 @@ class ProjectUpdateSerializer(serializers.Serializer):
 
         instance.save()
 
-        # Handle resources
+        # -------------------------------
+        # Handle Resources
+        # -------------------------------
         resources = validated_data.get("resources", [])
+
         if resources:
-            # Optional: Clear old resources
+            # You can change to soft delete if needed
             ProjectResourceRequirement.objects.filter(project=instance).delete()
+
+            # Standard hours
+            HOURS_DAY = 8
+            HOURS_WEEK = 48
+            HOURS_MONTH = 160
+
             for res in resources:
+                amount = res.get("amount", 0)
+                billing_type_id = res.get("billing_type_id")
+                count = res.get("count", 0)
+
+                per_hour = 0
+
+                # -------------------------------
+                # PER HOUR CALCULATION
+                # -------------------------------
+                if billing_type_id:
+                    billing = BillingType.objects.filter(id=billing_type_id).first()
+
+                    if billing:
+                        billing_name = billing.billing_type.lower()
+
+                        if billing_name == "hourly":
+                            per_hour = amount
+                        elif billing_name == "daily":
+                            per_hour = amount / HOURS_DAY
+                        elif billing_name == "weekly":
+                            per_hour = amount / HOURS_WEEK
+                        elif billing_name == "monthly":
+                            per_hour = amount / HOURS_MONTH
+
+                # -------------------------------
+                # CREATE RESOURCE
+                # -------------------------------
                 ProjectResourceRequirement.objects.create(
                     project=instance,
-                    designation_id=res["role_id"],
                     organisation_id=org_id,
-                    count=res["count"],
-                    amount=res["amount"],
-                    currency_id=res["currency_id"],
+                    designation_id=res.get("designation_id"),   #  FIXED
+                    count=count,
+                    amount=amount,
+                    currency_id=res.get("currency_id"),
+                    billing_type_id=billing_type_id,
+                    cost_per_hour=round(per_hour, 2),  #  CALCULATED
                     created_by_id=user_id
                 )
 

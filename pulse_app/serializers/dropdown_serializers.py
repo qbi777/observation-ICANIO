@@ -8,6 +8,7 @@ from rest_framework import serializers
 from pulse_app.model.department import Department
 from pulse_app.model.designation_role import Designation
 from pulse_app.model.user import User
+from pulse_app.model.industry import Industry
 
 
 # ── Generic ───────────────────────────────────────────────────
@@ -69,3 +70,11 @@ DevOpsDropdownSerializer      = UserNameDropdownSerializer
 class CurrencyDropdownSerializer(serializers.Serializer):
     id     = serializers.UUIDField()
     symbol = serializers.CharField()
+
+
+# ── Industry ──────────────────────────────────────────────────    ← NEW
+ 
+class IndustryDropdownSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Industry
+        fields = ["id", "name"]
