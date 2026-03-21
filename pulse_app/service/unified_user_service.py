@@ -22,18 +22,111 @@ from pulse_app.service.user_service import invite_user
 from pulse_app.utils.exception_handler import AppException
 
 from pulse_app.service.organisation_service import validate_org
-from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
-from pulse_app.model.skill_profile import SkillSet, Certification
 from ..constants.user_codes import UserCodes
-from pulse_app.model.educational_profile import EducationProfileSchool, EducationalProfileCollege
-from pulse_app.model.skill_profile import SkillSet, Certification
 
 logger = logging.getLogger(__name__)
 
 
+# ── Profile completion weights ────────────────────────────────────────────────
+#
+#  Personal  : 40%  — 10 fields × 4 % each
+#  Education : 30%  — school present (15%) + college present (15%)
+#  Skill     : 30%  — 5 fields × 6% each
+#
+_PERSONAL_FIELDS = [
+    "first_name",
+    "last_name",
+    "email",
+    "phone_number",
+    "date_of_birth",
+    "gender",
+    "department",
+    "designation",
+    "role",
+    "employee_id",
+]  # 10 fields × 4% = 40%
+
+_SKILL_FIELDS = [
+    "primary_skill",
+    "total_experience",
+    "profile_summary",
+    "linkedin_url",
+    # "certifications",
+]  # 4 fields × 6% = 30%
+
 
 class UnifiedUserService:
     """Handles all CRUD operations for the unified user profile."""
+
+    # ── Profile Completion ────────────────────────────────────────────────────
+
+    @staticmethod
+    def calculate_profile_completion(personal_data: dict, education: dict, skill_data: dict, cert_data: list) -> dict:
+        """
+        Calculate profile completion percentage broken down by section.
+
+        Args:
+            personal_data : dict returned from get_user personal block
+            education     : dict with keys "schools" (list) and "colleges" (list)
+            skill_data    : dict returned from get_user skill block (without certifications)
+            cert_data     : list of certification dicts
+
+        Returns:
+            {
+                "total_percentage": int,          # 0-100
+                "personal_percentage": int,       # 0-40
+                "education_percentage": int,      # 0-30
+                "skill_percentage": int,          # 0-30
+                "breakdown": {
+                    "personal":  {"filled": int, "total": 10},
+                    "education": {"school": bool, "college": bool},
+                    "skill":     {"filled": int, "total": 5},
+                }
+            }
+        """
+        # ── Personal (40%) ────────────────────────────────────────────────────
+        personal_filled = 0
+        for field in _PERSONAL_FIELDS:
+            value = personal_data.get(field)
+            # Nested dicts (department / designation / role) count when non-None
+            if isinstance(value, dict):
+                if value:
+                    personal_filled += 1
+            elif value not in (None, "", []):
+                personal_filled += 1
+
+        personal_pct = personal_filled * 4  # max 40
+
+        # ── Education (30%) ───────────────────────────────────────────────────
+        has_school  = bool(education.get("schools"))
+        has_college = bool(education.get("colleges"))
+        education_pct = (15 if has_school else 0) + (15 if has_college else 0)  # max 30
+
+        # ── Skill (30%) ───────────────────────────────────────────────────────
+        skill_check = skill_data
+        skill_filled = 0
+        for field in _SKILL_FIELDS:
+            value = skill_check.get(field)
+            if value not in (None, "", [], 0):
+                skill_filled += 1
+
+        skill_pct = int((skill_filled / len(_SKILL_FIELDS)) * 30)
+
+        total_pct = personal_pct + education_pct + skill_pct
+
+        return {
+            "total_percentage": total_pct,
+            "personal_percentage": personal_pct,
+            "education_percentage": education_pct,
+            "skill_percentage": skill_pct,
+            "breakdown": {
+                "personal":  {"filled": personal_filled, "total": len(_PERSONAL_FIELDS)},
+                "education": {"school": has_school, "college": has_college},
+                "skill":     {"filled": skill_filled, "total": len(_SKILL_FIELDS)},
+            },
+        }
+
+    # ── Create ────────────────────────────────────────────────────────────────
 
     @staticmethod
     def create_user(org_id, validated_data, request_user):
@@ -192,11 +285,13 @@ class UnifiedUserService:
             "skill": {"skillset_id": skillset_id, "certifications": cert_ids},
         }
 
+    # ── Read ──────────────────────────────────────────────────────────────────
+
     @staticmethod
     def get_user(org_id, user_id):
         validate_org(org_id)
         """
-        Fetch full user profile — personal + education + skill.
+        Fetch full user profile — personal + education + skill + profile_completion.
         Returns dict of all sections.
         Raises AppException if user not found.
         """
@@ -275,20 +370,34 @@ class UnifiedUserService:
             .values("id", "certification_name", "year_of_completion")
         )
 
+        education = {"schools": schools, "colleges": colleges}
+
+        # ── Profile completion ─────────────────────────────────────────────────
+        profile_completion = UnifiedUserService.calculate_profile_completion(
+            personal_data=personal_data,
+            education=education,
+            skill_data=skill_data,
+            cert_data=cert_data,
+        )
+
         return {
             "id": str(user.id),
             "stepper": user.stepper,
+            "profile_completion": profile_completion,
             "personal": personal_data,
-            "education": {"schools": schools, "colleges": colleges},
-            "skill": {**skill_data, "certifications": cert_data},
+            "education": education,
+            # "skill": {**skill_data, "certifications": cert_data},
+            "skill": skill_data
         }
+
+    # ── Update ────────────────────────────────────────────────────────────────
 
     @staticmethod
     def update_user(org_id, user_id, validated_data, request_user):
         validate_org(org_id)
         """
         Update all user sections. Education is fully replaced when sent.
-        Returns summary dict.
+        Returns summary dict with updated profile_completion.
         Raises AppException if user not found.
         """
 
@@ -408,19 +517,72 @@ class UnifiedUserService:
             user.stepper = 2
         user.save(update_fields=["stepper"])
 
-        logger.info("Updated user id=%s org=%s sections=%s", user_id, org_id,
-                    {"personal": bool(personal), "education": bool(education), "skill": bool(skill)})
+        logger.info(
+            "Updated user id=%s org=%s sections=%s",
+            user_id,
+            org_id,
+            {"personal": bool(personal), "education": bool(education), "skill": bool(skill)},
+        )
+
+        # ── Re-fetch updated state for completion calculation ─────────────────
+        updated_user = User.objects.prefetch_related(
+            "personal_profile__department",
+            "personal_profile__designation",
+            "role",
+        ).get(id=user_id)
+
+        updated_profile = updated_user.personal_profile.first()
+        updated_personal_data = {
+            "employee_id": updated_profile.employee_id if updated_profile else None,
+            "first_name": updated_user.first_name,
+            "last_name": updated_user.last_name,
+            "email": updated_user.email,
+            "phone_number": updated_profile.phone_number if updated_profile else None,
+            "date_of_birth": updated_profile.date_of_birth if updated_profile else None,
+            "gender": updated_profile.gender if updated_profile else None,
+            "department": updated_profile.department if updated_profile else None,
+            "designation": updated_profile.designation if updated_profile else None,
+            "role": updated_user.role,
+        }
+        updated_education = {
+            "schools": list(EducationProfileSchool.objects.filter(user=updated_user)),
+            "colleges": list(EducationalProfileCollege.objects.filter(user=updated_user)),
+        }
+        updated_skill_data = {}
+        updated_cert_data = []
+        try:
+            s = SkillSet.objects.get(user=updated_user)
+            updated_skill_data = {
+                "primary_skill": s.primary_skill,
+                "total_experience": s.total_experience,
+                "profile_summary": s.profile_summary,
+                "linkedin_url": s.linkedin_url,
+                
+            }
+            updated_cert_data = list(Certification.objects.filter(user=updated_user))
+        except SkillSet.DoesNotExist:
+            pass
+
+        profile_completion = UnifiedUserService.calculate_profile_completion(
+            personal_data=updated_personal_data,
+            education=updated_education,
+            skill_data=updated_skill_data,
+            cert_data=updated_cert_data,
+        )
 
         return {
             "user_id": str(user.id),
             "name": f"{user.first_name} {user.last_name}",
             "stepper": user.stepper,
+            "profile_completion": profile_completion,
             "sections_updated": {
                 "personal": bool(personal),
                 "education": bool(education),
                 "skill": bool(skill),
             },
         }
+
+    # ── Delete ────────────────────────────────────────────────────────────────
 
     @staticmethod
     def delete_user(org_id, user_id, request_user):
@@ -431,7 +593,7 @@ class UnifiedUserService:
         """
         if str(request_user.id) == str(user_id):
             raise AppException(UserCodes.Validation.CANNOT_DELETE_SELF)
-        
+
         try:
             user = User.objects.get(id=user_id, organization_id=org_id, is_deleted=False)
         except User.DoesNotExist:
