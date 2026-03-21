@@ -9,6 +9,7 @@ from pulse_app.model.designation_role import Designation
 from pulse_app.model.department import Department
 from pulse_app.model.organisation import Organisation
 from pulse_app.model.personal_profile import PersonalProfile
+from pulse_app.model.skill_profile import SkillSet
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +138,8 @@ class EmployeeSeedService:
                     'last_name',
                     'designation',
                     'reporting_to',
-                    'department'
+                    'department',
+                    'experience',
                 ]
 
                 if not all(field in reader.fieldnames for field in required_fields):
@@ -157,6 +159,7 @@ class EmployeeSeedService:
                         designation_name = row.get('designation', '').strip()
                         reporting_to_name = row.get('reporting_to', '').strip()
                         department_name = row.get('department', '').strip()
+                        experience = row.get('experience', '').strip()
 
                         if not email or not password or not first_name or not last_name:
                             error_msg = f"Row {row_num}: Missing required fields (email, password, first_name, last_name)"
@@ -248,6 +251,17 @@ class EmployeeSeedService:
                             updated_by=system_user
                         )
 
+                        SkillSet.objects.create(
+                            user=user,
+                            total_experience=(
+                                float(experience)
+                                if experience and experience.lower() not in ('na', '', 'none')
+                                else 0.0
+                            ),
+                            created_by=system_user,
+                            updated_by=system_user
+                        )
+
                         inserted_count += 1
                         logger.info(
                             f"✓ Created Employee: {email} | "
@@ -256,7 +270,9 @@ class EmployeeSeedService:
                             f"Designation: {designation_name} (ID: {designation.id if designation else 'None'}) | "
                             f"Department: {department_name} (ID: {department.id if department else 'None'}) | "
                             f"Reporting To: {reporting_to_name} (ID: {reporting_to_user.id if reporting_to_user else 'None'}) | "
-                            f"User ID: {user.id}"
+                            f"User ID: {user.id} | "
+                            f"✓ Created Employee: {email} | "
+                            f"Experience: {experience} yrs | "
                         )
 
                     except Exception as row_error:

@@ -28,6 +28,7 @@ class PulseAppConfig(AppConfig):
             "project_messages.json",
             "client_messages.json",
             "organisation_messages.json",
+            "resource_allocation_messages.json"
         ]
 
         for json_file in json_files:

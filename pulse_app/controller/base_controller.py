@@ -6,7 +6,11 @@ from django.urls import path
 from .auth_controller import login, google_sso_login, refresh_token
 from pulse_app.service.seed import seed_master_data
 from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees
-
+from pulse_app.controller.resource_allocation_controller import (
+    get_project_resource_allocation_detail,
+    save_resource_allocation,
+    extend_resource_allocation,
+)
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
     get_project_type_dropdown,
@@ -53,9 +57,6 @@ from .project_controller import (
     get_org_project_dropdown,
     add_or_update_reviewer,
     get_add_reviewer,
-    get_project_resource_allocation_detail,
-    save_resource_allocation,
-    extend_resource_allocation,
     get_project_consolidation,
     get_org_consolidation,
 )
@@ -220,15 +221,15 @@ urlpatterns = [
     # POST   /projects/:id/reviewer  → add_or_update_reviewer
     # GET    /projects/:id/reviewer  → get_add_reviewer
     path("projects/<uuid:project_id>/reviewer",  add_or_update_reviewer, name="project-reviewer"),
-    path("projects/<uuid:project_id>/reviewers",  get_add_reviewer,       name="project-reviewer-detail"),
+    path("projects/<uuid:project_id>/reviewers",  get_add_reviewer, name="project-reviewer-detail"),
 
     # ── Resource Allocation ───────────────────────────────────────────────────
     # GET    /org/:id/projects/:id/resource-allocations                → detail
     # POST   /org/:id/projects/:id/users/:id/resource-allocations      → save (bulk)
     # PATCH  /org/:id/projects/:id/users/:id/resource-allocations      → extend
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocations",                             get_project_resource_allocation_detail, name="resource-allocation-detail"),
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        save_resource_allocation,               name="resource-allocation-save"),
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        extend_resource_allocation,             name="resource-allocation-extend"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocations",get_project_resource_allocation_detail, name="resource-allocation-detail"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",save_resource_allocation, name="resource-allocation-save"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",extend_resource_allocation, name="resource-allocation-extend"),
 
     # ── Tech Weightage ────────────────────────────────────────────────────────
     # GET    /org/:id/tech-weightage                          → list

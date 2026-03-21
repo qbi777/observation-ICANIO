@@ -68,6 +68,20 @@ class ProjectResourceRequirement(models.Model):
         help_text="Billing type reference (Hourly / Monthly / Day)"
     )
 
+    percentage = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text="Required allocation % for this designation (e.g. 100)"
+    )
+
+    experience = models.DecimalField(
+        max_digits=4,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        help_text="Minimum experience required in years (e.g. 2.5)"
+    )
+
     currency = models.ForeignKey(
         "pulse_app.Currency",
         on_delete=models.SET_NULL,
