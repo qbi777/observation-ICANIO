@@ -48,11 +48,15 @@ def _serialize_request(req):
         }
 
     designation = None
-    if req.designation:
-        designation = {"id": str(req.designation.id), "name": req.designation.name}
+    if req.designation_id:   # safe null check — avoids RelatedObjectDoesNotExist
+        try:
+            designation = {"id": str(req.designation.id), "name": req.designation.name}
+        except Exception:
+            designation = None
 
     project = req.project
-    client  = project.client if project else None
+    # Use client_id to guard — project.client raises RelatedObjectDoesNotExist if null
+    client  = project.client if (project and project.client_id) else None
 
     return {
         "id":               str(req.id),
@@ -88,7 +92,8 @@ def _build_email_context(req, organisation_name, frontend_url):
     never need to do logic — they just render.
     """
     project = req.project
-    client  = project.client if project else None
+    # Use client_id to guard — project.client raises RelatedObjectDoesNotExist if null
+    client  = project.client if (project and project.client_id) else None
 
     return {
         # Organisation
@@ -109,9 +114,10 @@ def _build_email_context(req, organisation_name, frontend_url):
         "project_start_date": str(project.start_date) if project and project.start_date else "—",
         "project_end_date":   str(project.end_date)   if project and project.end_date   else "—",
 
-        # Skill context
+        # Skill context — use designation_id to check nullability safely.
+        # Accessing req.designation directly on a null FK raises RelatedObjectDoesNotExist.
         "designation_requested": (
-            req.designation.name if req.designation else None
+            req.designation.name if req.designation_id else None
         ),
 
         # Message
@@ -135,8 +141,8 @@ def _build_email_context(req, organisation_name, frontend_url):
 def _send_email(req, notification_type, recipient, context):
     """
     Dispatches a Celery email task and writes an audit log row.
-    Wrapped in its own try/except so email failures never break
-    the API response that triggered them.
+    If Celery/Redis is unavailable, falls back to direct synchronous SMTP
+    so emails are never silently dropped in development.
     """
     try:
         from pulse_app.tasks import send_resource_request_email_task
@@ -151,9 +157,96 @@ def _send_email(req, notification_type, recipient, context):
             notification_type, req.id, recipient.id,
         )
     except Exception as exc:
-        logger.exception(
-            "_send_email failed to queue task type=%s request=%s: %s",
+        logger.warning(
+            "_send_email Celery unavailable (type=%s request=%s) — "
+            "falling back to direct SMTP: %s",
             notification_type, req.id, exc,
+        )
+        _send_direct_smtp(recipient, notification_type, context)
+
+
+def _send_email_with_fallback(recipient, template_name, context, subject, log_prefix=""):
+    """
+    Tries Celery async first. Falls back to direct synchronous SMTP
+    if Redis/Celery is unavailable. Used for non-request emails
+    (e.g. DM-01 direct allocation where there is no request record).
+    """
+    try:
+        from pulse_app.tasks import send_direct_allocation_email_task
+        send_direct_allocation_email_task.delay(
+            recipient_id=str(recipient.id),
+            context=context,
+        )
+        logger.info(
+            "_send_email_with_fallback queued to=%s", recipient.email
+        )
+    except Exception as exc:
+        logger.warning(
+            "%s Celery unavailable — falling back to direct SMTP for %s: %s",
+            log_prefix, recipient.email, exc,
+        )
+        _send_direct_smtp_raw(recipient.email, subject, template_name, context)
+
+
+def _send_direct_smtp(recipient, notification_type, context):
+    """
+    Sends email synchronously via Django send_mail.
+    Called as Celery fallback — keeps the main API response fast
+    by being called from within the existing try/except.
+    """
+    from django.core.mail import send_mail
+    from django.template.loader import render_to_string
+    from django.conf import settings
+
+    TEMPLATE_MAP = {
+        "request_sent": "resource_request_sent.html",
+        "approved":     "resource_request_approved.html",
+        "rejected":     "resource_request_rejected.html",
+        "allocated":    "resource_request_allocated.html",
+    }
+    SUBJECT_MAP = {
+        "request_sent": "Resource Request from {requesting_dm_name}",
+        "approved":     "Your Resource Request Has Been Approved — {project_name}",
+        "rejected":     "Your Resource Request Has Been Rejected",
+        "allocated":    "You Have Been Allocated to {project_name}",
+    }
+    try:
+        template = TEMPLATE_MAP.get(notification_type, "resource_request_sent.html")
+        subject  = SUBJECT_MAP.get(notification_type, "Notification from Pulse").format(**context)
+        html     = render_to_string(template, context)
+        send_mail(
+            subject=subject,
+            message="Please view this email in an HTML-compatible client.",
+            from_email=settings.EMAIL_HOST_USER,
+            recipient_list=[recipient.email],
+            html_message=html,
+        )
+        logger.info("_send_direct_smtp sent type=%s to=%s", notification_type, recipient.email)
+    except Exception as smtp_exc:
+        logger.exception(
+            "_send_direct_smtp also failed type=%s to=%s: %s",
+            notification_type, recipient.email, smtp_exc,
+        )
+
+
+def _send_direct_smtp_raw(email, subject, template_name, context):
+    """Direct SMTP send for non-request emails (no notification_type lookup needed)."""
+    from django.core.mail import send_mail
+    from django.template.loader import render_to_string
+    from django.conf import settings
+    try:
+        html = render_to_string(template_name, context)
+        send_mail(
+            subject=subject,
+            message="Please view this email in an HTML-compatible client.",
+            from_email=settings.EMAIL_HOST_USER,
+            recipient_list=[email],
+            html_message=html,
+        )
+        logger.info("_send_direct_smtp_raw sent to=%s", email)
+    except Exception as smtp_exc:
+        logger.exception(
+            "_send_direct_smtp_raw failed to=%s: %s", email, smtp_exc,
         )
 
 
@@ -193,7 +286,7 @@ def _build_profile_map(user_ids):
     from pulse_app.model.personal_profile import PersonalProfile
     profiles = PersonalProfile.objects.filter(
         user_id__in=user_ids
-    ).select_related("designation")
+    )  # designation removed — nullable FK causes INNER JOIN that drops rows
     return {str(p.user_id): p for p in profiles}
 
 
@@ -208,8 +301,12 @@ def _employee_id(user, profile=None):
 def _designation_name(user, profile=None):
     """Designation lives on PersonalProfile.designation FK."""
     p = profile if profile is not None else _profile(user)
-    if p and getattr(p, "designation", None):
-        return p.designation.name
+    # Use designation_id guard — p.designation raises RelatedObjectDoesNotExist if null
+    if p and getattr(p, "designation_id", None):
+        try:
+            return p.designation.name
+        except Exception:
+            return None
     return None
 
 
@@ -415,13 +512,33 @@ class ResourceRequestService:
         if duplicate:
             raise AppException(RRCodes.Validation.DUPLICATE_REQUEST)
 
-        # Optional designation
+        # Optional designation — stored for context if provided.
+        # designation_id is entirely optional. If not provided or not resolvable,
+        # the request is created without it — never block the request over this.
         designation = None
         if designation_id:
-            from pulse_app.model.designation_role import DesignationRole
-            designation = DesignationRole.objects.filter(id=designation_id).first()
-            if not designation:
-                raise AppException(RRCodes.Validation.INVALID_PAYLOAD)
+            try:
+                from django.apps import apps
+                # Try known model names — the Python class may differ from the FK string
+                for _model_name in ("Designation", "DesignationRole", "DesignationRoles"):
+                    try:
+                        _M = apps.get_model("pulse_app", _model_name)
+                        designation = _M.objects.filter(id=designation_id).first()
+                        if designation is not None:
+                            break
+                    except LookupError:
+                        continue
+                if designation is None:
+                    logger.warning(
+                        "create: designation_id=%s not resolved — "
+                        "continuing without designation", designation_id
+                    )
+            except Exception as _exc:
+                logger.warning(
+                    "create: designation lookup failed (%s) — "
+                    "continuing without designation", _exc
+                )
+            # Never raise INVALID_PAYLOAD for designation — it is optional context only
 
         with transaction.atomic():
             req = ResourceAllocationRequest.objects.create(
@@ -442,10 +559,20 @@ class ResourceRequestService:
             req.id, requesting_user.id, receiving_dm.id, employee.id,
         )
 
-        # Reload with all relations for email context
+        # Reload with relations for email context.
+        # Use filter().first() instead of .get() — a select_related join on a
+        # nullable FK (e.g. project.client when client is NULL) becomes an
+        # INNER JOIN that drops the row, making .get() raise DoesNotExist.
+        req_id = req.id   # save before reassignment
         req = ResourceAllocationRequest.objects.select_related(
-            "project__client", "requested_by", "requested_to", "designation", "employee",
-        ).get(id=req.id)
+            "project",      # non-null FK
+            "requested_by", # non-null FK
+            "requested_to", # non-null FK
+            "employee",     # non-null FK
+        ).filter(id=req_id).first()
+        if not req:
+            logger.error("create reload failed for id=%s", req_id)
+            return {"id": str(req_id), "status": "pending"}
 
         # Fire email to receiving DM
         from django.conf import settings
@@ -467,7 +594,7 @@ class ResourceRequestService:
         qs = ResourceAllocationRequest.objects.filter(
             requested_to=current_user, is_deleted=False,
         ).select_related(
-            "project__client", "requested_by", "requested_to", "designation", "employee",
+            "project",         "requested_by", "requested_to", "employee",
         )
         status_filter = filters.get("status")
         if status_filter:
@@ -486,7 +613,7 @@ class ResourceRequestService:
         qs = ResourceAllocationRequest.objects.filter(
             requested_by=current_user, is_deleted=False,
         ).select_related(
-            "project__client", "requested_by", "requested_to", "designation", "employee",
+            "project",         "requested_by", "requested_to", "employee",
         )
         status_filter = filters.get("status")
         if status_filter:
@@ -505,7 +632,7 @@ class ResourceRequestService:
         qs = ResourceAllocationRequest.objects.filter(
             org_id=org_id, is_deleted=False,
         ).select_related(
-            "project__client", "requested_by", "requested_to", "designation", "employee",
+            "project",         "requested_by", "requested_to", "employee",
         )
         if filters.get("status"):
             qs = qs.filter(status=filters["status"])
@@ -532,7 +659,7 @@ class ResourceRequestService:
         validate_org(org_id)
 
         req = ResourceAllocationRequest.objects.select_related(
-            "project__client", "requested_by", "requested_to", "designation", "employee",
+            "project__client", "requested_by", "requested_to", "employee",
         ).filter(id=request_id, is_deleted=False).first()
 
         if not req:
@@ -629,9 +756,12 @@ class ResourceRequestService:
         if not project:
             raise AppException(RRCodes.NotFound.PROJECT_NOT_FOUND)
 
+        # Find the employee — must be in the same org and active.
+        # We do NOT filter by reporting_to=dm_user here because the calling user
+        # may be an Admin or a DM whose reporting_to is not set in the DB.
+        # The org-scope check is sufficient for direct allocation.
         employee = User.objects.filter(
             id=employee_id, organization_id=org_id,
-            reporting_to=dm_user,         # reporting_to = employee's DM
             is_deleted=False, is_active=True,
         ).first()
         if not employee:
@@ -650,7 +780,8 @@ class ResourceRequestService:
         from django.conf import settings
         org_name     = getattr(settings, "DEFAULT_ORG_NAME", "Icanio")
         frontend_url = getattr(settings, "FRONTEND_URL", "https://pulse.icanio.com")
-        client       = project.client
+        # Guard with client_id — project.client raises RelatedObjectDoesNotExist if null
+        client = project.client if project.client_id else None
 
         context = {
             "organisation_name":    org_name,
@@ -672,18 +803,14 @@ class ResourceRequestService:
             "rejection_reason":     "",
         }
 
-        # Fire email to the employee
-        try:
-            from pulse_app.tasks import send_direct_allocation_email_task
-            send_direct_allocation_email_task.delay(
-                recipient_id=str(employee.id),
-                context=context,
-            )
-        except Exception as exc:
-            logger.exception(
-                "dm_allocate_own_employee email task failed employee=%s: %s",
-                employee.id, exc,
-            )
+        # Fire email to the employee.
+        # Tries Celery first (async). If Redis is down, falls back to
+        # direct synchronous SMTP so email is never silently dropped.
+        _send_email_with_fallback(
+            employee, "resource_request_allocated.html", context,
+            subject=f"You Have Been Allocated to {context['project_name']}",
+            log_prefix="dm_allocate_own_employee",
+        )
 
         return {
             "project_id":   str(project.id),

@@ -135,15 +135,37 @@ PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", 3600))
 TIME_ZONE = "Asia/Kolkata"
 USE_TZ = True
 
+# ─────────────────────────────────────────────────────────────────────────────
+# REPLACE the existing Celery block in pulse/settings.py with this.
+# Key additions:
+#   CELERY_TASK_IGNORE_RESULT = True   → stops .delay() blocking on Redis result
+#                                        subscribe. Without this, calling .delay()
+#                                        when Redis is down hangs for 20+ seconds
+#                                        then crashes with RuntimeError.
+#   CELERY_TASK_ALWAYS_EAGER           → set True in .env for local dev without Redis.
+# ─────────────────────────────────────────────────────────────────────────────
+ 
+# ── Celery ────────────────────────────────────────────────────────────────────
 CELERY_BROKER_URL        = os.getenv("CELERY_BROKER_URL",     "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND    = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
 CELERY_ACCEPT_CONTENT    = ["json"]
 CELERY_TASK_SERIALIZER   = "json"
 CELERY_RESULT_SERIALIZER = "json"
-CELERY_TIMEZONE          = TIME_ZONE   # inherits Django TIME_ZONE
+CELERY_TIMEZONE          = TIME_ZONE
  
-# Keep task results for 1 hour (enough for debugging; not indefinitely)
+# CRITICAL: Without this, .delay() tries to subscribe to the Redis result
+# backend immediately — even if you don't need the result.
+# When Redis is down this causes a 20-second hang then RuntimeError.
+# True = fire-and-forget, correct for email tasks.
+CELERY_TASK_IGNORE_RESULT = True
+ 
 CELERY_RESULT_EXPIRES = 3600
+ 
+# Set CELERY_TASK_ALWAYS_EAGER=True in .env for local dev without Redis/worker.
+# Tasks run synchronously inline — useful for testing email.
+# NEVER set True in production.
+CELERY_TASK_ALWAYS_EAGER = os.getenv("CELERY_TASK_ALWAYS_EAGER", "False") == "True"
+ 
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 LOGGING = {

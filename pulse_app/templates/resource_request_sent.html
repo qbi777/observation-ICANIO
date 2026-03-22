@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resource Request — Pulse</title>
+  <style>
+    body { margin: 0; padding: 0; background: #f4f6f9; font-family: Arial, sans-serif; }
+    .wrapper { max-width: 620px; margin: 32px auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .header { background: #1F3864; padding: 28px 32px; }
+    .header h1 { margin: 0; color: #ffffff; font-size: 20px; font-weight: 700; }
+    .header p  { margin: 4px 0 0; color: #a8c0e0; font-size: 13px; }
+    .body { padding: 32px; }
+    .greeting { font-size: 16px; color: #222; margin-bottom: 16px; }
+    .summary-box { background: #EEF4FB; border-left: 4px solid #2E5090; border-radius: 4px; padding: 20px 24px; margin-bottom: 24px; }
+    .summary-box h2 { margin: 0 0 14px; font-size: 15px; color: #1F3864; }
+    .field { display: flex; margin-bottom: 10px; font-size: 14px; }
+    .field .label { color: #555; min-width: 160px; font-weight: bold; }
+    .field .value { color: #222; }
+    .message-box { background: #FFFBF0; border: 1px solid #F0C36D; border-radius: 4px; padding: 16px 20px; margin-bottom: 24px; }
+    .message-box h3 { margin: 0 0 8px; font-size: 14px; color: #7B4F00; }
+    .message-box p  { margin: 0; font-size: 14px; color: #333; line-height: 1.6; }
+    .cta { text-align: center; margin: 28px 0 8px; }
+    .btn { display: inline-block; background: #1F3864; color: #ffffff; padding: 12px 32px; border-radius: 6px; text-decoration: none; font-size: 15px; font-weight: bold; }
+    .divider { border: none; border-top: 1px solid #e5e8ee; margin: 28px 0; }
+    .footer { padding: 0 32px 28px; font-size: 12px; color: #888; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>Resource Request Received</h1>
+      <p>Pulse — {{ organisation_name }}</p>
+    </div>
+    <div class="body">
+      <p class="greeting">Hi {{ receiving_dm_name }},</p>
+      <p style="font-size:14px;color:#333;line-height:1.7;">
+        <strong>{{ requesting_dm_name }}</strong> has sent you a formal resource request
+        through Pulse. Please review the details below and take action at your earliest convenience.
+      </p>
+
+      <div class="summary-box">
+        <h2>Request Details</h2>
+        <div class="field"><span class="label">Requested by</span><span class="value">{{ requesting_dm_name }}</span></div>
+        <div class="field"><span class="label">Employee requested</span><span class="value">{{ employee_name }} ({{ employee_id }})</span></div>
+        <div class="field"><span class="label">Employee designation</span><span class="value">{{ employee_designation }}</span></div>
+        <div class="field"><span class="label">Current allocation</span><span class="value">{{ employee_allocation_percentage }}%</span></div>
+        <div class="field"><span class="label">Project</span><span class="value">{{ project_name }}</span></div>
+        <div class="field"><span class="label">Client</span><span class="value">{{ client_name }}</span></div>
+        <div class="field"><span class="label">Project start</span><span class="value">{{ project_start_date }}</span></div>
+        <div class="field"><span class="label">Project end</span><span class="value">{{ project_end_date }}</span></div>
+        {% if designation_requested %}
+        <div class="field"><span class="label">Role requested for</span><span class="value">{{ designation_requested }}</span></div>
+        {% endif %}
+        <div class="field"><span class="label">Request date</span><span class="value">{{ request_date }}</span></div>
+      </div>
+
+      {% if message %}
+      <div class="message-box">
+        <h3>Message from {{ requesting_dm_name }}</h3>
+        <p>{{ message }}</p>
+      </div>
+      {% endif %}
+
+      <p style="font-size:14px;color:#333;">
+        To approve or reject this request, log in to Pulse and navigate to
+        <strong>Resource Requests → Incoming</strong>.
+      </p>
+
+      <div class="cta">
+        <a href="{{ frontend_url }}" class="btn">Review Request in Pulse</a>
+      </div>
+    </div>
+    <hr class="divider">
+    <div class="footer">
+      <p>This email was sent by Pulse on behalf of {{ requesting_dm_name }}. If you have any questions, please contact your administrator.</p>
+      <p>© {{ organisation_name }} · Powered by Pulse</p>
+    </div>
+  </div>
+</body>
+</html>
