@@ -8,7 +8,11 @@ The API response is returned immediately; email sends in the background.
 Drop-in replacement for the Celery version:
   - Same function names
   - Same call signature (.delay() still works — see AsyncTask wrapper below)
+  - No changes needed in service layer
 
+Single terminal workflow:
+    python manage.py runserver
+    that is it. No redis-server. No celery worker.
 """
 import logging
 import threading

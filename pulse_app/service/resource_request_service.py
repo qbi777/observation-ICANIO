@@ -9,7 +9,8 @@ Rules:
   - Never call success_response() or validation_error_response() here.
   - Raise AppException on any domain error.
   - Return plain dicts or querysets — never Response objects.
-  - All email tasks are dispatched via Celery .delay() AFTER the DB commit.
+  - All email tasks are dispatched via AsyncTask.delay() (threading) AFTER the DB commit.
+  - No Celery or Redis required — tasks.py uses Python threads.
 """
 import logging
 from datetime import datetime
@@ -140,114 +141,26 @@ def _build_email_context(req, organisation_name, frontend_url):
 
 def _send_email(req, notification_type, recipient, context):
     """
-    Dispatches a Celery email task and writes an audit log row.
-    If Celery/Redis is unavailable, falls back to direct synchronous SMTP
-    so emails are never silently dropped in development.
+    Dispatches an email via AsyncTask.delay() — runs in a background thread.
+    Returns immediately. The API response is never held up by email sending.
+    Errors inside the thread are caught and logged by AsyncTask._run_safe().
     """
-    try:
-        from pulse_app.tasks import send_resource_request_email_task
-        send_resource_request_email_task.delay(
-            notification_type=notification_type,
-            request_id=str(req.id),
-            recipient_id=str(recipient.id),
-            context_override=context,
-        )
-        logger.info(
-            "_send_email queued type=%s request=%s recipient=%s",
-            notification_type, req.id, recipient.id,
-        )
-    except Exception as exc:
-        logger.warning(
-            "_send_email Celery unavailable (type=%s request=%s) — "
-            "falling back to direct SMTP: %s",
-            notification_type, req.id, exc,
-        )
-        _send_direct_smtp(recipient, notification_type, context)
+    from pulse_app.tasks import send_resource_request_email_task
+    send_resource_request_email_task.delay(
+        notification_type=notification_type,
+        request_id=str(req.id),
+        recipient_id=str(recipient.id),
+        context_override=context,
+    )
+    logger.info(
+        "_send_email queued type=%s request=%s recipient=%s",
+        notification_type, req.id, recipient.id,
+    )
 
 
-def _send_email_with_fallback(recipient, template_name, context, subject, log_prefix=""):
-    """
-    Tries Celery async first. Falls back to direct synchronous SMTP
-    if Redis/Celery is unavailable. Used for non-request emails
-    (e.g. DM-01 direct allocation where there is no request record).
-    """
-    try:
-        from pulse_app.tasks import send_direct_allocation_email_task
-        send_direct_allocation_email_task.delay(
-            recipient_id=str(recipient.id),
-            context=context,
-        )
-        logger.info(
-            "_send_email_with_fallback queued to=%s", recipient.email
-        )
-    except Exception as exc:
-        logger.warning(
-            "%s Celery unavailable — falling back to direct SMTP for %s: %s",
-            log_prefix, recipient.email, exc,
-        )
-        _send_direct_smtp_raw(recipient.email, subject, template_name, context)
-
-
-def _send_direct_smtp(recipient, notification_type, context):
-    """
-    Sends email synchronously via Django send_mail.
-    Called as Celery fallback — keeps the main API response fast
-    by being called from within the existing try/except.
-    """
-    from django.core.mail import send_mail
-    from django.template.loader import render_to_string
-    from django.conf import settings
-
-    TEMPLATE_MAP = {
-        "request_sent": "resource_request_sent.html",
-        "approved":     "resource_request_approved.html",
-        "rejected":     "resource_request_rejected.html",
-        "allocated":    "resource_request_allocated.html",
-    }
-    SUBJECT_MAP = {
-        "request_sent": "Resource Request from {requesting_dm_name}",
-        "approved":     "Your Resource Request Has Been Approved — {project_name}",
-        "rejected":     "Your Resource Request Has Been Rejected",
-        "allocated":    "You Have Been Allocated to {project_name}",
-    }
-    try:
-        template = TEMPLATE_MAP.get(notification_type, "resource_request_sent.html")
-        subject  = SUBJECT_MAP.get(notification_type, "Notification from Pulse").format(**context)
-        html     = render_to_string(template, context)
-        send_mail(
-            subject=subject,
-            message="Please view this email in an HTML-compatible client.",
-            from_email=settings.EMAIL_HOST_USER,
-            recipient_list=[recipient.email],
-            html_message=html,
-        )
-        logger.info("_send_direct_smtp sent type=%s to=%s", notification_type, recipient.email)
-    except Exception as smtp_exc:
-        logger.exception(
-            "_send_direct_smtp also failed type=%s to=%s: %s",
-            notification_type, recipient.email, smtp_exc,
-        )
-
-
-def _send_direct_smtp_raw(email, subject, template_name, context):
-    """Direct SMTP send for non-request emails (no notification_type lookup needed)."""
-    from django.core.mail import send_mail
-    from django.template.loader import render_to_string
-    from django.conf import settings
-    try:
-        html = render_to_string(template_name, context)
-        send_mail(
-            subject=subject,
-            message="Please view this email in an HTML-compatible client.",
-            from_email=settings.EMAIL_HOST_USER,
-            recipient_list=[email],
-            html_message=html,
-        )
-        logger.info("_send_direct_smtp_raw sent to=%s", email)
-    except Exception as smtp_exc:
-        logger.exception(
-            "_send_direct_smtp_raw failed to=%s: %s", email, smtp_exc,
-        )
+# _send_email_with_fallback / _send_direct_smtp / _send_direct_smtp_raw removed.
+# tasks.py (AsyncTask + threading) handles async dispatch and error logging internally.
+# No Celery, no Redis — just python manage.py runserver.
 
 
 # ── Employee listing ──────────────────────────────────────────────────────────
@@ -463,7 +376,7 @@ class ResourceRequestService:
     def create(org_id, data: dict, requesting_user):
         """
         Raises a new resource request from requesting_user to another DM.
-        Fires request_sent email to the receiving DM via Celery.
+        Fires request_sent email to the receiving DM via background thread.
         """
         validate_org(org_id)
 
@@ -812,13 +725,14 @@ class ResourceRequestService:
             "rejection_reason":     "",
         }
 
-        # Fire email to the employee.
-        # Tries Celery first (async). If Redis is down, falls back to
-        # direct synchronous SMTP so email is never silently dropped.
-        _send_email_with_fallback(
-            employee, "resource_request_allocated.html", context,
-            subject=f"You Have Been Allocated to {context['project_name']}",
-            log_prefix="dm_allocate_own_employee",
+        # Fire email to the employee via background thread.
+        from pulse_app.tasks import send_direct_allocation_email_task
+        send_direct_allocation_email_task.delay(
+            recipient_id=str(employee.id),
+            context=context,
+        )
+        logger.info(
+            "dm_allocate_own_employee email queued for employee=%s", employee.id
         )
 
         return {

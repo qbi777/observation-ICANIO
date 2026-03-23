@@ -78,6 +78,16 @@ class ProjectResourceRequirement(models.Model):
         help_text="Currency reference"
     )
     
+    # NEW FIELD → cost_per_hour
+    cost_per_hour = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Cost per hour for the resource"
+
+    )
+
     # Soft Delete
     is_deleted = models.BooleanField(
         default=False,
