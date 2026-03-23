@@ -11,6 +11,7 @@ from pulse_app.controller.resource_allocation_controller import (
     save_resource_allocation,
     extend_resource_allocation,
 )
+
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
     get_project_type_dropdown,
