@@ -1,3 +1,4 @@
+
 """
 Django settings for pulse project.
 
@@ -128,9 +129,9 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
-ACTIVATION_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 10))
+ACTIVATION_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 300))
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", 3600))
-
+OTP_EXPIRE_SECONDS = int(os.getenv("OTP_EXPIRE_SECONDS", 300))  
 # ── Logging ───────────────────────────────────────────────────────────────────
 LOGGING = {
     "version": 1,
@@ -174,6 +175,7 @@ LOGGING = {
         },
     },
 }
+    
 
 # ── drf-spectacular (Swagger / OpenAPI) ───────────────────────────────────────
 SPECTACULAR_SETTINGS = {
