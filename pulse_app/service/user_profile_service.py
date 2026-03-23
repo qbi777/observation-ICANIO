@@ -28,8 +28,10 @@ from pulse_app.model.educational_profile import (
     EducationalProfileCollege,
 )
 from pulse_app.model.experience_profile import ExperienceProfile
+from pulse_app.model.skill_profile import SkillSet, Certification
 
 from pulse_app.service.organisation_service import validate_org
+from pulse_app.service.unified_user_service import UnifiedUserService
 
 
 class UserProfileService:
@@ -75,10 +77,12 @@ class UserProfileService:
             return new_user, profile, org_name
 
     @staticmethod
-    def list_users(org_id, filter_params, page_size, page_number):
+    def _get_filtered_queryset(org_id, filter_params):
+        """Build filtered, annotated, and sorted queryset."""
         validate_org(org_id)
         """
         List users with search, designation filter, experience filter, pagination.
+        Each result includes a profile_completion breakdown.
         """
 
         search = filter_params.get("search", "")
@@ -87,99 +91,92 @@ class UserProfileService:
         sort_by = filter_params.get("sort_by", "created_at")
         sort_order = filter_params.get("sort_order", "desc")
 
+        # Base queryset
         queryset = User.objects.filter(
             organization_id=org_id,
             is_deleted=False,
-        ).select_related("skillset", "role"
+        ).select_related("skillset", "role")\
+         .prefetch_related("personal_profile__designation", "experiences")
 
-        ).prefetch_related("personal_profile__designation","experiences", )
+        # Search filter
+        if search:
+            q = Q()
+            for part in search.strip().split():
+                q &= (
+        ).select_related("skillset", "role"
+        ).prefetch_related("personal_profile__designation", "experiences")
 
         logger.info(f"Initial queryset: {queryset}")
 
         # ---- Search ----
         if search:
             parts = search.strip().split()
-
             search_query = Q()
             for part in parts:
                 search_query &= (
-                        Q(first_name__icontains=part)
-                        | Q(last_name__icontains=part)
-                        | Q(personal_profile__designation__name__icontains=part)
-                        | Q(personal_profile__employee_id__icontains=part)
+                    Q(first_name__icontains=part)
+                    | Q(last_name__icontains=part)
+                    | Q(personal_profile__designation__name__icontains=part)
+                    | Q(personal_profile__employee_id__icontains=part)
                 )
-
             queryset = queryset.filter(search_query)
 
         # ---- Designation Filter ----
         if designation_id:
-            queryset = queryset.filter(
-                personal_profile__designation_id=designation_id
-            )
+            queryset = queryset.filter(personal_profile__designation_id=designation_id)
 
-        # ---- Experience Annotation ----
+        # Experience annotation
         queryset = queryset.annotate(
-            total_exp=Coalesce(
-                Sum("experiences__years_exp"),
-                Value(0),
-                output_field=FloatField(),
-            )
+            total_exp=Coalesce(Sum("experiences__years_exp"), Value(0), output_field=FloatField())
         )
 
         school_subquery = EducationProfileSchool.objects.filter(
             user=OuterRef("pk")
         ).values("school_name")[:1]
-
-        queryset = queryset.annotate(
-            school_name=Subquery(school_subquery)
-        )
+        queryset = queryset.annotate(school_name=Subquery(school_subquery))
 
         college_subquery = EducationalProfileCollege.objects.filter(
             user=OuterRef("pk")
         ).values("college_name")[:1]
-
-        queryset = queryset.annotate(
-            college_name=Subquery(college_subquery)
-        )
+        queryset = queryset.annotate(college_name=Subquery(college_subquery))
 
         university_subquery = EducationalProfileCollege.objects.filter(
             user=OuterRef("pk")
         ).values("university__name")[:1]
-
-        queryset = queryset.annotate(
-            university_name=Subquery(university_subquery)
-        )
+        queryset = queryset.annotate(university_name=Subquery(university_subquery))
 
         degree_subquery = EducationalProfileCollege.objects.filter(
             user=OuterRef("pk")
         ).values("degree__name")[:1]
+        queryset = queryset.annotate(degree_name=Subquery(degree_subquery))
 
-        queryset = queryset.annotate(
-            degree_name=Subquery(degree_subquery)
-        )
+        # ── Annotate school/college presence for completion (boolean) ──────────
+        has_school_subquery = EducationProfileSchool.objects.filter(
+            user=OuterRef("pk")
+        ).values("id")[:1]
+        queryset = queryset.annotate(has_school=Subquery(has_school_subquery))
+
+        has_college_subquery = EducationalProfileCollege.objects.filter(
+            user=OuterRef("pk")
+        ).values("id")[:1]
+        queryset = queryset.annotate(has_college=Subquery(has_college_subquery))
 
         if experience is not None and experience != "":
             queryset = queryset.filter(total_exp=float(experience))
 
         allowed_sort_fields = [
-            "first_name",
-            "last_name",
-            "role__name",
-            "created_at",
-            "personal_profile__designation__name",
-            "skillset__total_experience",
-            "personal_profile__department__name",
-            "reporting_to__first_name",
-            "reporting_to__last_name",
-            "email",
-            "school_name",
-            "college_name",
-            "university_name",
-            "degree_name",
+            "first_name", "last_name", "role__name", "created_at",
+            "personal_profile__designation__name", "skillset__total_experience",
+            "personal_profile__department__name", "reporting_to__first_name",
+            "reporting_to__last_name", "email", "school_name", "college_name",
+            "university_name", "degree_name"
         ]
-
         if sort_by not in allowed_sort_fields:
             sort_by = "created_at"
+        prefix = "-" if sort_order == "desc" else ""
+        queryset = queryset.order_by(f"{prefix}{sort_by}")
+
+        return queryset.distinct()
 
         if sort_order == "desc":
             queryset = queryset.distinct().order_by(f"-{sort_by}")
@@ -191,11 +188,9 @@ class UserProfileService:
 
         start = (page_number - 1) * page_size
         end = start + page_size
-
         page_queryset = queryset[start:end]
 
         results = []
-
         for user in page_queryset:
             profile = user.personal_profile.first()
             skill = getattr(user, "skillset", None)
@@ -203,6 +198,44 @@ class UserProfileService:
             college = EducationalProfileCollege.objects.filter(user=user).first()
             university = getattr(user, "university_name", None)
             degree = getattr(user, "degree_name", None)
+
+            # ── Build lightweight dicts for completion calculator ──────────────
+            personal_data_for_completion = {
+                "first_name":   user.first_name,
+                "last_name":    user.last_name,
+                "email":        user.email,
+                "phone_number": profile.phone_number if profile else None,
+                "date_of_birth": profile.date_of_birth if profile else None,
+                "gender":       profile.gender if profile else None,
+                "department":   profile.department if profile else None,
+                "designation":  profile.designation if profile else None,
+                "role":         user.role,
+                "employee_id":  profile.employee_id if profile else None,
+            }
+
+            education_for_completion = {
+                "schools":  [school] if school else [],
+                "colleges": [college] if college else [],
+            }
+
+            skill_data_for_completion = {
+                "primary_skill":   skill.primary_skill if skill else None,
+                "total_experience": skill.total_experience if skill else None,
+                "profile_summary": skill.profile_summary if skill else None,
+                "linkedin_url":    skill.linkedin_url if skill else None,
+                
+            }
+
+            cert_data_for_completion = list(
+                Certification.objects.filter(user=user).values("id")
+            )
+
+            profile_completion = UnifiedUserService.calculate_profile_completion(
+                personal_data=personal_data_for_completion,
+                education=education_for_completion,
+                skill_data=skill_data_for_completion,
+                cert_data=cert_data_for_completion,
+            )
 
             results.append({
                 "id": str(user.id),
@@ -214,35 +247,29 @@ class UserProfileService:
                     if profile and profile.designation
                     else None
                 ),
-
                 "reporting_to": (
                     f"{user.reporting_to.first_name} {user.reporting_to.last_name}"
                     if user.reporting_to
                     else None
                 ),
-
                 "role": (
-                    user.role.name
-                    if user.role
-                    else None
+                    user.role.name if user.role else None
                 ),
-
                 "department": (
                     profile.department.name
                     if profile and profile.department
-                    else None),
-
+                    else None
+                ),
                 "total_experience": (
-                    skill.total_experience if skill else None),
-
-                "school_name": school.school_name if school else None,
-
-                "college_name": college.college_name if college else None,
-
+                    skill.total_experience if skill else None
+                ),
+                "school_name":    school.school_name if school else None,
+                "college_name":   college.college_name if college else None,
                 "university_name": university if university else None,
+                "degree_name":    degree if degree else None,
 
-                "degree_name": degree if degree else None,
-
+                # ── Profile completion ─────────────────────────────────────────
+                "profile_completion": profile_completion,
             })
 
         return {
