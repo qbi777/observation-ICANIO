@@ -8,11 +8,7 @@ from pulse_app.model.designation_role import Designation
 from pulse_app.model.project_assignment import ProjectAssignment
 from pulse_app.constants.resource_allocation_codes import ResourceAllocationCodes
 
-
-
 # POST — Save Allocation
-
-
 class AllocatedDateSerializer(serializers.Serializer):
     start_date = serializers.DateField()
     end_date = serializers.DateField()
@@ -73,27 +69,12 @@ class AllocationItemSerializer(serializers.Serializer):
     requirement_id = serializers.UUIDField(required=False, allow_null=True)
     users = AllocationUserSerializer(many=True)
 
-    def validate_designation_id(self, value):
-        request = self.context.get('request')
-        org_id = getattr(getattr(request, 'user', None), 'organization_id', None)
-
-        if not Designation.objects.filter(
-            id=value,
-            organisation_id=org_id,
-            is_deleted=False,
-        ).exists():
-            raise serializers.ValidationError(
-                "Designation not found."
-            )
-        return value
-
     def validate_users(self, value):
         if not value:
             raise serializers.ValidationError(
                 "At least one user is required."
             )
         return value
-
 
 class SaveAllocationSerializer(serializers.Serializer):
     allocations = AllocationItemSerializer(many=True)
@@ -110,15 +91,10 @@ class SaveAllocationSerializer(serializers.Serializer):
         # Pass request context down to all nested serializers
         request = self.context.get('request')
         if request:
-            for allocation in self.fields['allocations'].child.fields.get('users', {}).child.fields.values():
-                pass
             self.fields['allocations'].child.context['request'] = request
             self.fields['allocations'].child.fields['users'].child.context['request'] = request
 
-
-
 # PATCH — Extend Allocation
-
 
 class ExtensionItemSerializer(serializers.Serializer):
     assignment_id = serializers.UUIDField()

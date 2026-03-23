@@ -21,7 +21,6 @@ class ResourceAllocationService:
 
     # METHOD 1: GET
 
-
     @staticmethod
     def get_project_allocation_overview(project_id, org_id):
 
