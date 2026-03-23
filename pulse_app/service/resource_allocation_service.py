@@ -72,15 +72,15 @@ class ResourceAllocationService:
                 reporting_to_id=dm_user_id,
                 personal_profile__designation_id=designation_id,
                 personal_profile__is_active=True,
-            ).select_related('skill_profile').distinct()
+            ).select_related('skillset').distinct()
 
             employees = [
                 {
                     'user_id': str(u.id),
                     'name': f"{u.first_name} {u.last_name}".strip(),
                     'experience_years': (
-                        float(u.skill_profile.total_experience)
-                        if hasattr(u, 'skill_profile') and u.skill_profile
+                        float(u.skillset.total_experience)
+                        if hasattr(u, 'skillset') and u.skillset
                         else None
                     ),
                     'is_active': u.is_active,
