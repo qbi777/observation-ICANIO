@@ -3,7 +3,15 @@
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
-from .auth_controller import login, google_sso_login,verify_otp_api,forgot_password_api,reset_password_api,refresh_token
+from .auth_controller import (
+    login,
+    google_sso_login,
+    verify_otp_api,
+    forgot_password_api,
+    resend_otp_api,
+    reset_password_api,
+    refresh_token,
+)
 from pulse_app.service.seed import seed_master_data
 from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees,set_password_api as user_set_password_api
 
@@ -24,7 +32,10 @@ from .dropdown_controller import (
     list_regions,
     list_roles,
     tech_lead,
-    devops_dropdown
+    devops_dropdown,
+    create_billing_type,
+    billing_type_detail,
+    get_billing_type_dropdown
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
@@ -164,9 +175,10 @@ urlpatterns = [
     path("auth/sso/google",         google_sso_login,      name="auth-sso-google"),
     path("auth/activation/verify",  verify_activation_api, name="auth-activation-verify"),
     path("auth/password",           set_password_api,      name="auth-password"),
-    path("auth/forgot-password",    forgot_password_api,   name="auth-forgot-password"),  
-    path("auth/verify-otp",         verify_otp_api,        name="auth-verify-otp"),        
-    path("auth/reset-password",     reset_password_api,    name="auth-reset-password"),   
+    path("auth/forgot-password",    forgot_password_api,   name="auth-forgot-password"),
+    path("auth/resend-otp",         resend_otp_api,        name="auth-resend-otp"),
+    path("auth/verify-otp",         verify_otp_api,        name="auth-verify-otp"),
+    path("auth/reset-password",     reset_password_api,    name="auth-reset-password"),
     path("auth/refresh-token",      refresh_token,         name="auth-refresh-token"),
 
     # ── Organisation ──────────────────────────────────────────────────────────────
@@ -191,6 +203,13 @@ urlpatterns = [
     path("org/<uuid:org_id>/reporting-to/dropdown",             reporting_to,           name="reporting-to-dropdown"),
     path("org/<uuid:org_id>/tech-leads/dropdown",               tech_lead,              name="tech-lead-dropdown"),
     path("org/<uuid:org_id>/devops-members/dropdown",           devops_dropdown,        name="devops-dropdown"),
+    
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type", create_billing_type),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/dropdown", get_billing_type_dropdown),
+
+
 
     # ── Client ────────────────────────────────────────────────────────────────
     # POST   /clients                → create_client

@@ -20,15 +20,6 @@ logger = logging.getLogger(__name__)
 # ── Custom Exception ───────────────────────────────────────────────────────────
 
 class AppException(Exception):
-    """
-    Raise this from any service layer to signal a domain error.
-    Always pass a constants code — never a raw string.
-
-    Usage:
-        raise AppException(ClientCodes.NotFound.CLIENT_NOT_FOUND)
-        raise AppException(AuthCodes.Validation.ACCOUNT_ALREADY_ACTIVATED, data={"is_expired": False})
-    """
-
     def __init__(self, code, data=None):
         self.code = code
         self.data = data
@@ -38,45 +29,15 @@ class AppException(Exception):
 # ── Message Lookup ─────────────────────────────────────────────────────────────
 
 def _get_message(code):
-    """
-    Look up a code in SUCCESS_MESSAGES first, then ERROR_MESSAGES.
-    Returns the message dict or None if not found.
-    """
     messages = getattr(settings, "SUCCESS_MESSAGES", {})
     if code in messages:
         return messages[code]
     return getattr(settings, "ERROR_MESSAGES", {}).get(code)
 
 
-# ── Single Response Function ───────────────────────────────────────────────────
+# ── Success Response ───────────────────────────────────────────────────────────
 
 def success_response(code, data=None, errors=None):
-    """
-    THE single response function for the entire project.
-
-    Handles both success and error codes — looks up code in SUCCESS_MESSAGES
-    then ERROR_MESSAGES. Determines success/failure from the message type field.
-
-    Usage (success):
-        return success_response(ClientCodes.Success.CLIENT_CREATED_SUCCESSFULLY, data=client)
-
-    Usage (error — rare, usually errors go via AppException):
-        return success_response(ClientCodes.NotFound.CLIENT_NOT_FOUND)
-
-    Args:
-        code   — A constants code. Never a raw string.
-        data   — The response payload dict. Defaults to {}.
-        errors — Optional error detail dict (included only on failure responses).
-
-    Returns:
-        DRF Response with shape:
-        {
-            "success": true | false,
-            "code":    "CLIENT-001",
-            "message": "Client created successfully",
-            "data":    {}
-        }
-    """
     msg = _get_message(code)
 
     if msg:
@@ -96,7 +57,6 @@ def success_response(code, data=None, errors=None):
         )
         return Response(payload, status=http_status)
 
-    # Code not found in any message file — log and return 500
     logger.warning("success_response: unknown code '%s'", code)
     return Response(
         {
@@ -112,7 +72,6 @@ def success_response(code, data=None, errors=None):
 # ── Validation Error Response ──────────────────────────────────────────────────
 
 def _resolve_message(error_value):
-    """Resolve a VAL-xxx code to its human-readable message, or return as-is."""
     error_str = str(error_value)
     all_errors = getattr(settings, "ERROR_MESSAGES", {})
     if error_str.startswith("VAL-") and error_str in all_errors:
@@ -121,11 +80,6 @@ def _resolve_message(error_value):
 
 
 def _format_validation_errors(serializer_errors):
-    """
-    Extract the first field error from serializer errors and return a
-    human-readable string. Resolves VAL-xxx codes to messages.
-    Handles both single object errors (dict) and bulk errors (list of dicts).
-    """
     def first_error(errors_dict):
         for field, errors in errors_dict.items():
             if isinstance(errors, dict):
@@ -147,10 +101,6 @@ def _format_validation_errors(serializer_errors):
 
 
 def _extract_val_code(serializer_errors):
-    """
-    Extract the first VAL-xxx code from serializer errors.
-    Falls back to VAL-001 if none found.
-    """
     all_errors = getattr(settings, "ERROR_MESSAGES", {})
 
     def scan(errors_dict):
@@ -176,25 +126,10 @@ def _extract_val_code(serializer_errors):
 
 
 def validation_error_response(serializer_errors):
-    """
-    Build a standardized response for DRF serializer validation failures.
-
-    Called when serializer.is_valid() returns False and you need to
-    return the error to the client.
-
-    Usage in controller:
-        serializer = MySerializer(data=request.data)
-        if not serializer.is_valid():
-            return validation_error_response(serializer.errors)
-
-    Note: With raise_exception=True you don't need this — DRF calls
-    custom_exception_handler automatically. Use this only when you are
-    manually checking is_valid().
-    """
-    code            = _extract_val_code(serializer_errors)
-    err             = _get_message(code)
-    formatted_msg   = _format_validation_errors(serializer_errors)
-    http_status     = err["httpStatus"] if err else status.HTTP_400_BAD_REQUEST
+    code          = _extract_val_code(serializer_errors)
+    err           = _get_message(code)
+    formatted_msg = _format_validation_errors(serializer_errors)
+    http_status   = err["httpStatus"] if err else status.HTTP_400_BAD_REQUEST
 
     return Response(
         {
@@ -211,17 +146,12 @@ def validation_error_response(serializer_errors):
 
 def custom_exception_handler(exc, context):
     """
-    Registered in settings.py as REST_FRAMEWORK["EXCEPTION_HANDLER"].
-    Catches all unhandled exceptions from API views.
-
-    Flow:
-        AppException    → domain error  → looks up code in ERROR_MESSAGES
-        JWT errors      → auth errors   → maps to AUTH-xxx codes
-        Other DRF exc   → delegates to DRF default handler
-        Unknown exc     → logs + returns None (DRF returns 500)
+    Handles all unhandled exceptions from API views.
+    KEY FIX: JWT errors on AllowAny endpoints are silently ignored —
+    the request is allowed to proceed as an unauthenticated user.
     """
 
-    # ── AppException — domain errors from services ─────────────────────────
+    # ── AppException — domain errors ──────────────────────────────────────────
     if isinstance(exc, AppException):
         logger.info("AppException: code=%s data=%s", exc.code, exc.data)
         err = _get_message(exc.code)
@@ -241,7 +171,7 @@ def custom_exception_handler(exc, context):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
-    # ── JWT / Auth exceptions ───────────────────────────────────────────────
+    # ── NotAuthenticated — only raise for IsAuthenticated endpoints ───────────
     if isinstance(exc, NotAuthenticated):
         err = _get_message("AUTH-016")
         if err:
@@ -250,7 +180,24 @@ def custom_exception_handler(exc, context):
                 status=err["httpStatus"],
             )
 
+    # ── JWT errors — only raise for IsAuthenticated endpoints ─────────────────
+    # For AllowAny endpoints (forgot-password, verify-otp, reset-password),
+    # an invalid/expired token in the Cookie or Authorization header should
+    # NOT block the request. Return None so DRF handles it gracefully.
     if isinstance(exc, (InvalidToken, TokenError)):
+        # Check if the view requires authentication
+        view = context.get("view")
+        if view:
+            permission_classes = getattr(view, "permission_classes", [])
+            from rest_framework.permissions import IsAuthenticated
+            requires_auth = any(
+                issubclass(p, IsAuthenticated) if isinstance(p, type) else isinstance(p, IsAuthenticated)
+                for p in permission_classes
+            )
+            if not requires_auth:
+                # AllowAny endpoint — ignore JWT error, let request through
+                return None
+
         error_code = "AUTH-018" if "expired" in str(exc).lower() else "AUTH-017"
         err = _get_message(error_code)
         if err:
@@ -260,6 +207,18 @@ def custom_exception_handler(exc, context):
             )
 
     if isinstance(exc, (AuthenticationFailed, DRFAuthenticationFailed)):
+        # Same logic — ignore for AllowAny endpoints
+        view = context.get("view")
+        if view:
+            permission_classes = getattr(view, "permission_classes", [])
+            from rest_framework.permissions import IsAuthenticated
+            requires_auth = any(
+                issubclass(p, IsAuthenticated) if isinstance(p, type) else isinstance(p, IsAuthenticated)
+                for p in permission_classes
+            )
+            if not requires_auth:
+                return None
+
         err = _get_message("AUTH-017")
         if err:
             return Response(
@@ -267,7 +226,7 @@ def custom_exception_handler(exc, context):
                 status=err["httpStatus"],
             )
 
-    # ── Unhandled — delegate to DRF ────────────────────────────────────────
+    # ── Delegate to DRF default handler ───────────────────────────────────────
     response = exception_handler(exc, context)
     if response is None:
         logger.exception("Unhandled exception in API view: %s", exc)

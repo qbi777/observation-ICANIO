@@ -17,6 +17,7 @@ from .project_resource_requirements import ProjectResourceRequirement
 from .currency import Currency
 from .otp import OTPVerification    
 
+from .billing_type_master import BillingType
 
 from .personal_profile import PersonalProfile
 from .user import User      

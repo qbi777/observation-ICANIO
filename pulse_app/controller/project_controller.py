@@ -4,7 +4,7 @@ pulse_app/controller/project_controller.py
 
 import logging
 from datetime import datetime
-
+from rest_framework import serializers
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
@@ -56,23 +56,32 @@ logger = logging.getLogger(__name__)
 
 # ── Project CRUD ──────────────────────────────────────────────────────────────
 
-@extend_schema(summary="Create Project", request=ProjectCreateSerializer, tags=["Project"])
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_project(request, org_id, client_id, user_id):
+
     serializer = ProjectCreateSerializer(
         data=request.data,
-        context={"request": request, "org_id": org_id, "client_id": client_id, "user_id": user_id},
+        context={"org_id": org_id}
     )
+
     if not serializer.is_valid():
         return validation_error_response(serializer.errors)
 
-    logger.info("create_project org=%s client=%s user=%s", org_id, client_id, user_id)
     with transaction.atomic():
-        project = serializer.save()
+        project = ProjectService.create_project(
+            validated_data=serializer.validated_data,
+            org_id=org_id,
+            client_id=client_id,
+            user_id=user_id
+        )
+
     return success_response(
         ProjectCodes.Success.PROJECT_CREATED_SUCCESSFULLY,
-        data={"projectId": str(project.id), "projectName": project.name},
+        data={
+            "projectId": str(project.id),
+            "projectName": project.name
+        }
     )
 
 

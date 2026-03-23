@@ -51,6 +51,22 @@ class ProjectResourceRequirement(models.Model):
         blank=True,
         help_text="Amount per resource"
     )
+    # NEW FIELD → is_billable
+    is_billable = models.BooleanField(
+        default=True,
+        help_text="Is this resource billable or not"
+    )
+
+    # NEW FIELD → billing_type (FK)
+    billing_type = models.ForeignKey(
+        "pulse_app.BillingType",
+        on_delete=models.SET_NULL,
+        db_column='billing_type_id',
+        related_name="resource_requirements",
+        null=True,
+        blank=True,
+        help_text="Billing type reference (Hourly / Monthly / Day)"
+    )
 
     currency = models.ForeignKey(
         "pulse_app.Currency",
@@ -62,6 +78,16 @@ class ProjectResourceRequirement(models.Model):
         help_text="Currency reference"
     )
     
+    # NEW FIELD → cost_per_hour
+    cost_per_hour = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Cost per hour for the resource"
+
+    )
+
     # Soft Delete
     is_deleted = models.BooleanField(
         default=False,
