@@ -15,6 +15,7 @@ ENDPOINTS SERVED:
   (other services)                → validate_org
 """
 
+import logging
 import os
 from math import ceil
 
@@ -28,6 +29,8 @@ from pulse_app.constants.organisation_codes import OrgCodes
 from pulse_app.serializers.organisation_serializer import OrganisationSerializer
 from pulse_app.utils.exception_handler import AppException
 
+logger = logging.getLogger(__name__)
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PRIVATE — shared field validation
@@ -36,17 +39,7 @@ from pulse_app.utils.exception_handler import AppException
 def _validate_org_fields(name, contact_email, locality, region_id=None, exclude_id=None):
     """
     Validates all editable fields for an organisation.
-
-    Args:
-        name          — org name (required)
-        contact_email — email (required, valid, unique)
-        locality      — city / address (required)
-        region_id     — UUID of region row (optional)
-        exclude_id    — UUID of org to skip during uniqueness checks (for update)
-
-    Returns:
-        (True,  None)         — all valid
-        (False, errors_dict)  — one or more fields failed; dict is field → message
+    Raises AppException with errors dict if any field fails.
     """
     errors = {}
 
@@ -56,6 +49,10 @@ def _validate_org_fields(name, contact_email, locality, region_id=None, exclude_
     elif len(str(name).strip()) > 200:
         errors["name"] = "Organisation name must be 200 characters or fewer."
     else:
+        qs = Organisation.objects.filter(
+            name__iexact=name.strip(),
+            is_deleted=False
+        )
         query_set = Organisation.objects.filter(name__iexact=name.strip(), is_deleted=False)
         if exclude_id:
             query_set = query_set.exclude(id=exclude_id)
@@ -93,9 +90,12 @@ def _validate_org_fields(name, contact_email, locality, region_id=None, exclude_
         if not Region.objects.filter(id=region_id).exists():
             errors["region"] = f"Region with id '{region_id}' does not exist."
 
+    # ── raise if any errors ───────────────────────────────────────────────────
     if errors:
-        return False, errors
-    return True, None
+        raise AppException(
+            OrgCodes.Validation.ORG_VALIDATION_ERROR,
+            data=errors
+        )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -107,36 +107,34 @@ def get_or_create_default_org():
     Reads DEFAULT_ORG_NAME / DEFAULT_ORG_REGION / DEFAULT_ORG_LOCALITY from .env
     and ensures exactly one matching Organisation row exists in the DB.
     Idempotent — safe to call multiple times.
-
-    Returns:
-        (org, created, code)
-
-    Raises:
-        ValueError if DEFAULT_ORG_NAME or DEFAULT_ORG_LOCALITY is missing from .env
     """
-    name     = os.environ.get("DEFAULT_ORG_NAME",    "").strip()
-    region   = os.environ.get("DEFAULT_ORG_REGION",  "").strip()
+    name     = os.environ.get("DEFAULT_ORG_NAME",     "").strip()
+    region   = os.environ.get("DEFAULT_ORG_REGION",   "").strip()
     locality = os.environ.get("DEFAULT_ORG_LOCALITY", "").strip()
 
     if not name:
-        raise ValueError("DEFAULT_ORG_NAME is not set in .env. Cannot seed default organisation.")
+        raise ValueError(
+            "DEFAULT_ORG_NAME is not set in .env. Cannot seed default organisation."
+        )
     if not locality:
-        raise ValueError("DEFAULT_ORG_LOCALITY is not set in .env. Cannot seed default organisation.")
+        raise ValueError(
+            "DEFAULT_ORG_LOCALITY is not set in .env. Cannot seed default organisation."
+        )
 
     region_obj = None
     if region:
         region_obj = Region.objects.filter(name__iexact=region).first()
         if not region_obj:
-            print(
-                f"[WARN] get_or_create_default_org: region '{region}' not found in DB. "
-                "Organisation will be created without a region."
+            logger.warning(
+                "get_or_create_default_org: region '%s' not found in DB. "
+                "Organisation will be created without a region.", region
             )
 
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@example.com").strip()
 
     org, created = Organisation.objects.get_or_create(
-        name=name,
-        is_deleted=False,
+        name=       name,
+        is_deleted= False,
         defaults={
             "contact_email": admin_email,
             "locality":      locality,
@@ -146,16 +144,11 @@ def get_or_create_default_org():
     )
 
     if created:
-        print(f"[SEED] Default organisation '{name}' created (id={org.id}).")
+        logger.info("Default organisation '%s' created (id=%s).", name, org.id)
     else:
-        print(f"[SEED] Default organisation '{name}' already exists (id={org.id}). Skipped.")
+        logger.info("Default organisation '%s' already exists (id=%s). Skipped.", name, org.id)
 
-    code = (
-        OrgCodes.Success.ORG_SEEDED_SUCCESSFULLY
-        if created
-        else OrgCodes.Success.ORG_FETCHED_SUCCESSFULLY
-    )
-    return org, created, code
+    return org, created
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -166,15 +159,16 @@ def validate_org(org_id):
     """
     Validate that an organisation exists, is active, and is not deleted.
     Raises AppException if invalid.
-    Call this at the top of any service method that receives org_id.
     """
     org = Organisation.objects.filter(
-        id=org_id,
-        is_deleted=False,
-        is_active=True,
+        id=         org_id,
+        is_deleted= False,
+        is_active=  True,
     ).first()
+
     if not org:
         raise AppException(OrgCodes.NotFound.ORG_NOT_FOUND)
+
     return org
 
 
@@ -184,16 +178,9 @@ def validate_org(org_id):
 
 def list_organisations_service(search="", page_number=1, page_size=10):
     """
-    Paginated list of active organisations with optional name / email / locality search.
-
-    Returns:
-        {
-          "total_records": int,
-          "page_number":   int,
-          "page_size":     int,
-          "total_pages":   int,
-          "data":          [serialized_org, ...]
-        }
+    Paginated list of active organisations with optional search.
+    Raises AppException on failure.
+    Returns paginated dict.
     """
     query_set = (
         Organisation.objects
@@ -216,6 +203,11 @@ def list_organisations_service(search="", page_number=1, page_size=10):
     end        = start + page_size
     serializer = OrganisationSerializer(query_set[start:end], many=True)
 
+    logger.info(
+        "list_organisations_service | total=%s | page=%s | size=%s",
+        total_records, page_number, page_size
+    )
+
     return {
         "total_records": total_records,
         "page_number":   page_number,
@@ -232,15 +224,8 @@ def list_organisations_service(search="", page_number=1, page_size=10):
 def create_organisation_service(data, created_by_user):
     """
     Create a new organisation.
-
-    Args:
-        data            — validated_data dict from OrganisationCreateSerializer
-        created_by_user — User instance (audit trail)
-
-    Returns:
-        (True,  serialized_dict,  OrgCodes.Success.ORG_CREATED_SUCCESSFULLY)
-        (False, errors_dict,      OrgCodes.Validation.ORG_VALIDATION_ERROR)
-        (False, error_str,        OrgCodes.Validation.ORG_UPDATE_FAILED)
+    Raises AppException on validation or DB failure.
+    Returns serialized org dict.
     """
     name          = str(data.get("name",          "")).strip()
     contact_email = str(data.get("contact_email", "")).strip()
@@ -248,9 +233,8 @@ def create_organisation_service(data, created_by_user):
     region_id     = data.get("region")
     is_active     = data.get("is_active", True)
 
-    valid, errors = _validate_org_fields(name, contact_email, locality, region_id)
-    if not valid:
-        return False, errors, OrgCodes.Validation.ORG_VALIDATION_ERROR
+    # raises AppException if invalid
+    _validate_org_fields(name, contact_email, locality, region_id)
 
     region_obj = None
     if region_id:
@@ -258,20 +242,21 @@ def create_organisation_service(data, created_by_user):
 
     try:
         org = Organisation.objects.create(
-            name          = name,
-            contact_email = contact_email,
-            locality      = locality,
-            region        = region_obj,
-            is_active     = is_active,
-            created_by    = created_by_user,
-            updated_by    = created_by_user,
+            name=          name,
+            contact_email= contact_email,
+            locality=      locality,
+            region=        region_obj,
+            is_active=     is_active,
+            created_by=    created_by_user,
+            updated_by=    created_by_user,
         )
     except Exception as e:
-        return False, str(e), OrgCodes.Validation.ORG_UPDATE_FAILED
+        logger.exception("create_organisation_service DB error: %s", str(e))
+        raise AppException(OrgCodes.Validation.ORG_UPDATE_FAILED)
 
     org.refresh_from_db()
-    serializer = OrganisationSerializer(org)
-    return True, serializer.data, OrgCodes.Success.ORG_CREATED_SUCCESSFULLY
+    logger.info("Organisation created id=%s by user=%s", org.id, created_by_user.id)
+    return OrganisationSerializer(org).data
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -281,10 +266,8 @@ def create_organisation_service(data, created_by_user):
 def get_organisation_service(org_id):
     """
     Fetch a single active non-deleted organisation by id.
-
-    Returns:
-        (True,  serialized_dict,  OrgCodes.Success.ORG_FETCHED_SUCCESSFULLY)
-        (False, error_str,        OrgCodes.NotFound.ORG_NOT_FOUND)
+    Raises AppException if not found.
+    Returns serialized org dict.
     """
     org = (
         Organisation.objects
@@ -294,10 +277,10 @@ def get_organisation_service(org_id):
     )
 
     if not org:
-        return False, "Organisation not found.", OrgCodes.NotFound.ORG_NOT_FOUND
+        raise AppException(OrgCodes.NotFound.ORG_NOT_FOUND)
 
-    serializer = OrganisationSerializer(org)
-    return True, serializer.data, OrgCodes.Success.ORG_FETCHED_SUCCESSFULLY
+    logger.info("get_organisation_service | org_id=%s", org_id)
+    return OrganisationSerializer(org).data
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -307,18 +290,9 @@ def get_organisation_service(org_id):
 def update_organisation_service(org_id, data, updated_by_user):
     """
     Validate and update an organisation's allowed fields.
-    Partial update safe — any field not in `data` keeps its current stored value.
-
-    Args:
-        org_id          — UUID of org to update
-        data            — validated_data dict from OrganisationUpdateSerializer
-        updated_by_user — User instance (audit trail)
-
-    Returns:
-        (True,  serialized_dict,  OrgCodes.Success.ORG_UPDATED_SUCCESSFULLY)
-        (False, error_str,        OrgCodes.NotFound.ORG_NOT_FOUND)
-        (False, errors_dict,      OrgCodes.Validation.ORG_VALIDATION_ERROR)
-        (False, error_str,        OrgCodes.Validation.ORG_UPDATE_FAILED)
+    Partial update safe — any field not in data keeps its current stored value.
+    Raises AppException on failure.
+    Returns serialized org dict.
     """
     org = (
         Organisation.objects
@@ -328,19 +302,19 @@ def update_organisation_service(org_id, data, updated_by_user):
     )
 
     if not org:
-        return False, "Organisation not found.", OrgCodes.NotFound.ORG_NOT_FOUND
+        raise AppException(OrgCodes.NotFound.ORG_NOT_FOUND)
 
     # Fall back to current stored values for any field not sent
     name          = data.get("name",          org.name)
     contact_email = data.get("contact_email", org.contact_email)
     locality      = data.get("locality",      org.locality)
-    region_id     = data.get("region",        str(org.region_id) if org.region_id else None)
+    region_id     = data.get("region", str(org.region_id) if org.region_id else None)
 
-    valid, errors = _validate_org_fields(
-        name, contact_email, locality, region_id, exclude_id=org_id
+    # raises AppException if invalid
+    _validate_org_fields(
+        name, contact_email, locality,
+        region_id, exclude_id=org_id
     )
-    if not valid:
-        return False, errors, OrgCodes.Validation.ORG_VALIDATION_ERROR
 
     update_fields = ["name", "contact_email", "locality", "updated_by", "updated_at"]
 
@@ -363,11 +337,12 @@ def update_organisation_service(org_id, data, updated_by_user):
     try:
         org.save(update_fields=list(set(update_fields)))
     except Exception as e:
-        return False, str(e), OrgCodes.Validation.ORG_UPDATE_FAILED
+        logger.exception("update_organisation_service DB error: %s", str(e))
+        raise AppException(OrgCodes.Validation.ORG_UPDATE_FAILED)
 
     org.refresh_from_db()
-    serializer = OrganisationSerializer(org)
-    return True, serializer.data, OrgCodes.Success.ORG_UPDATED_SUCCESSFULLY
+    logger.info("Organisation updated id=%s by user=%s", org_id, updated_by_user.id)
+    return OrganisationSerializer(org).data
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -377,10 +352,8 @@ def update_organisation_service(org_id, data, updated_by_user):
 def delete_organisation_service(org_id, deleted_by_user):
     """
     Soft-delete an organisation by setting is_deleted=True, is_active=False.
-
-    Returns:
-        (True,  {"id": str},  OrgCodes.Success.ORG_DELETED_SUCCESSFULLY)
-        (False, error_str,    OrgCodes.NotFound.ORG_NOT_FOUND)
+    Raises AppException if not found.
+    Returns dict with deleted org id.
     """
     org = (
         Organisation.objects
@@ -389,11 +362,12 @@ def delete_organisation_service(org_id, deleted_by_user):
     )
 
     if not org:
-        return False, "Organisation not found.", OrgCodes.NotFound.ORG_NOT_FOUND
+        raise AppException(OrgCodes.NotFound.ORG_NOT_FOUND)
 
     org.is_deleted = True
     org.is_active  = False
     org.updated_by = deleted_by_user
     org.save(update_fields=["is_deleted", "is_active", "updated_by", "updated_at"])
 
-    return True, {"id": str(org.id)}, OrgCodes.Success.ORG_DELETED_SUCCESSFULLY
+    logger.info("Organisation deleted id=%s by user=%s", org_id, deleted_by_user.id)
+    return {"id": str(org.id)}
