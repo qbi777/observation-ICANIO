@@ -46,6 +46,8 @@ class AuthService:
 
         return {
             "user_id":         str(authenticated_user.id),
+            "first_name":      authenticated_user.first_name,
+            "last_name":       authenticated_user.last_name,
             "organisation_id": str(authenticated_user.organization.id)
                             if authenticated_user.organization else None,
             "role_id":         str(authenticated_user.role.id)
