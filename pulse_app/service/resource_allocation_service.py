@@ -18,9 +18,9 @@ logger = logging.getLogger(__name__)
 
 class ResourceAllocationService:
 
-    # ─────────────────────────────────────────────
+
     # METHOD 1: GET
-    # ─────────────────────────────────────────────
+
 
     @staticmethod
     def get_project_allocation_overview(project_id, org_id):
@@ -101,34 +101,34 @@ class ResourceAllocationService:
 
             allocated_employees = [
                 {
-                    'assignment_id':        str(a.id),
-                    'user_id':              str(a.user.id),
-                    'name':                 f"{a.user.first_name} {a.user.last_name}".strip(),
-                    'start_date':           str(a.start_date) if a.start_date else None,
-                    'end_date':             str(a.end_date) if a.end_date else None,
+                    'assignment_id': str(a.id),
+                    'user_id': str(a.user.id),
+                    'name': f"{a.user.first_name} {a.user.last_name}".strip(),
+                    'start_date': str(a.start_date) if a.start_date else None,
+                    'end_date': str(a.end_date) if a.end_date else None,
                     'extension_start_date': str(a.extension_start_date) if a.extension_start_date else None,
-                    'extension_end_date':   str(a.extension_end_date) if a.extension_end_date else None,
-                    'is_active':            a.is_active,
+                    'extension_end_date': str(a.extension_end_date) if a.extension_end_date else None,
+                    'is_active': a.is_active,
                 }
                 for a in allocated_qs
             ]
 
             is_billable = req.is_billable
-            amount      = float(req.amount) if is_billable and req.amount else None
+            amount = float(req.amount) if is_billable and req.amount else None
 
             requirements.append({
-                'requirement_id':   str(req.id),
-                'designation_id':   str(designation_id),
+                'requirement_id': str(req.id),
+                'designation_id': str(designation_id),
                 'designation_name': req.designation.name,
-                'count':            req.count,
-                'percentage':       req.percentage,
-                'experience':       float(req.experience) if req.experience else None,
-                'billing_type':     'billable' if is_billable else 'non-billable',
-                'billing_based':    req.billing_type.name if req.billing_type else None,
-                'amount':           amount,
-                'allocated_count':  allocated_count,
-                'remaining_count':  remaining_count,
-                'employees':        employees,
+                'count': req.count,
+                'percentage': req.percentage,
+                'experience': float(req.experience) if req.experience else None,
+                'billing_type':'billable' if is_billable else 'non-billable',
+                'billing_based': req.billing_type.name if req.billing_type else None,
+                'amount': amount,
+                'allocated_count': allocated_count,
+                'remaining_count': remaining_count,
+                'employees': employees,
                 'allocated_employees': allocated_employees,
             })
 
@@ -136,22 +136,20 @@ class ResourceAllocationService:
             'ok': True,
             'data': {
                 'project': {
-                    'id':                    str(project.id),
-                    'name':                  project.name,
-                    'client':                project.client.name if project.client else None,
-                    'project_type':          project.project_type.name if project.project_type else None,
-                    'start_date':            str(project.start_date) if project.start_date else None,
-                    'end_date':              str(project.end_date) if project.end_date else None,
-                    'delivery_manager_id':   str(delivery_manager.id),
+                    'id': str(project.id),
+                    'name': project.name,
+                    'client': project.client.name if project.client else None,
+                    'project_type': project.project_type.name if project.project_type else None,
+                    'start_date': str(project.start_date) if project.start_date else None,
+                    'end_date': str(project.end_date) if project.end_date else None,
+                    'delivery_manager_id': str(delivery_manager.id),
                     'delivery_manager_name': f"{delivery_manager.first_name} {delivery_manager.last_name}".strip(),
                 },
                 'requirements': requirements,
             }
         }
 
-    # ─────────────────────────────────────────────
     # METHOD 2: POST — Save Allocation
-    # ─────────────────────────────────────────────
 
     @staticmethod
     def save_bulk_allocation(project_id, org_id, allocations, performed_by=None):
@@ -165,8 +163,8 @@ class ResourceAllocationService:
 
         if not project:
             return {
-                'ok':       False,
-                'code':     ResourceAllocationCodes.NotFound.PROJECT_NOT_FOUND,
+                'ok': False,
+                'code': ResourceAllocationCodes.NotFound.PROJECT_NOT_FOUND,
                 'warnings': [],
             }
 
@@ -175,7 +173,7 @@ class ResourceAllocationService:
         for item in allocations:
             designation_id = item.get('designation_id')
             requirement_id = item.get('requirement_id')
-            users          = item.get('users', [])
+            users = item.get('users', [])
 
             designation = Designation.objects.filter(
                 id=str(designation_id),
@@ -192,9 +190,9 @@ class ResourceAllocationService:
             ).first() if requirement_id else None
 
             for user_item in users:
-                uid             = user_item.get('id')
+                uid = user_item.get('id')
                 allocated_dates = user_item.get('allocated_dates', [])
-                amount          = user_item.get('amount')
+                amount = user_item.get('amount')
 
                 employee = User.objects.filter(
                     id=str(uid),
@@ -211,8 +209,8 @@ class ResourceAllocationService:
                     continue
 
                 entry = allocated_dates[0]
-                s     = entry.get('start_date')
-                e     = entry.get('end_date')
+                s = entry.get('start_date')
+                e = entry.get('end_date')
 
                 # ── Over-allocation check ──────────────────────────
                 new_pct = requirement.percentage if requirement and requirement.percentage else 100
@@ -231,12 +229,12 @@ class ResourceAllocationService:
 
                 if total_pct > 100:
                     warnings.append({
-                        'user_id':     str(employee.id),
-                        'user_name':   f"{employee.first_name} {employee.last_name}".strip(),
+                        'user_id': str(employee.id),
+                        'user_name': f"{employee.first_name} {employee.last_name}".strip(),
                         'current_pct': existing_pct,
-                        'new_pct':     new_pct,
-                        'total_pct':   total_pct,
-                        'message':     f"{employee.first_name} {employee.last_name} will be {total_pct}% allocated",
+                        'new_pct': new_pct,
+                        'total_pct': total_pct,
+                        'message': f"{employee.first_name} {employee.last_name} will be {total_pct}% allocated",
                     })
 
                 # Skip if already allocated
@@ -283,13 +281,12 @@ class ResourceAllocationService:
                 )
 
         return {
-            'ok':       True,
+            'ok': True,
             'warnings': warnings,
         }
 
-    # ─────────────────────────────────────────────
+
     # METHOD 3: PATCH — Extend Allocation
-    # ─────────────────────────────────────────────
 
     @staticmethod
     def extend_allocation(project_id, org_id, extensions, performed_by=None):
@@ -304,13 +301,13 @@ class ResourceAllocationService:
         if not project:
             return {'ok': False, 'code': ResourceAllocationCodes.NotFound.PROJECT_NOT_FOUND}
 
-        today   = date.today()
+        today = date.today()
         results = []
 
         for item in extensions:
             assignment_id = item.get('assignment_id')
-            ext_start     = item.get('extension_start_date')
-            ext_end       = item.get('extension_end_date')
+            ext_start = item.get('extension_start_date')
+            ext_end = item.get('extension_end_date')
 
             assignment = ProjectAssignment.objects.filter(
                 id=str(assignment_id),
@@ -321,8 +318,8 @@ class ResourceAllocationService:
 
             if not assignment:
                 return {
-                    'ok':            False,
-                    'code':          ResourceAllocationCodes.NotFound.ASSIGNMENT_NOT_FOUND,
+                    'ok': False,
+                    'code': ResourceAllocationCodes.NotFound.ASSIGNMENT_NOT_FOUND,
                     'assignment_id': str(assignment_id),
                 }
 
@@ -331,48 +328,46 @@ class ResourceAllocationService:
                 allowed_from = assignment.end_date - timedelta(days=7)
                 if today < allowed_from:
                     return {
-                        'ok':           False,
-                        'code':         ResourceAllocationCodes.Validation.EXTENSION_TOO_EARLY,
+                        'ok': False,
+                        'code': ResourceAllocationCodes.Validation.EXTENSION_TOO_EARLY,
                         'allowed_from': str(allowed_from),
                     }
 
             # ── ext_start > assignment.end_date ───────────────────
             if assignment.end_date and ext_start <= assignment.end_date:
                 return {
-                    'ok':       False,
-                    'code':     ResourceAllocationCodes.Validation.EXTENSION_START_INVALID,
+                    'ok': False,
+                    'code': ResourceAllocationCodes.Validation.EXTENSION_START_INVALID,
                     'end_date': str(assignment.end_date),
                 }
 
             # ── ext_end > ext_start ───────────────────────────────
             if ext_end <= ext_start:
                 return {
-                    'ok':   False,
+                    'ok': False,
                     'code': ResourceAllocationCodes.Validation.EXTENSION_END_INVALID,
                 }
 
             # ── Save ───────────────────────────────────────────────
             assignment.extension_start_date = ext_start
-            assignment.extension_end_date   = ext_end
-            assignment.updated_by           = performed_by
+            assignment.extension_end_date = ext_end
+            assignment.updated_by = performed_by
             assignment.save()
 
             logger.info(f'✓ Extended | assignment={assignment.id} | {ext_start} → {ext_end}')
 
             results.append({
-                'assignment_id':        str(assignment.id),
+                'assignment_id': str(assignment.id),
                 'extension_start_date': str(ext_start),
-                'extension_end_date':   str(ext_end),
+                'extension_end_date': str(ext_end),
             })
 
         return {
-            'ok':  True,
+            'ok': True,
             'data': results[0] if len(results) == 1 else results,
         }
 
-    # ─────────────────────────────────────────────
     # METHOD 4: CRON — Auto Apply Extension
-    # ─────────────────────────────────────────────
 
     @staticmethod
     def apply_extensions_cron():
@@ -387,7 +382,7 @@ class ResourceAllocationService:
         )
 
         applied_count = 0
-        error_count   = 0
+        error_count = 0
 
         for assignment in assignments:
             try:
@@ -399,8 +394,8 @@ class ResourceAllocationService:
                     extension_end_date=assignment.extension_end_date,
                 )
 
-                assignment.start_date           = assignment.extension_start_date
-                assignment.end_date             = assignment.extension_end_date
+                assignment.start_date = assignment.extension_start_date
+                assignment.end_date = assignment.extension_end_date
                 assignment.extension_start_date = None
                 assignment.extension_end_date   = None
                 assignment.save()

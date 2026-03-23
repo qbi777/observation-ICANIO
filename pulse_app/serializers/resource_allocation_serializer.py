@@ -9,13 +9,13 @@ from pulse_app.model.project_assignment import ProjectAssignment
 from pulse_app.constants.resource_allocation_codes import ResourceAllocationCodes
 
 
-# ─────────────────────────────────────────────
+
 # POST — Save Allocation
-# ─────────────────────────────────────────────
+
 
 class AllocatedDateSerializer(serializers.Serializer):
     start_date = serializers.DateField()
-    end_date   = serializers.DateField()
+    end_date = serializers.DateField()
 
     def validate_start_date(self, value):
         if value < date.today():
@@ -26,7 +26,7 @@ class AllocatedDateSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         start = attrs.get('start_date')
-        end   = attrs.get('end_date')
+        end = attrs.get('end_date')
 
         if start and end and end <= start:
             raise serializers.ValidationError(
@@ -36,9 +36,9 @@ class AllocatedDateSerializer(serializers.Serializer):
 
 
 class AllocationUserSerializer(serializers.Serializer):
-    id              = serializers.UUIDField()
+    id = serializers.UUIDField()
     allocated_dates = AllocatedDateSerializer(many=True)
-    amount          = serializers.DecimalField(
+    amount = serializers.DecimalField(
         max_digits=10,
         decimal_places=2,
         required=False,
@@ -47,7 +47,7 @@ class AllocationUserSerializer(serializers.Serializer):
 
     def validate_id(self, value):
         request = self.context.get('request')
-        org_id  = getattr(getattr(request, 'user', None), 'organization_id', None)
+        org_id = getattr(getattr(request, 'user', None), 'organization_id', None)
 
         if not User.objects.filter(
             id=value,
@@ -71,11 +71,11 @@ class AllocationUserSerializer(serializers.Serializer):
 class AllocationItemSerializer(serializers.Serializer):
     designation_id = serializers.UUIDField()
     requirement_id = serializers.UUIDField(required=False, allow_null=True)
-    users          = AllocationUserSerializer(many=True)
+    users = AllocationUserSerializer(many=True)
 
     def validate_designation_id(self, value):
         request = self.context.get('request')
-        org_id  = getattr(getattr(request, 'user', None), 'organization_id', None)
+        org_id = getattr(getattr(request, 'user', None), 'organization_id', None)
 
         if not Designation.objects.filter(
             id=value,
@@ -116,14 +116,14 @@ class SaveAllocationSerializer(serializers.Serializer):
             self.fields['allocations'].child.fields['users'].child.context['request'] = request
 
 
-# ─────────────────────────────────────────────
+
 # PATCH — Extend Allocation
-# ─────────────────────────────────────────────
+
 
 class ExtensionItemSerializer(serializers.Serializer):
-    assignment_id        = serializers.UUIDField()
+    assignment_id = serializers.UUIDField()
     extension_start_date = serializers.DateField()
-    extension_end_date   = serializers.DateField()
+    extension_end_date = serializers.DateField()
 
     def validate_assignment_id(self, value):
         if not ProjectAssignment.objects.filter(
@@ -138,7 +138,7 @@ class ExtensionItemSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         ext_start = attrs.get('extension_start_date')
-        ext_end   = attrs.get('extension_end_date')
+        ext_end = attrs.get('extension_end_date')
 
         if ext_start and ext_end and ext_end <= ext_start:
             raise serializers.ValidationError(
