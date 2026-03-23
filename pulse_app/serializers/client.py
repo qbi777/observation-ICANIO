@@ -3,6 +3,7 @@ from pulse_app.model.client import Client
 from pulse_app.model.organisation import Organisation
 from pulse_app.model.project import Project
 from pulse_app.model.region import Region
+from pulse_app.model.industry import Industry
 from pulse_app.model.user import User
 from pulse_app.constants.validation_codes import ValidationCodes
 from pulse_app.utils.exception_handler import AppException
@@ -11,6 +12,7 @@ from pulse_app.service.client_service import _normalize_name
 
 class  ClientCreateSerializer(serializers.ModelSerializer):
     region = serializers.UUIDField(write_only=True)
+    industry = serializers.UUIDField(write_only=True, required=False, allow_null=True)
     managed_by = serializers.UUIDField(write_only=True)
     user_id = serializers.UUIDField(write_only=True, required=True)
     
@@ -90,7 +92,8 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
         # --- handle foreign keys ---
         region_id = validated_data.pop('region', None)
         managed_by_id = validated_data.pop('managed_by', None)
-        user_id = validated_data.pop('user_id', None)   # created_by
+        user_id = validated_data.pop('user_id', None) 
+        industry_id = validated_data.pop('industry', None)
 
         if region_id:
             try:
@@ -105,6 +108,13 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
                 validated_data['managed_by'] = user
             except User.DoesNotExist:
                 raise serializers.ValidationError({"managed_by": "User not found"})
+            
+        if industry_id := validated_data.pop('industry', None):
+            try:
+                industry = Industry.objects.get(id=industry_id)
+                validated_data['industry'] = industry
+            except Industry.DoesNotExist:
+                raise serializers.ValidationError({"industry": "Industry not found"})
 
         if user_id:
             try:

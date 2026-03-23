@@ -11,6 +11,7 @@ from django.db.models import Q, Count
 from pulse_app.model.client import Client
 from pulse_app.model.user import User
 from pulse_app.model.region import Region
+from pulse_app.model.industry import Industry
 from pulse_app.model.organisation import Organisation
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.constants.client_codes import ClientCodes
@@ -33,6 +34,7 @@ class ClientService:
         """
         validate_org(organisation_id)
         region_id    = validated_data.pop("region", None)
+        industry_id  = validated_data.pop("industry", None)
         managed_by_id = validated_data.pop("managed_by", None)
         user_id      = validated_data.pop("user_id", None)
 
@@ -41,6 +43,12 @@ class ClientService:
             if not region:
                 raise AppException(ClientCodes.Validation.REGION_NOT_FOUND)
             validated_data["region"] = region
+
+        if industry_id:
+            industry = Industry.objects.filter(id=industry_id).first()
+            if not industry:
+                raise AppException(ClientCodes.Validation.INDUSTRY_NOT_FOUND)
+            validated_data["industry"] = industry
 
         if managed_by_id:
             managed_by = User.objects.filter(id=managed_by_id).first()
@@ -74,6 +82,7 @@ class ClientService:
         client_id  = filter_params.get("client_id", "")
         region_id  = filter_params.get("region_id", "")
         managed_id = filter_params.get("managed_id", "")
+        industry_id = filter_params.get("industry_id", "")
         sort_by = filter_params.get("sort_by", "created_at")
         sort_order = filter_params.get("sort_order", "desc")
 
@@ -82,6 +91,9 @@ class ClientService:
             is_deleted=False,
             is_active=True,
         )
+
+        if industry_id:
+            queryset = queryset.filter(industry_id=industry_id)
 
         if search:
             search = search.strip()
@@ -112,6 +124,7 @@ class ClientService:
             "region": "region__name",
             "managed_by": "managed_by__first_name",
             "created_at": "created_at",
+            "industry": "industry__name",
         }
         order_field = SORT_FIELD_MAP.get(sort_by, "created_at")
         if sort_order == "desc":
@@ -141,7 +154,7 @@ class ClientService:
         client = (
             Client.objects.filter(id=client_id, is_deleted=False, is_active=True)
             .annotate(project_count=Count("projects"))
-            .select_related("managed_by", "region")
+            .select_related("managed_by", "region","industry")
             .first()
         )
         if not client:
@@ -161,8 +174,12 @@ class ClientService:
                 {"id": client.region.id, "name": client.region.name}
                 if client.region else None
             ),
+            "industry": (
+                {"id": client.industry.id, "name": client.industry.name}
+                if client.industry else None
+            ),
+
             "locality":       client.locality,
-            "industry":       client.industry,
             "contact_person": client.contact_person,
             "contact_email":  client.contact_email,
             "phone":          client.phone,
@@ -202,6 +219,12 @@ class ClientService:
             if user:
                 client.managed_by = user
                 update_fields.append("managed_by")
+                
+        if "industry" in data and data["industry"] is not None:
+            industry = Industry.objects.filter(id=data.pop("industry")).first()
+            if industry:
+                client.industry = industry
+                update_fields.append("industry")
 
         for attr, value in data.items():
             setattr(client, attr, value)
