@@ -15,10 +15,12 @@ from .intern_designation_role import InternDesignationRole
 from .project_assignment import ProjectAssignment
 from .project_resource_requirements import ProjectResourceRequirement
 from .currency import Currency
+from .otp import OTPVerification    
+
 from .billing_type_master import BillingType
 
 from .personal_profile import PersonalProfile
-from .user import User            # only include models that actually exist
+from .user import User      
 from .project import Project
 from .project_reviewer import ProjectReviewer
 from .organisation import Organisation
@@ -43,5 +45,4 @@ from .project_execution_models import (
 )
 
 from .devops_models import Checklist, DevOpsReview
-
 from .project_consolidation import ProjectConsolidation
