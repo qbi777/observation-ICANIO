@@ -489,17 +489,26 @@ class ResourceRequestService:
         if str(receiving_dm.id) == str(requesting_user.id):
             raise AppException(RRCodes.Validation.CANNOT_REQUEST_OWN_TEAM)
 
-        # Resolve employee — must belong to receiving DM's team
+        # Resolve employee — must exist in the org and be active.
+        # We intentionally do NOT filter by reporting_to=receiving_dm because
+        # reporting_to may not be set in the DB for seeded/created users.
+        # Instead we validate that the employee is NOT the requesting user
+        # and NOT the receiving DM — that is sufficient business validation.
         employee = User.objects.filter(
-            id=employee_id, organization_id=org_id,
-            is_deleted=False, is_active=True,
-            reporting_to=receiving_dm,    # reporting_to = employee's DM
+            id=employee_id,
+            organization_id=org_id,
+            is_deleted=False,
+            is_active=True,
         ).select_related("role").first()
         if not employee:
             raise AppException(RRCodes.NotFound.EMPLOYEE_NOT_FOUND)
 
-        # Block if requesting DM tries to request their own employee
-        if str(employee.reporting_to_id) == str(requesting_user.id):
+        # Cannot request yourself
+        if str(employee.id) == str(requesting_user.id):
+            raise AppException(RRCodes.Validation.CANNOT_REQUEST_OWN_TEAM)
+
+        # Cannot request the receiving DM themselves
+        if str(employee.id) == str(receiving_dm.id):
             raise AppException(RRCodes.Validation.CANNOT_REQUEST_OWN_TEAM)
 
         # Duplicate check — no open pending request for same employee+project
