@@ -15,13 +15,25 @@
     "httpStatus": 200,
     "type": "SUCCESS",
     "message": "Document updated successfully",
-    "description": "File replaced in S3 and metadata updated."
+    "description": "New version uploaded and version history updated."
   },
   "DOC-004": {
     "httpStatus": 200,
     "type": "SUCCESS",
     "message": "Document deleted successfully",
     "description": "File removed from S3 and record soft-deleted."
+  },
+  "DOC-005": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Version history fetched successfully",
+    "description": "All versions of the document returned in order."
+  },
+  "DOC-006": {
+    "httpStatus": 200,
+    "type": "SUCCESS",
+    "message": "Download URL generated successfully",
+    "description": "Pre-signed URL generated for file download."
   },
   "DOC-NOT-FOUND": {
     "httpStatus": 404,
@@ -70,5 +82,11 @@
     "type": "ERROR",
     "message": "File too large",
     "description": "Maximum allowed file size is 10 MB."
+  },
+  "DOC-VAL-005": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "SOW document is required",
+    "description": "A Statement of Work document must be attached to this project or client."
   }
 }

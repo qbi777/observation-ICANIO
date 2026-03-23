@@ -3,91 +3,134 @@
 Role-based permission checks for document endpoints.
 
 Permission Matrix:
-  Role              | Educational Certs        | Project Docs             | Client Docs
-  ------------------|--------------------------|--------------------------|---------------------------
-  Any User          | upload/edit/delete/update| ✗                        | ✗
-  Sales & Finance   | ✗                        | upload/edit/update       | upload/edit/update
-  Admin             | view/upload/edit         | view/upload/edit         | view/upload/edit
-
-Notes:
-  - "Any User" means ALL authenticated users for their OWN educational certificates only
-  - Sales & Finance role names: "Sales", "Finance" (case-insensitive match)
-  - Admin role name: "Admin" (case-insensitive match)
-  - Admin can view all; other roles can only access their own scope
+─────────────────────────────────────────────────────────────────────────────
+Role              │ Educational Certs         │ Client SOW    │ Project SOW
+─────────────────────────────────────────────────────────────────────────────
+User (Employee/   │ upload / delete / update  │     ✗         │     ✗
+Intern/etc.)      │ view / download           │               │
+                  │ (own documents only)      │               │
+─────────────────────────────────────────────────────────────────────────────
+Sales / Finance   │     ✗                     │ upload /      │ upload /
+                  │                           │ download /    │ download /
+                  │                           │ delete        │ delete
+─────────────────────────────────────────────────────────────────────────────
+Admin             │ upload / delete / update  │ upload /      │ upload /
+                  │ view / download / modify  │ delete /      │ delete /
+                  │ (ALL users)               │ update /      │ update /
+                  │                           │ view /        │ view /
+                  │                           │ download /    │ download /
+                  │                           │ modify        │ modify
+─────────────────────────────────────────────────────────────────────────────
 """
 
 from pulse_app.model.document import Document
 
-SALES_FINANCE_ROLES = {"sales", "finance"}
-ADMIN_ROLES         = {"admin"}
+ROLE_ADMIN   = "admin"
+ROLE_FINANCE = "finance"
+ROLE_SALES   = "sales"
 
 
-def _role_name(user) -> str:
-    """Return lowercase role name or empty string."""
-    if user.role and user.role.name:
+def _role(user) -> str:
+    """Return lowercase role name."""
+    if user and user.role and user.role.name:
         return user.role.name.strip().lower()
     return ""
 
 
-def is_admin(user) -> bool:
-    return _role_name(user) in ADMIN_ROLES
+# ── Role checks ───────────────────────────────────────────────────────────────
 
+def is_admin(user) -> bool:
+    return _role(user) == ROLE_ADMIN
+
+def is_finance(user) -> bool:
+    return _role(user) == ROLE_FINANCE
+
+def is_sales(user) -> bool:
+    return _role(user) == ROLE_SALES
 
 def is_sales_or_finance(user) -> bool:
-    return _role_name(user) in SALES_FINANCE_ROLES
+    return is_sales(user) or is_finance(user)
 
 
-# ── Upload permission ─────────────────────────────────────────────────────────
+# ── Educational Certificate permissions ───────────────────────────────────────
+# Any logged-in user can manage THEIR OWN certs
+# Admin can manage ALL users' certs
 
-def can_upload(user, category: str) -> bool:
-    if is_admin(user):
-        return True
-    if category == Document.CATEGORY_EDUCATIONAL:
-        return True                      # any authenticated user
-    if category in (Document.CATEGORY_PROJECT, Document.CATEGORY_CLIENT):
-        return is_sales_or_finance(user)
-    return False
+def can_upload_edu(user) -> bool:
+    return True  # any authenticated user
 
+def can_view_edu(user) -> bool:
+    return True  # any authenticated user (own only enforced in controller)
 
-# ── Edit / Update permission ──────────────────────────────────────────────────
+def can_download_edu(user) -> bool:
+    return True  # any authenticated user (own only enforced in controller)
 
-def can_edit(user, category: str) -> bool:
-    """Edit = replace file or rename. Same rules as upload."""
-    return can_upload(user, category)
+def can_update_edu(user) -> bool:
+    return True  # any authenticated user (own only enforced in controller)
 
-
-# ── Delete permission ─────────────────────────────────────────────────────────
-
-def can_delete(user, category: str) -> bool:
-    if is_admin(user):
-        return True
-    if category == Document.CATEGORY_EDUCATIONAL:
-        return True                      # any user can delete their own
-    # Sales/Finance cannot delete — only upload/edit/update
-    return False
+def can_delete_edu(user) -> bool:
+    return True  # any authenticated user (own only enforced in controller)
 
 
-# ── View/List permission ──────────────────────────────────────────────────────
+# ── Client SOW permissions ────────────────────────────────────────────────────
+# Sales/Finance: upload, download, delete
+# Admin: upload, download, delete, update, view, modify
 
-def can_view(user, category: str) -> bool:
-    if is_admin(user):
-        return True
-    if category == Document.CATEGORY_EDUCATIONAL:
-        return True                      # user can view own certs
-    if category in (Document.CATEGORY_PROJECT, Document.CATEGORY_CLIENT):
-        return is_sales_or_finance(user)
-    return False
+def can_upload_client_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_view_client_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_download_client_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_update_client_sow(user) -> bool:
+    """Update = upload new version. Admin only can modify existing."""
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_delete_client_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_view_client_sow_versions(user) -> bool:
+    """Version history — Admin and Sales/Finance."""
+    return is_admin(user) or is_sales_or_finance(user)
 
 
-# ── Ownership check (educational certs) ──────────────────────────────────────
+# ── Project SOW permissions ───────────────────────────────────────────────────
+# Sales/Finance: upload, download, delete
+# Admin: upload, download, delete, update, view, modify
+
+def can_upload_project_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_view_project_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_download_project_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_update_project_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_delete_project_sow(user) -> bool:
+    return is_admin(user) or is_sales_or_finance(user)
+
+def can_view_project_sow_versions(user) -> bool:
+    """Version history — Admin and Sales/Finance."""
+    return is_admin(user) or is_sales_or_finance(user)
+
+
+# ── Ownership check ───────────────────────────────────────────────────────────
 
 def owns_document(user, doc: Document) -> bool:
     """
-    For educational certificates: a non-admin user can only
-    manage their own documents.
+    For educational certificates:
+    Non-admin users can only manage their own documents.
+    Admin can manage anyone's documents.
     """
     if is_admin(user):
         return True
     if doc.category == Document.CATEGORY_EDUCATIONAL:
         return str(doc.user_id) == str(user.id)
-    return True   # project/client docs — ownership is at role level, not user level
+    return True
