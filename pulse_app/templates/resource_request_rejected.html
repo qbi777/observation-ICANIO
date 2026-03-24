@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Request Rejected — Pulse</title>
+  <style>
+    body { margin:0;padding:0;background:#f4f6f9;font-family:Arial,sans-serif; }
+    .wrapper { max-width:620px;margin:32px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+    .header { background:#8B1C1C;padding:28px 32px; }
+    .header h1 { margin:0;color:#fff;font-size:20px;font-weight:700; }
+    .header p  { margin:4px 0 0;color:#f0a8a8;font-size:13px; }
+    .badge { display:inline-block;background:#F8D7DA;color:#721C24;border-radius:20px;padding:6px 18px;font-size:13px;font-weight:bold;margin-bottom:20px; }
+    .body { padding:32px; }
+    .summary-box { background:#FDF2F2;border-left:4px solid #8B1C1C;border-radius:4px;padding:20px 24px;margin-bottom:24px; }
+    .summary-box h2 { margin:0 0 14px;font-size:15px;color:#8B1C1C; }
+    .field { display:flex;margin-bottom:10px;font-size:14px; }
+    .field .label { color:#555;min-width:160px;font-weight:bold; }
+    .field .value { color:#222; }
+    .reason-box { background:#FFFBF0;border:1px solid #F0C36D;border-radius:4px;padding:16px 20px;margin-bottom:24px; }
+    .reason-box h3 { margin:0 0 8px;font-size:14px;color:#7B4F00; }
+    .reason-box p  { margin:0;font-size:14px;color:#333;line-height:1.6; }
+    .divider { border:none;border-top:1px solid #e5e8ee;margin:28px 0; }
+    .footer { padding:0 32px 28px;font-size:12px;color:#888;line-height:1.7; }
+    .cta { text-align:center;margin:28px 0 8px; }
+    .btn { display:inline-block;background:#1F3864;color:#fff;padding:12px 32px;border-radius:6px;text-decoration:none;font-size:15px;font-weight:bold; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>&#10007; Resource Request Rejected</h1>
+      <p>Pulse — {{ organisation_name }}</p>
+    </div>
+    <div class="body">
+      <div class="badge">&#10007; Rejected</div>
+      <p style="font-size:14px;color:#333;line-height:1.7;">
+        Hi <strong>{{ requesting_dm_name }}</strong>,<br><br>
+        Unfortunately, <strong>{{ receiving_dm_name }}</strong> has rejected your resource request
+        for <strong>{{ employee_name }}</strong>. The reason provided is detailed below.
+        You may raise a new request for a different employee.
+      </p>
+
+      <div class="summary-box">
+        <h2>Request Details</h2>
+        <div class="field"><span class="label">Rejected by</span><span class="value">{{ receiving_dm_name }}</span></div>
+        <div class="field"><span class="label">Employee requested</span><span class="value">{{ employee_name }} ({{ employee_id }})</span></div>
+        <div class="field"><span class="label">Designation</span><span class="value">{{ employee_designation }}</span></div>
+        <div class="field"><span class="label">Project</span><span class="value">{{ project_name }}</span></div>
+        <div class="field"><span class="label">Client</span><span class="value">{{ client_name }}</span></div>
+        <div class="field"><span class="label">Rejected on</span><span class="value">{{ rejected_date }}</span></div>
+      </div>
+
+      <div class="reason-box">
+        <h3>Reason for rejection</h3>
+        <p>{{ rejection_reason }}</p>
+      </div>
+
+      <p style="font-size:14px;color:#333;line-height:1.7;">
+        You can browse other available employees and raise a new request from the
+        <strong>Resource Requests</strong> section in Pulse.
+      </p>
+
+      <div class="cta">
+        <a href="{{ frontend_url }}" class="btn">Browse Employees in Pulse</a>
+      </div>
+    </div>
+    <hr class="divider">
+    <div class="footer">
+      <p>© {{ organisation_name }} · Powered by Pulse</p>
+    </div>
+  </div>
+</body>
+</html>

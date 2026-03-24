@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>You have been allocated — Pulse</title>
+  <style>
+    body { margin:0;padding:0;background:#f4f6f9;font-family:Arial,sans-serif; }
+    .wrapper { max-width:620px;margin:32px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+    .header { background:#1F3864;padding:28px 32px; }
+    .header h1 { margin:0;color:#fff;font-size:20px;font-weight:700; }
+    .header p  { margin:4px 0 0;color:#a8c0e0;font-size:13px; }
+    .body { padding:32px; }
+    .hi { font-size:16px;color:#222;margin-bottom:16px; }
+    .summary-box { background:#EEF4FB;border-left:4px solid #2E5090;border-radius:4px;padding:20px 24px;margin-bottom:24px; }
+    .summary-box h2 { margin:0 0 14px;font-size:15px;color:#1F3864; }
+    .field { display:flex;margin-bottom:10px;font-size:14px; }
+    .field .label { color:#555;min-width:160px;font-weight:bold; }
+    .field .value { color:#222; }
+    .context-box { background:#F0F8FF;border:1px solid #B8D4F0;border-radius:4px;padding:16px 20px;margin-bottom:24px; }
+    .context-box h3 { margin:0 0 8px;font-size:14px;color:#1F3864; }
+    .context-box p  { margin:0;font-size:14px;color:#333;line-height:1.6; }
+    .divider { border:none;border-top:1px solid #e5e8ee;margin:28px 0; }
+    .footer { padding:0 32px 28px;font-size:12px;color:#888;line-height:1.7; }
+    .cta { text-align:center;margin:28px 0 8px; }
+    .btn { display:inline-block;background:#1F3864;color:#fff;padding:12px 32px;border-radius:6px;text-decoration:none;font-size:15px;font-weight:bold; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>&#127775; You have been allocated to a project</h1>
+      <p>Pulse — {{ organisation_name }}</p>
+    </div>
+    <div class="body">
+      <p class="hi">Hi <strong>{{ employee_name }}</strong>,</p>
+      <p style="font-size:14px;color:#333;line-height:1.7;">
+        You have been allocated to a new project in Pulse.
+        {% if allocated_by_own_dm %}
+        Your Delivery Manager <strong>{{ allocated_by_name }}</strong> has directly assigned you to this project.
+        {% else %}
+        <strong>{{ requesting_dm_name }}</strong> requested your allocation and it was approved by
+        your Delivery Manager <strong>{{ receiving_dm_name }}</strong>.
+        {% endif %}
+        Please find the full project details below.
+      </p>
+
+      <div class="summary-box">
+        <h2>Project Allocation Details</h2>
+        <div class="field"><span class="label">Project name</span><span class="value">{{ project_name }}</span></div>
+        <div class="field"><span class="label">Client</span><span class="value">{{ client_name }}</span></div>
+        <div class="field"><span class="label">Project start</span><span class="value">{{ project_start_date }}</span></div>
+        <div class="field"><span class="label">Project end</span><span class="value">{{ project_end_date }}</span></div>
+        <div class="field"><span class="label">Your role on project</span><span class="value">{{ employee_designation }}</span></div>
+        {% if allocated_by_own_dm %}
+        <div class="field"><span class="label">Allocated by</span><span class="value">{{ allocated_by_name }} (your Delivery Manager)</span></div>
+        {% else %}
+        <div class="field"><span class="label">Requested by</span><span class="value">{{ requesting_dm_name }}</span></div>
+        <div class="field"><span class="label">Approved by</span><span class="value">{{ receiving_dm_name }} (your Delivery Manager)</span></div>
+        {% endif %}
+        <div class="field"><span class="label">Allocation date</span><span class="value">{{ allocation_date }}</span></div>
+      </div>
+
+      {% if message %}
+      <div class="context-box">
+        <h3>Note from {{ requesting_dm_name }}</h3>
+        <p>{{ message }}</p>
+      </div>
+      {% endif %}
+
+      <p style="font-size:14px;color:#333;line-height:1.7;">
+        Please log in to Pulse to view your full project details and get started.
+        Reach out to your Delivery Manager if you have any questions.
+      </p>
+
+      <div class="cta">
+        <a href="{{ frontend_url }}" class="btn">View Project in Pulse</a>
+      </div>
+    </div>
+    <hr class="divider">
+    <div class="footer">
+      <p>© {{ organisation_name }} · Powered by Pulse</p>
+    </div>
+  </div>
+</body>
+</html>
