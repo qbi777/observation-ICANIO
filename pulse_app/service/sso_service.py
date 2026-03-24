@@ -42,9 +42,11 @@ class SSOService:
         tokens = JWTTokenUtils.generate_tokens_for_user(user)
         return {
             "user_id":         str(user.id),
+            "first_name":      user.first_name,
+            "last_name":       user.last_name,
             "organisation_id": str(user.organization.id) if user.organization else None,
             "role_id":         str(user.role.id)         if user.role         else None,
-            "role_name":       user.role.name             if user.role         else None,
+            "role_name":       user.role.name            if user.role         else None,
             "is_first_login":  user.is_firstlogin,
             "access_token":    tokens["access"],
             "refresh_token":   tokens["refresh"],

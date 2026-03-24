@@ -138,6 +138,19 @@ from .organisation_controller import organisations, org_detail
 # ── User CRUD ─────────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
 
+# ── Resource Requests ─────────────────────────────────────────────────────────
+from pulse_app.controller.resource_request_controller import (
+    list_employees,
+    get_dm_team,
+    create_resource_request,
+    list_incoming_requests,
+    list_outgoing_requests,
+    list_all_requests,
+    update_resource_request,
+    cancel_resource_request,
+    dm_direct_allocation,
+)
+
 
 # =============================================================================
 # URL PATTERNS
@@ -340,4 +353,25 @@ urlpatterns = [
     path("admin/master-data",          clear_master_data,          name="admin-master-data"),
     path("admin/review-data",          clear_review_data,          name="admin-review-data"),
     path("admin/devops-audit-items",   migrate_devops_audit_items, name="admin-devops-audit-items"),
+
+
+    # ── Resource Requests ─────────────────────────────────────────────────────
+    # Sub-paths (employees, incoming, outgoing, direct-allocation) MUST
+    # appear before the generic <uuid:request_id> patterns.
+    path("org/<uuid:org_id>/resource-requests/employees",
+         list_employees,          name="rr-employees"),
+    path("org/<uuid:org_id>/delivery-managers/<uuid:dm_id>/team",
+         get_dm_team,             name="rr-dm-team"),
+    path("org/<uuid:org_id>/resource-requests/incoming",
+         list_incoming_requests,  name="rr-incoming"),
+    path("org/<uuid:org_id>/resource-requests/outgoing",
+         list_outgoing_requests,  name="rr-outgoing"),
+    path("org/<uuid:org_id>/resource-requests/direct-allocation",
+         dm_direct_allocation,    name="rr-direct-allocation"),
+    path("org/<uuid:org_id>/resource-requests",
+         create_resource_request, name="rr-create-or-list"),
+    path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
+         update_resource_request, name="rr-update"),
+    path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
+         cancel_resource_request, name="rr-cancel"),
 ]
