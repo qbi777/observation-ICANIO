@@ -73,11 +73,12 @@ from pulse_app.controller.asset_controller import (
     list_assignments,
     view_assignment,
     update_assignment,
-    delete_assignment
+    delete_assignment,
+
+    #category
+    category_list_create,
+    category_detail
 )
-
-
-
 # ── Client ────────────────────────────────────────────────────────────────────
 from .client_controller import (
     create_client,
@@ -86,10 +87,7 @@ from .client_controller import (
     update_client,
     delete_client,
 )
-
-
 from pulse_app.controller.user_controller import verify_activation_api, set_password_api
-
 # ── Project ───────────────────────────────────────────────────────────────────
 from .project_controller import (
     create_project,
@@ -104,7 +102,6 @@ from .project_controller import (
     get_project_consolidation,
     get_org_consolidation,
 )
-
 from pulse_app.controller.project_execution_controller import (
     get_project_execution,
     create_or_update_project_execution_review,
@@ -119,7 +116,6 @@ from pulse_app.controller.project_execution_controller import (
     update_project_execution_sub_outcome,
     delete_project_execution_sub_outcome,
 )
-
 # ── Tech Weightage ────────────────────────────────────────────────────────────
 from .tech_weightage_controller import (
     list_tech_weightage,
@@ -127,7 +123,6 @@ from .tech_weightage_controller import (
     update_tech_weightage,
     delete_tech_weightage,
 )
-
 # ── Tech Execution ────────────────────────────────────────────────────────────
 from .tech_execution_controller import (
     create_tech_execution_master_category,
@@ -141,7 +136,6 @@ from .tech_execution_controller import (
     create_or_update_tech_execution_review,
     update_tech_execution_project_review,
 )
-
 # ── DevOps ────────────────────────────────────────────────────────────────────
 from .devops_controller import (
     devops_dropdown,
@@ -154,7 +148,6 @@ from .devops_controller import (
     update_devops_execution_review,
     migrate_devops_audit_items,
 )
-
 # ── Seed / Sync / Admin ───────────────────────────────────────────────────────
 from pulse_app.service.seed import (
     sync_tech_execution,
@@ -163,11 +156,15 @@ from pulse_app.service.seed import (
     clear_master_data,
     clear_review_data,
 )
-
 # ── Organisation ──────────────────────────────────────────────────────────────
 # imports
 from .organisation_controller import organisations, org_detail
 
+from .organisation_controller import (
+    get_organisation,
+    update_organisation,
+    list_organisations,
+)
 # ── User CRUD ─────────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
 
@@ -183,7 +180,6 @@ from pulse_app.controller.resource_request_controller import (
     cancel_resource_request,
     dm_direct_allocation,
 )
-
 
 # =============================================================================
 # URL PATTERNS
@@ -250,7 +246,6 @@ urlpatterns = [
     path("clients/<uuid:client_id>",                                                   view_client,   name="client-detail"),
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>",            update_client, name="client-update"),
     path("client/<uuid:client_id>",                                                   delete_client, name="client-delete"),
-
 
     # ── Users ─────────────────────────────────────────────────────────────────
     # POST   /org/:id/users          → create_user
@@ -409,36 +404,41 @@ urlpatterns = [
     path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
          cancel_resource_request, name="rr-cancel"),
 
-
     # ── Asset ─────────────────────────────────────────────
     # POST   /org/:id/assets              → create_asset
     # GET    /org/:id/assets/:id          → view_asset
     # PUT    /org/:id/assets/:id          → update_asset
     # DELETE /org/:id/assets/:id          → delete_asset
     # GET    /assets/:org_id              → list_assets
-   
     path("org/<uuid:org_id>/assets", create_asset, name="asset-create"),
     path("org/<uuid:org_id>/assets/<int:asset_id>", view_asset, name="asset-detail"),
     path("org/<uuid:org_id>/assets/<int:asset_id>", update_asset, name="asset-update"),
     path("org/<uuid:org_id>/assets/<int:asset_id>", delete_asset, name="asset-delete"),
     path("assets/<uuid:org_id>", list_assets, name="asset-list"),
+   
     # ── Configuration ─────────────────────────────────────
     path("org/<uuid:org_id>/configurations", create_configuration, name="config-create"),
     path("org/<uuid:org_id>/configurations/<int:config_id>", view_configuration, name="config-detail"),
     path("org/<uuid:org_id>/configurations/<int:config_id>", update_configuration, name="config-update"),
     path("org/<uuid:org_id>/configurations/<int:config_id>", delete_configuration, name="config-delete"),
     path("configurations/<uuid:org_id>", list_configurations, name="config-list"),
+    
     # ── AssetItem ─────────────────────────────────────────
     path("org/<uuid:org_id>/asset-items", list_asset_items, name="asset-item-list"),
     path("org/<uuid:org_id>/asset-items/<str:asset_item_id>", view_asset_item, name="asset-item-detail"),
     path("org/<uuid:org_id>/asset-items/<str:asset_item_id>", update_asset_item, name="asset-item-update"),
     path("org/<uuid:org_id>/asset-items/<str:asset_item_id>", delete_asset_item, name="asset-item-delete"),
     path("org/<uuid:org_id>/asset-items/<str:asset_item_id>/history", view_lifecycle_history, name="asset-item-history"),
+    
     # ── Assigning ─────────────────────────────────────────
     path("org/<uuid:org_id>/assignments", assign_asset, name="assign-create"),
     path("org/<uuid:org_id>/assignments/<int:assignment_id>", view_assignment, name="assign-detail"),
     path("org/<uuid:org_id>/assignments/<int:assignment_id>", update_assignment, name="assign-update"),
     path("org/<uuid:org_id>/assignments/<int:assignment_id>", delete_assignment, name="assign-delete"),
     path("assignments/<uuid:org_id>", list_assignments, name="assign-list"),
+    
+    # ── AssetCategory ─────────────────────────────────────
+    path("org/<uuid:org_id>/categories",category_list_create,name="category-list-create"),
+    path("org/<uuid:org_id>/categories/<int:category_id>",category_detail,name="category-detail"),
 ]
 

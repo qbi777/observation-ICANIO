@@ -143,5 +143,30 @@
         "message": "Failed to update asset item",
         "type": "ERROR",
         "httpStatus": 400
-    }
+    },
+    "CATEGORY-001": {
+    "message": "Category created successfully",
+    "type": "SUCCESS",
+    "httpStatus": 201
+    },
+    "CATEGORY-002": {
+    "message": "Category fetched successfully",
+    "type": "SUCCESS",
+    "httpStatus": 200
+    },
+    "CATEGORY-003": {
+    "message": "Category list fetched successfully",
+    "type": "SUCCESS",
+    "httpStatus": 200
+    },
+    "CATEGORY-004": {
+    "message": "Category updated successfully",
+    "type": "SUCCESS",
+    "httpStatus": 200
+    },
+    "CATEGORY-005": {
+    "message": "Category deleted successfully",
+    "type": "SUCCESS",
+    "httpStatus": 200
+}
 }

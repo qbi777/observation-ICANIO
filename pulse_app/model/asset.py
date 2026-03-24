@@ -1,10 +1,7 @@
 from django.db import models
+from pulse_app.model.asset_category import AssetCategory
 
 class Asset(models.Model):
-    CATEGORY_CHOICES = [
-        ("TECHNICAL", "Technical Asset"),
-        ("GENERAL", "General Asset"),
-    ]
     OWNERSHIP_CHOICES = [
         ("owned", "Owned"),
         ("leased", "Leased"),
@@ -16,8 +13,13 @@ class Asset(models.Model):
         ("in_stock", "In Stock"),
         ("deployed", "Deployed"),
     ]
+    category = models.ForeignKey(
+        AssetCategory, 
+        on_delete=models.CASCADE, 
+        related_name="assets",
+        null=True
+    )
     asset_name = models.CharField(max_length=100)
-    asset_category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)
     brand = models.CharField(max_length=100)
     count = models.IntegerField()
     ownership_type = models.CharField(
