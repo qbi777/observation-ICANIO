@@ -47,6 +47,40 @@ class ProjectAssignment(models.Model):
         blank=True
     )
 
+    project_requirement = models.ForeignKey(
+        "pulse_app.ProjectResourceRequirement",
+        on_delete=models.SET_NULL,
+        db_column='project_requirement_id',
+        related_name="assignments",
+        null=True,
+        blank=True,
+        help_text="Link to requirement — for % auto-fill"
+    )
+
+    start_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Allocation start date"
+    )
+
+    end_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Allocation end date"
+    )
+
+    extension_start_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Upcoming extension start — NULL if not set"
+    )
+
+    extension_end_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Upcoming extension end — NULL if not set"
+    )
+
     # Status
     is_active = models.BooleanField(
         default=True,

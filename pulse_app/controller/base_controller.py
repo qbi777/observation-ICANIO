@@ -13,6 +13,13 @@ from .auth_controller import (
     refresh_token,
 )
 from pulse_app.service.seed import seed_master_data
+
+from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees
+from pulse_app.controller.resource_allocation_controller import (
+    get_project_resource_allocation_detail,
+    save_resource_allocation,
+    extend_resource_allocation,
+)
 from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees,set_password_api as user_set_password_api
 
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
@@ -61,9 +68,6 @@ from .project_controller import (
     get_org_project_dropdown,
     add_or_update_reviewer,
     get_add_reviewer,
-    get_project_resource_allocation_detail,
-    save_resource_allocation,
-    extend_resource_allocation,
     get_project_consolidation,
     get_org_consolidation,
 )
@@ -152,6 +156,19 @@ from pulse_app.controller.document_controller import (
     download_project_document,
     delete_project_document,
 )
+# ── Resource Requests ─────────────────────────────────────────────────────────
+from pulse_app.controller.resource_request_controller import (
+    list_employees,
+    get_dm_team,
+    create_resource_request,
+    list_incoming_requests,
+    list_outgoing_requests,
+    list_all_requests,
+    update_resource_request,
+    cancel_resource_request,
+    dm_direct_allocation,
+)
+
 
 # =============================================================================
 # URL PATTERNS
@@ -250,15 +267,15 @@ urlpatterns = [
     # POST   /projects/:id/reviewer  → add_or_update_reviewer
     # GET    /projects/:id/reviewer  → get_add_reviewer
     path("projects/<uuid:project_id>/reviewer",  add_or_update_reviewer, name="project-reviewer"),
-    path("projects/<uuid:project_id>/reviewers",  get_add_reviewer,       name="project-reviewer-detail"),
+    path("projects/<uuid:project_id>/reviewers",  get_add_reviewer, name="project-reviewer-detail"),
 
     # ── Resource Allocation ───────────────────────────────────────────────────
     # GET    /org/:id/projects/:id/resource-allocations                → detail
     # POST   /org/:id/projects/:id/users/:id/resource-allocations      → save (bulk)
     # PATCH  /org/:id/projects/:id/users/:id/resource-allocations      → extend
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocations",                             get_project_resource_allocation_detail, name="resource-allocation-detail"),
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        save_resource_allocation,               name="resource-allocation-save"),
-    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",        extend_resource_allocation,             name="resource-allocation-extend"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/resource-allocations",get_project_resource_allocation_detail, name="resource-allocation-detail"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",save_resource_allocation, name="resource-allocation-save"),
+    path("org/<uuid:org_id>/projects/<uuid:project_id>/users/<uuid:user_id>/resource-allocations",extend_resource_allocation, name="resource-allocation-extend"),
 
     # ── Tech Weightage ────────────────────────────────────────────────────────
     # GET    /org/:id/tech-weightage                          → list
@@ -373,4 +390,25 @@ DOCUMENT_URL_PATTERNS = [
     path("project-docs/<uuid:doc_id>/update",       update_project_document,        name="project-doc-update"),
     path("project-docs/<uuid:doc_id>/download",     download_project_document,      name="project-doc-download"),
     path("project-docs/<uuid:doc_id>/delete",       delete_project_document,        name="project-doc-delete"),
+
+
+    # ── Resource Requests ─────────────────────────────────────────────────────
+    # Sub-paths (employees, incoming, outgoing, direct-allocation) MUST
+    # appear before the generic <uuid:request_id> patterns.
+    path("org/<uuid:org_id>/resource-requests/employees",
+         list_employees,          name="rr-employees"),
+    path("org/<uuid:org_id>/delivery-managers/<uuid:dm_id>/team",
+         get_dm_team,             name="rr-dm-team"),
+    path("org/<uuid:org_id>/resource-requests/incoming",
+         list_incoming_requests,  name="rr-incoming"),
+    path("org/<uuid:org_id>/resource-requests/outgoing",
+         list_outgoing_requests,  name="rr-outgoing"),
+    path("org/<uuid:org_id>/resource-requests/direct-allocation",
+         dm_direct_allocation,    name="rr-direct-allocation"),
+    path("org/<uuid:org_id>/resource-requests",
+         create_resource_request, name="rr-create-or-list"),
+    path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
+         update_resource_request, name="rr-update"),
+    path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
+         cancel_resource_request, name="rr-cancel"),
 ]
