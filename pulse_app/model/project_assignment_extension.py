@@ -9,27 +9,22 @@ class ProjectAssignmentExtension(models.Model):
         editable=False
     )
 
+    assignment = models.ForeignKey(
+        "pulse_app.ProjectAssignment",
+        on_delete=models.SET_NULL,
+        db_column='assignment_id',
+        related_name="extension_logs",
+        null=True,
+        blank=True,
+        help_text="Link to assignment"
+    )
+
     # Assignment Details
     start_date = models.DateField(null=True, blank=True, help_text="Start date")
     end_date = models.DateField(null=True, blank=True, help_text="End date")
-    percentage = models.IntegerField(null=True, blank=True, help_text="Total hours")
-    project = models.ForeignKey(
-        "pulse_app.Project",
-        on_delete=models.SET_NULL,
-        db_column='project_id',
-        related_name="assignment_extension",
-        null=True,
-        blank=True
-    )
-    # Relation to User
-    user = models.ForeignKey(
-        "pulse_app.User",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        db_column="user_id",
-        related_name="assignment_extensions"
-    )
+    extension_start_date = models.DateField(null=True, blank=True,help_text="Extension start date at time of log")
+    extension_end_date = models.DateField( null=True, blank=True,help_text="Extension end date at time of log")
+
     # Soft Delete Column
     is_deleted = models.BooleanField(
         default=False,
