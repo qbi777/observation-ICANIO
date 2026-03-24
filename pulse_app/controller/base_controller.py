@@ -139,16 +139,13 @@ from .organisation_controller import organisations, org_detail
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
 
 # ── Document ───────────────────────────────────────────────────────────────────
-
 from pulse_app.controller.document_controller import (
-    # Client SOW
     upload_client_document,
     list_client_documents,
     list_client_document_versions,
     update_client_document,
     download_client_document,
     delete_client_document,
-    # Project SOW
     upload_project_document,
     list_project_documents,
     list_project_document_versions,
@@ -412,3 +409,4 @@ DOCUMENT_URL_PATTERNS = [
     path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
          cancel_resource_request, name="rr-cancel"),
 ]
+urlpatterns += DOCUMENT_URL_PATTERNS
