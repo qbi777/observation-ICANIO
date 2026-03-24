@@ -12,7 +12,7 @@ from pulse_app.service.client_service import _normalize_name
 
 class  ClientCreateSerializer(serializers.ModelSerializer):
     region = serializers.UUIDField(write_only=True)
-    industry = serializers.UUIDField(write_only=True, required=False, allow_null=True)
+    industry_id = serializers.UUIDField(write_only=True, required=False, allow_null=True)
     managed_by = serializers.UUIDField(write_only=True)
     user_id = serializers.UUIDField(write_only=True, required=True)
     
@@ -25,7 +25,7 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
             'contact_person',
             'phone',
             'locality',
-            'industry',
+            'industry_id',
             'region',
             'user_id',           
             'managed_by',
@@ -93,7 +93,7 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
         region_id = validated_data.pop('region', None)
         managed_by_id = validated_data.pop('managed_by', None)
         user_id = validated_data.pop('user_id', None) 
-        industry_id = validated_data.pop('industry', None)
+        industry_id = validated_data.pop('industry_id', None)
 
         if region_id:
             try:
@@ -114,7 +114,7 @@ class  ClientCreateSerializer(serializers.ModelSerializer):
                 industry = Industry.objects.get(id=industry_id)
                 validated_data['industry'] = industry
             except Industry.DoesNotExist:
-                raise serializers.ValidationError({"industry": "Industry not found"})
+                raise serializers.ValidationError({"industry_id": "Industry not found"})
 
         if user_id:
             try:
