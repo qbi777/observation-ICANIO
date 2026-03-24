@@ -137,18 +137,14 @@ from pulse_app.controller.user_controller import create_user, user_detail, list_
 # ── Document ───────────────────────────────────────────────────────────────────
 
 from pulse_app.controller.document_controller import (
-    upload_educational_certificate,
-    list_educational_certificates,
-    list_educational_certificate_versions,
-    update_educational_certificate,
-    download_educational_certificate,
-    delete_educational_certificate,
+    # Client SOW
     upload_client_document,
     list_client_documents,
     list_client_document_versions,
     update_client_document,
     download_client_document,
     delete_client_document,
+    # Project SOW
     upload_project_document,
     list_project_documents,
     list_project_document_versions,
@@ -362,28 +358,19 @@ urlpatterns = [
 
 DOCUMENT_URL_PATTERNS = [
  
-    # ── Educational Certificates (any user — own docs only) ───────────────────
-    path("user-docs/<uuid:user_id>/educational-certificates",          upload_educational_certificate,              name="edu-cert-upload"),
-    path("user-docs/<uuid:user_id>/educational-certificates/list",     list_educational_certificates,               name="edu-cert-list"),
-    path("user-docs/<uuid:user_id>/educational-certificates/versions", list_educational_certificate_versions,       name="edu-cert-versions"),
-    path("edu-docs/<uuid:doc_id>/update",                              update_educational_certificate,              name="edu-cert-update"),
-    path("edu-docs/<uuid:doc_id>/download",                            download_educational_certificate,            name="edu-cert-download"),
-    path("edu-docs/<uuid:doc_id>/delete",                              delete_educational_certificate,              name="edu-cert-delete"),
+    # ── Client SOW (Admin / Sales / Finance) ──────────────────────────────────
+    path("client-docs/<uuid:client_id>/upload",    upload_client_document,         name="client-doc-upload"),
+    path("client-docs/<uuid:client_id>/list",      list_client_documents,          name="client-doc-list"),
+    path("client-docs/<uuid:client_id>/versions",  list_client_document_versions,  name="client-doc-versions"),
+    path("client-docs/<uuid:doc_id>/update",       update_client_document,         name="client-doc-update"),
+    path("client-docs/<uuid:doc_id>/download",     download_client_document,       name="client-doc-download"),
+    path("client-docs/<uuid:doc_id>/delete",       delete_client_document,         name="client-doc-delete"),
  
-    # ── Client SOW Documents (Sales/Finance/Admin) ────────────────────────────
-    path("client-docs/<uuid:client_id>/upload",                        upload_client_document,                      name="client-doc-upload"),
-    path("client-docs/<uuid:client_id>/list",                          list_client_documents,                       name="client-doc-list"),
-    path("client-docs/<uuid:client_id>/versions",                      list_client_document_versions,               name="client-doc-versions"),
-    path("client-docs/<uuid:doc_id>/update",                           update_client_document,                      name="client-doc-update"),
-    path("client-docs/<uuid:doc_id>/download",                         download_client_document,                    name="client-doc-download"),
-    path("client-docs/<uuid:doc_id>/delete",                           delete_client_document,                      name="client-doc-delete"),
- 
-    # ── Project SOW Documents (Sales/Finance/Admin) ───────────────────────────
-    path("project-docs/<uuid:project_id>/upload",                      upload_project_document,                     name="project-doc-upload"),
-    path("project-docs/<uuid:project_id>/list",                        list_project_documents,                      name="project-doc-list"),
-    path("project-docs/<uuid:project_id>/versions",                    list_project_document_versions,              name="project-doc-versions"),
-    path("project-docs/<uuid:doc_id>/update",                          update_project_document,                     name="project-doc-update"),
-    path("project-docs/<uuid:doc_id>/download",                        download_project_document,                   name="project-doc-download"),
-    path("project-docs/<uuid:doc_id>/delete",                          delete_project_document,                     name="project-doc-delete"),
+    # ── Project SOW (Admin / Sales / Finance) ─────────────────────────────────
+    path("project-docs/<uuid:project_id>/upload",   upload_project_document,        name="project-doc-upload"),
+    path("project-docs/<uuid:project_id>/list",     list_project_documents,         name="project-doc-list"),
+    path("project-docs/<uuid:project_id>/versions", list_project_document_versions, name="project-doc-versions"),
+    path("project-docs/<uuid:doc_id>/update",       update_project_document,        name="project-doc-update"),
+    path("project-docs/<uuid:doc_id>/download",     download_project_document,      name="project-doc-download"),
+    path("project-docs/<uuid:doc_id>/delete",       delete_project_document,        name="project-doc-delete"),
 ]
-urlpatterns +=DOCUMENT_URL_PATTERNS

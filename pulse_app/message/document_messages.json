@@ -3,13 +3,13 @@
     "httpStatus": 201,
     "type": "SUCCESS",
     "message": "Document uploaded successfully",
-    "description": "File uploaded to S3 and metadata saved."
+    "description": "SOW file uploaded to S3 and metadata saved."
   },
   "DOC-002": {
     "httpStatus": 200,
     "type": "SUCCESS",
     "message": "Documents fetched successfully",
-    "description": "List of documents returned."
+    "description": "List of SOW documents returned."
   },
   "DOC-003": {
     "httpStatus": 200,
@@ -27,13 +27,13 @@
     "httpStatus": 200,
     "type": "SUCCESS",
     "message": "Version history fetched successfully",
-    "description": "All versions of the document returned in order."
+    "description": "All versions of the SOW document returned in order."
   },
   "DOC-006": {
     "httpStatus": 200,
     "type": "SUCCESS",
     "message": "Download URL generated successfully",
-    "description": "Pre-signed URL generated for file download."
+    "description": "Pre-signed URL generated for SOW file download."
   },
   "DOC-NOT-FOUND": {
     "httpStatus": 404,
@@ -69,7 +69,7 @@
     "httpStatus": 400,
     "type": "ERROR",
     "message": "Invalid document category",
-    "description": "Category must be educational_certificate, project_document, or client_document."
+    "description": "Category must be project_document or client_document."
   },
   "DOC-VAL-003": {
     "httpStatus": 403,
@@ -87,6 +87,6 @@
     "httpStatus": 400,
     "type": "ERROR",
     "message": "SOW document is required",
-    "description": "A Statement of Work document must be attached to this project or client."
+    "description": "A Statement of Work document must be attached before proceeding."
   }
 }
