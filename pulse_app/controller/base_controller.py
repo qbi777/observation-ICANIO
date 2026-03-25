@@ -160,11 +160,6 @@ from pulse_app.service.seed import (
 # imports
 from .organisation_controller import organisations, org_detail
 
-from .organisation_controller import (
-    get_organisation,
-    update_organisation,
-    list_organisations,
-)
 # ── User CRUD ─────────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
 

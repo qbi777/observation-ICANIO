@@ -29,8 +29,8 @@ class PulseAppConfig(AppConfig):
             "client_messages.json",
             "organisation_messages.json",
 
-            "resource_allocation_messages.json"
-            "rr_messages.json"
+            "resource_allocation_messages.json",
+            "rr_messages.json",
 
             "asset_messages.json",
 
