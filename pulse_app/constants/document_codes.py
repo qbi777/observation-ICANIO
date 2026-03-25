@@ -21,6 +21,7 @@ class DocumentCodes:
     class Validation:
         NO_FILE_PROVIDED  = "DOC-VAL-001"
         INVALID_CATEGORY  = "DOC-VAL-002"
-        PERMISSION_DENIED = "DOC-VAL-003"
+        PERMISSION_DENIED = "DOC-VAL-003"   # Only Admin / Sales / Finance
         FILE_TOO_LARGE    = "DOC-VAL-004"
         SOW_REQUIRED      = "DOC-VAL-005"
+        INVALID_JSON      = "DOC-VAL-006"

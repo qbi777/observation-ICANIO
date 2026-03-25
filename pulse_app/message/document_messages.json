@@ -63,7 +63,7 @@
     "httpStatus": 400,
     "type": "ERROR",
     "message": "No file provided",
-    "description": "Request must include a file."
+    "description": "Request must include a file in the 'sow_file' field."
   },
   "DOC-VAL-002": {
     "httpStatus": 400,
@@ -75,18 +75,24 @@
     "httpStatus": 403,
     "type": "ERROR",
     "message": "Permission denied",
-    "description": "You do not have permission to perform this action."
+    "description": "Only Admin, Sales, and Finance roles can upload, update, delete, or download SOW documents."
   },
   "DOC-VAL-004": {
     "httpStatus": 400,
     "type": "ERROR",
     "message": "File too large",
-    "description": "Maximum allowed file size is 10 MB."
+    "description": "Maximum allowed file size is 20 MB."
   },
   "DOC-VAL-005": {
     "httpStatus": 400,
     "type": "ERROR",
     "message": "SOW document is required",
     "description": "A Statement of Work document must be attached before proceeding."
+  },
+  "DOC-VAL-006": {
+    "httpStatus": 400,
+    "type": "ERROR",
+    "message": "Invalid JSON in request field",
+    "description": "The 'request' field must contain valid JSON or be left empty."
   }
 }

@@ -1,106 +1,70 @@
 # pulse_app/utils/document_permissions.py
 """
-Role-based permission checks for SOW document endpoints.
+Document permission helpers.
 
-Permission Matrix:
-─────────────────────────────────────────────────────
-Role              │ Client SOW          │ Project SOW
-─────────────────────────────────────────────────────
-Admin             │ upload / download / │ upload / download /
-                  │ update / delete /   │ update / delete /
-                  │ view / versions     │ view / versions
-─────────────────────────────────────────────────────
-Sales             │ upload / download / │ upload / download /
-                  │ update / delete /   │ update / delete /
-                  │ view / versions     │ view / versions
-─────────────────────────────────────────────────────
-Finance           │ upload / download / │ upload / download /
-                  │ update / delete /   │ update / delete /
-                  │ view / versions     │ view / versions
-─────────────────────────────────────────────────────
-Employee          │ ✗                   │ ✗
-Intern            │ ✗                   │ ✗
-HR                │ ✗                   │ ✗
-Delivery Manager  │ ✗                   │ ✗
-─────────────────────────────────────────────────────
+Permission matrix:
+  Role              Upload  Update  Delete  Download  List  Versions
+  ──────────────────────────────────────────────────────────────────
+  Admin             ✓       ✓       ✓       ✓         ✓     ✓
+  Sales             ✓       ✓       ✓       ✓         ✓     ✓
+  Finance           ✓       ✓       ✓       ✓         ✓     ✓
+  All other roles   ✗       ✗       ✗       ✗         ✓     ✓
+
+Role names are matched case-insensitively against user.role.name.
 """
 
-ROLE_ADMIN   = "admin"
-ROLE_FINANCE = "finance"
-ROLE_SALES   = "sales"
+_WRITE_ROLES = {"admin", "sales", "finance"}
 
 
 def _role(user) -> str:
-    """Return lowercase role name."""
-    return (
-        user.role.name.strip().lower()
-        if user and user.role and user.role.name
-        else ""
-    )
+    """Return lowercase role name for user, or '' if not set."""
+    try:
+        return (user.role.name or "").strip().lower()
+    except AttributeError:
+        return ""
 
 
-# ── Role checks ───────────────────────────────────────────────────────────────
-
-def is_admin(user) -> bool:
-    return _role(user) == ROLE_ADMIN
+def _is_write_role(user) -> bool:
+    return _role(user) in _WRITE_ROLES
 
 
-def is_sales_or_finance(user) -> bool:
-    return _role(user) in (ROLE_SALES, ROLE_FINANCE)
-
-
-def has_sow_access(user) -> bool:
-    """Admin, Sales, Finance have full SOW access."""
-    return is_admin(user) or is_sales_or_finance(user)
-
-
-# ── Client SOW permissions ────────────────────────────────────────────────────
+# ── Client SOW ────────────────────────────────────────────────────────────────
 
 def can_upload_client_sow(user) -> bool:
-    return has_sow_access(user)
-
+    return _is_write_role(user)
 
 def can_view_client_sow(user) -> bool:
-    return has_sow_access(user)
-
-
-def can_download_client_sow(user) -> bool:
-    return has_sow_access(user)
-
+    return True  # all authenticated users
 
 def can_update_client_sow(user) -> bool:
-    return has_sow_access(user)
-
+    return _is_write_role(user)
 
 def can_delete_client_sow(user) -> bool:
-    return has_sow_access(user)
+    return _is_write_role(user)
 
+def can_download_client_sow(user) -> bool:
+    return _is_write_role(user)
 
 def can_view_client_sow_versions(user) -> bool:
-    return has_sow_access(user)
+    return True  # all authenticated users
 
 
-# ── Project SOW permissions ───────────────────────────────────────────────────
+# ── Project SOW ───────────────────────────────────────────────────────────────
 
 def can_upload_project_sow(user) -> bool:
-    return has_sow_access(user)
-
+    return _is_write_role(user)
 
 def can_view_project_sow(user) -> bool:
-    return has_sow_access(user)
-
-
-def can_download_project_sow(user) -> bool:
-    return has_sow_access(user)
-
+    return True  # all authenticated users
 
 def can_update_project_sow(user) -> bool:
-    return has_sow_access(user)
-
+    return _is_write_role(user)
 
 def can_delete_project_sow(user) -> bool:
-    return has_sow_access(user)
+    return _is_write_role(user)
 
+def can_download_project_sow(user) -> bool:
+    return _is_write_role(user)
 
 def can_view_project_sow_versions(user) -> bool:
-    return has_sow_access(user)
+    return True  # all authenticated users
