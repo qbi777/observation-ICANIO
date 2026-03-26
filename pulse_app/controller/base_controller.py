@@ -199,10 +199,9 @@ urlpatterns = [
     path("org/<uuid:org_id>/tech-leads/dropdown",               tech_lead,              name="tech-lead-dropdown"),
     path("org/<uuid:org_id>/devops-members/dropdown",           devops_dropdown,        name="devops-dropdown"),
     
-    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type", create_billing_type),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
-    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/dropdown", get_billing_type_dropdown),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type", create_billing_type,        name="billing-type-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail,        name="billing-type-detail"),
+    path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/dropdown", get_billing_type_dropdown,  name="billing-type-dropdown"),
 
 
 
