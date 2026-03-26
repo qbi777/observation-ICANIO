@@ -138,6 +138,21 @@ from .organisation_controller import organisations, org_detail
 # ── User CRUD ─────────────────────────────────────────────────────────────────
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
 
+# ── Document ───────────────────────────────────────────────────────────────────
+from pulse_app.controller.document_controller import (
+    upload_client_document,
+    list_client_documents,
+    list_client_document_versions,
+    update_client_document,
+    download_client_document,
+    delete_client_document,
+    upload_project_document,
+    list_project_documents,
+    list_project_document_versions,
+    update_project_document,
+    download_project_document,
+    delete_project_document,
+)
 # ── Resource Requests ─────────────────────────────────────────────────────────
 from pulse_app.controller.resource_request_controller import (
     list_employees,
@@ -352,6 +367,25 @@ urlpatterns = [
     path("admin/master-data",          clear_master_data,          name="admin-master-data"),
     path("admin/review-data",          clear_review_data,          name="admin-review-data"),
     path("admin/devops-audit-items",   migrate_devops_audit_items, name="admin-devops-audit-items"),
+]
+
+DOCUMENT_URL_PATTERNS = [
+ 
+    # ── Client SOW (Admin / Sales / Finance) ──────────────────────────────────
+    path("client-docs/<uuid:client_id>/upload",    upload_client_document,         name="client-doc-upload"),
+    path("client-docs/<uuid:client_id>/list",      list_client_documents,          name="client-doc-list"),
+    path("client-docs/<uuid:client_id>/versions",  list_client_document_versions,  name="client-doc-versions"),
+    path("client-docs/<uuid:doc_id>/update",       update_client_document,         name="client-doc-update"),
+    path("client-docs/<uuid:doc_id>/download",     download_client_document,       name="client-doc-download"),
+    path("client-docs/<uuid:doc_id>/delete",       delete_client_document,         name="client-doc-delete"),
+ 
+    # ── Project SOW (Admin / Sales / Finance) ─────────────────────────────────
+    path("project-docs/<uuid:project_id>/upload",   upload_project_document,        name="project-doc-upload"),
+    path("project-docs/<uuid:project_id>/list",     list_project_documents,         name="project-doc-list"),
+    path("project-docs/<uuid:project_id>/versions", list_project_document_versions, name="project-doc-versions"),
+    path("project-docs/<uuid:doc_id>/update",       update_project_document,        name="project-doc-update"),
+    path("project-docs/<uuid:doc_id>/download",     download_project_document,      name="project-doc-download"),
+    path("project-docs/<uuid:doc_id>/delete",       delete_project_document,        name="project-doc-delete"),
 
 
     # ── Resource Requests ─────────────────────────────────────────────────────
@@ -374,3 +408,4 @@ urlpatterns = [
     path("org/<uuid:org_id>/resource-requests/<uuid:request_id>",
          cancel_resource_request, name="rr-cancel"),
 ]
+urlpatterns += DOCUMENT_URL_PATTERNS
