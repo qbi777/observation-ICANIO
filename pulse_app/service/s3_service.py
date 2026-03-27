@@ -1,5 +1,6 @@
-# pulse_app/service/s3_service.py
 """
+pulse_app/service/s3_service.py
+
 S3 operations for SOW documents with full version history.
 
 S3 Folder Structure:
@@ -24,6 +25,7 @@ from django.db import transaction
 from pulse_app.model.document import Document
 from pulse_app.utils.exception_handler import AppException
 from pulse_app.constants.document_codes import DocumentCodes
+from pulse_app.serializers.document_serializer import serialize_document_dict
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +85,7 @@ def _delete_from_s3(s3_key: str):
 
 def _build_s3_key(category: str, context_id, filename: str) -> str:
     """
-    Build S3 object key based on category.
+    Build the S3 object key for a given category and context.
 
     client_document  → Document/Client/{client_id}/{uuid}_{filename}
     project_document → SOW/project/{project_id}/{uuid}_{filename}
@@ -95,9 +97,7 @@ def _build_s3_key(category: str, context_id, filename: str) -> str:
         Document.CATEGORY_CLIENT:  f"Document/Client/{context_id}/{unique_id}_{safe_name}",
         Document.CATEGORY_PROJECT: f"SOW/project/{context_id}/{unique_id}_{safe_name}",
     }
-
     _raise_if(category not in key_map, DocumentCodes.Validation.INVALID_CATEGORY)
-
     return key_map[category]
 
 
@@ -115,12 +115,12 @@ def generate_presigned_url(s3_key: str, expiry: int = 3600) -> str:
 
 
 def _context_id_from_doc(doc: Document):
-    """Extract the context UUID (client/project) from a Document."""
+    """Extract the context UUID (client or project) from a Document."""
     return doc.client_id or doc.project_id or uuid.uuid4()
 
 
 def _build_context_filter(doc: Document) -> dict:
-    """Build a filter dict scoped to the document's owner context."""
+    """Build a queryset filter dict scoped to the document's owner context."""
     base = {
         "category":   doc.category,
         "org_id":     doc.org_id,
@@ -131,31 +131,15 @@ def _build_context_filter(doc: Document) -> dict:
     return {**base, context_key: context_value}
 
 
-def _serialize_doc(doc: Document, url: str) -> dict:
-    """Serialize a Document instance to a response dict."""
-    return {
-        "id":           str(doc.id),
-        "file_name":    doc.file_name,
-        "url":          url,
-        "s3_key":       doc.s3_key,
-        "file_size":    doc.file_size,
-        "content_type": doc.content_type,
-        "category":     doc.category,
-        "version":      doc.version,
-        "is_latest":    doc.is_latest,
-        "change_note":  doc.change_note,
-        "uploaded_by":  str(doc.uploaded_by_id) if doc.uploaded_by_id else None,
-        "created_at":   doc.created_at.isoformat(),
-        "updated_at":   doc.updated_at.isoformat(),
-    }
-
-
 def _refresh_and_serialize(doc: Document) -> dict:
-    """Refresh pre-signed URL, save, and serialize."""
+    """
+    Generate a fresh pre-signed URL, persist it, and return a serialized dict.
+    Uses serialize_document_dict from document_serializers — no inline dict building.
+    """
     fresh_url  = generate_presigned_url(doc.s3_key)
     doc.s3_url = fresh_url
     doc.save(update_fields=["s3_url"])
-    return _serialize_doc(doc, fresh_url)
+    return serialize_document_dict(doc, fresh_url)
 
 
 # ── Main Service ──────────────────────────────────────────────────────────────
@@ -179,7 +163,8 @@ class S3DocumentService:
     ) -> Document:
         """
         Upload a new SOW document.
-        Auto-increments version if a latest version already exists.
+        Auto-increments version if a latest version already exists for the same context.
+        Returns the created Document instance — serialization is done in the controller.
         """
         s3_key = _build_s3_key(category, context_id, filename)
         _upload_to_s3(s3_key, file_obj, content_type)
@@ -229,8 +214,9 @@ class S3DocumentService:
         change_note: str = None,
     ) -> Document:
         """
-        Upload a new version of an existing SOW document.
-        Old version kept in DB with is_latest=False for full audit trail.
+        Upload a new version of an existing document.
+        Previous version kept in DB with is_latest=False for audit trail.
+        Returns the new Document instance — serialization is done in the controller.
         """
         old_doc    = _get_document_or_raise(document_id)
         context_id = _context_id_from_doc(old_doc)
@@ -270,7 +256,8 @@ class S3DocumentService:
     def delete_document(document_id, deleted_by) -> str:
         """
         Soft-delete the DB record and hard-delete from S3.
-        Promotes previous version to is_latest=True when latest is deleted.
+        Promotes the previous version to is_latest=True when the latest is deleted.
+        Returns the deleted document ID string.
         """
         doc = _get_document_or_raise(document_id)
         _delete_from_s3(doc.s3_key)
@@ -282,16 +269,17 @@ class S3DocumentService:
             doc.updated_by = deleted_by
             doc.save(update_fields=["is_deleted", "is_latest", "updated_by", "updated_at"])
 
-            prev = (
-                Document.objects
-                .filter(**_build_context_filter(doc))
-                .order_by("-version")
-                .first()
-            )
-
-            was_latest and prev and prev.__setattr__("is_latest", True) or None
-            was_latest and prev and prev.save(update_fields=["is_latest"])
-            was_latest and logger.info("Promoted version %s as latest", getattr(prev, "version", "none"))
+            if was_latest:
+                prev = (
+                    Document.objects
+                    .filter(**_build_context_filter(doc))
+                    .order_by("-version")
+                    .first()
+                )
+                if prev:
+                    prev.is_latest = True
+                    prev.save(update_fields=["is_latest"])
+                    logger.info("Promoted version %s as latest after delete", prev.version)
 
         logger.info("Document soft-deleted id=%s", document_id)
         return str(doc.id)
@@ -300,7 +288,11 @@ class S3DocumentService:
 
     @staticmethod
     def list_documents(category: str, org_id, context_id_field: str, context_id) -> list:
-        """List only the latest version of SOW documents for a given context."""
+        """
+        List the latest version of each SOW document for a given context.
+        Returns list of plain dicts from serialize_document_dict.
+        Controller enriches with can_manage via enrich_doc_dict().
+        """
         docs = Document.objects.filter(
             category=category,
             org_id=org_id,
@@ -315,7 +307,11 @@ class S3DocumentService:
 
     @staticmethod
     def list_versions(category: str, org_id, context_id_field: str, context_id) -> list:
-        """List ALL versions of SOW documents for a context (full audit trail)."""
+        """
+        List ALL versions of SOW documents for a context (full audit trail).
+        Returns list of plain dicts from serialize_document_dict.
+        Controller enriches with can_manage via enrich_doc_dict().
+        """
         docs = Document.objects.filter(
             category=category,
             org_id=org_id,
@@ -329,7 +325,10 @@ class S3DocumentService:
 
     @staticmethod
     def get_download_url(document_id) -> dict:
-        """Generate a fresh pre-signed download URL for a SOW document."""
+        """
+        Generate a fresh pre-signed download URL.
+        Returns a plain dict — controller passes through DocumentDownloadResponseSerializer.
+        """
         doc       = _get_document_or_raise(document_id)
         fresh_url = generate_presigned_url(doc.s3_key)
 
@@ -337,9 +336,9 @@ class S3DocumentService:
         doc.save(update_fields=["s3_url"])
 
         return {
-            "id":         str(doc.id),
-            "file_name":  doc.file_name,
-            "url":        fresh_url,
-            "version":    doc.version,
-            "expires_in": "3600 seconds",
+            "id":           str(doc.id),
+            "file_name":    doc.file_name,
+            "download_url": fresh_url,          # already named download_url — no rename needed
+            "version":      doc.version,
+            "expires_in":   "3600 seconds",
         }

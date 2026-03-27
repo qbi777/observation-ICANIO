@@ -1,41 +1,35 @@
-# pulse_app/controller/document_controller.py
 """
-SOW Document endpoints — Client & Project
+pulse_app/controller/document_controller.py
 
-Document type is always SOW. All endpoints work identically for both
-client and project documents. The frontend uses these endpoints for:
+SOW Document endpoints — Client & Project.
 
-  VIEW PAGE  → list_*_documents     (shows docs with download_url)
-             → download_*_document  (called when Download button clicked)
+All inline dict-building removed — uses document_serializers exclusively:
+  - DocumentUploadSerializer / DocumentUpdateSerializer  → validate request fields
+  - DocumentResponseSerializer                           → serialize upload/update responses
+  - DocumentDownloadResponseSerializer                   → serialize download response
+  - enrich_doc_dict()                                    → stamp can_manage on list results
 
-  EDIT PAGE  → upload_*_document    (upload new SOW — single or multiple)
-             → update_*_document    (replace existing doc with new version)
-             → delete_*_document    (remove a doc)
+ENDPOINTS
+─────────
+CLIENT SOW:
+  POST   /clients/<client_id>/documents/upload          → upload_client_document
+  GET    /clients/<client_id>/documents                 → list_client_documents
+  GET    /clients/<client_id>/documents/versions        → list_client_document_versions
+
+PROJECT SOW:
+  POST   /projects/<project_id>/documents/upload        → upload_project_document
+  GET    /projects/<project_id>/documents               → list_project_documents
+  GET    /projects/<project_id>/documents/versions      → list_project_document_versions
+
+SHARED (doc_id is globally unique — no client/project split needed):
+  PUT    /documents/<doc_id>/update                     → update_document
+  GET    /documents/<doc_id>/download                   → download_document
+  DELETE /documents/<doc_id>/delete                     → delete_document
 
 PERMISSIONS:
   Admin, Sales, Finance  → upload, update, delete, download, view
   All other roles        → view + download only
-
-CLIENT SOW ENDPOINTS:
-  POST   /clients/<client_id>/documents/upload          → upload (single or multiple)
-  GET    /clients/<client_id>/documents                 → list latest docs
-  GET    /clients/<client_id>/documents/versions        → full version history
-  PUT    /documents/<doc_id>/update                     → update (new version)
-  GET    /documents/<doc_id>/download                   → get pre-signed download URL
-  DELETE /documents/<doc_id>/delete                     → soft-delete
-
-PROJECT SOW ENDPOINTS:
-  POST   /projects/<project_id>/documents/upload        → upload (single or multiple)
-  GET    /projects/<project_id>/documents               → list latest docs
-  GET    /projects/<project_id>/documents/versions      → full version history
-  PUT    /documents/<doc_id>/update                     → update (new version)
-  GET    /documents/<doc_id>/download                   → get pre-signed download URL
-  DELETE /documents/<doc_id>/delete                     → soft-delete
-
-NOTE: update and download and delete share the same URL pattern since
-      doc_id is globally unique — no need to split by client/project.
 """
-
 import logging
 
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
@@ -44,15 +38,22 @@ from rest_framework.permissions import IsAuthenticated
 
 from pulse_app.constants.document_codes import DocumentCodes
 from pulse_app.model.document import Document
-from pulse_app.model.project import Project
 from pulse_app.model.client import Client
+from pulse_app.model.project import Project
+from pulse_app.serializers.document_serializer import (
+    DocumentUploadSerializer,
+    DocumentUpdateSerializer,
+    DocumentResponseSerializer,
+    DocumentDownloadResponseSerializer,
+    enrich_doc_dict,
+)
 from pulse_app.service.s3_service import S3DocumentService
-from pulse_app.utils.exception_handler import AppException, success_response
+from pulse_app.utils.exception_handler import AppException, success_response, validation_error_response
 
 logger = logging.getLogger(__name__)
 
-MAX_FILE_SIZE  = 20 * 1024 * 1024   # 20 MB
-_WRITE_ROLES   = {"admin", "sales", "finance"}
+MAX_FILE_SIZE = 20 * 1024 * 1024    # 20 MB
+_WRITE_ROLES  = {"admin", "sales", "finance"}
 
 
 # ── Permission helpers ────────────────────────────────────────────────────────
@@ -65,94 +66,71 @@ def _role_name(user) -> str:
 
 
 def _can_write(user) -> bool:
-    """Admin / Sales / Finance can upload, update, delete."""
     return _role_name(user) in _WRITE_ROLES
 
 
-def _can_read(user) -> bool:
-    """All authenticated users can view and download."""
-    return True
+def _require_write(user):
+    if not _can_write(user):
+        raise AppException(DocumentCodes.Validation.PERMISSION_DENIED)
 
 
-# ── Private helpers ───────────────────────────────────────────────────────────
+# ── Context helpers ───────────────────────────────────────────────────────────
 
 def _raise_if(condition: bool, code: str):
     if condition:
         raise AppException(code)
 
 
-def _permission_denied():
-    raise AppException(DocumentCodes.Validation.PERMISSION_DENIED)
-
-
-def _validate_file(file_obj):
-    """Validate a single uploaded file object."""
-    _raise_if(not file_obj, DocumentCodes.Validation.NO_FILE_PROVIDED)
-    _raise_if(file_obj.size > MAX_FILE_SIZE, DocumentCodes.Validation.FILE_TOO_LARGE)
-    return file_obj
+def _get_client_and_org(client_id) -> tuple:
+    client = Client.objects.filter(id=client_id, is_deleted=False).first()
+    _raise_if(not client or not client.organization_id, DocumentCodes.NotFound.DOCUMENT_NOT_FOUND)
+    return client, str(client.organization_id)
 
 
 def _get_project_and_org(project_id) -> tuple:
     project = Project.objects.filter(id=project_id, is_deleted=False).first()
-    _raise_if(
-        not project or not project.organization_id,
-        DocumentCodes.NotFound.DOCUMENT_NOT_FOUND,
-    )
+    _raise_if(not project or not project.organization_id, DocumentCodes.NotFound.DOCUMENT_NOT_FOUND)
     return project, str(project.organization_id)
 
 
-def _get_client_and_org(client_id) -> tuple:
-    client = Client.objects.filter(id=client_id, is_deleted=False).first()
-    _raise_if(
-        not client or not client.organization_id,
-        DocumentCodes.NotFound.DOCUMENT_NOT_FOUND,
-    )
-    return client, str(client.organization_id)
+# ── File validation ───────────────────────────────────────────────────────────
+
+def _validate_file(file_obj):
+    _raise_if(not file_obj,                    DocumentCodes.Validation.NO_FILE_PROVIDED)
+    _raise_if(file_obj.size > MAX_FILE_SIZE,   DocumentCodes.Validation.FILE_TOO_LARGE)
 
 
-def _doc_to_dict(doc: Document, can_manage: bool) -> dict:
+# ── Upload helper (shared by client + project) ────────────────────────────────
+
+def _upload_files(files, change_note, category, org_id, context_id, uploaded_by, client=None, project=None) -> list:
     """
-    Serialize a Document to a response dict.
-    can_manage=True  → frontend shows Edit / Delete buttons
-    can_manage=False → frontend shows Download button only
+    Upload each file in the list, serialize via DocumentResponseSerializer.
+    Returns list of serialized dicts with can_manage=True.
     """
-    return {
-        "id":           str(doc.id),
-        "doc_type":     "SOW",                      # always SOW
-        "file_name":    doc.file_name,
-        "download_url": doc.s3_url,                 # pre-signed URL — use for Download button
-        "file_size":    doc.file_size,
-        "content_type": doc.content_type,
-        "version":      doc.version,
-        "is_latest":    doc.is_latest,
-        "change_note":  doc.change_note,
-        "uploaded_by":  str(doc.uploaded_by_id) if doc.uploaded_by_id else None,
-        "can_manage":   can_manage,                 # True → show Edit/Delete; False → Download only
-        "created_at":   doc.created_at.isoformat(),
-        "updated_at":   doc.updated_at.isoformat(),
-    }
-
-
-def _serialize_doc_list(docs_raw: list, can_manage: bool) -> list:
-    """Add can_manage and doc_type to each doc dict returned by S3DocumentService."""
-    result = []
-    for doc in docs_raw:
-        doc["doc_type"]   = "SOW"
-        doc["can_manage"] = can_manage
-        # rename url → download_url so frontend has a consistent key
-        if "url" in doc and "download_url" not in doc:
-            doc["download_url"] = doc.pop("url")
-        result.append(doc)
-    return result
+    results = []
+    for file_obj in files:
+        _validate_file(file_obj)
+        doc = S3DocumentService.upload_document(
+            file_obj=file_obj,
+            filename=file_obj.name,
+            content_type=file_obj.content_type or "application/octet-stream",
+            category=category,
+            org_id=org_id,
+            context_id=context_id,
+            uploaded_by=uploaded_by,
+            client=client,
+            project=project,
+            change_note=change_note,
+        )
+        results.append(
+            DocumentResponseSerializer(doc, context={"can_manage": True}).data
+        )
+    return results
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CLIENT SOW — UPLOAD
 # POST /api/v1/clients/<client_id>/documents/upload
-# Content-Type: multipart/form-data
-# Form fields:
-#   file        — File  (required, repeat key for multiple files)
-#   change_note — Text  (optional)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
@@ -160,14 +138,15 @@ def _serialize_doc_list(docs_raw: list, can_manage: bool) -> list:
     tags=["Documents - Client SOW"],
     description=(
         "Upload one or more SOW documents for a client.\n\n"
-        "**Body:** `multipart/form-data`\n"
-        "- `file` — File *(repeat this key for multiple files)*\n"
-        "- `change_note` — Text *(optional, applied to all uploaded files)*\n\n"
+        "**Content-Type:** `multipart/form-data`\n\n"
+        "**Form fields:**\n"
+        "- `file` *(required, repeatable)* — PDF / DOC / DOCX, max 20 MB each\n"
+        "- `change_note` *(optional)* — applied to all files in this batch\n\n"
         "**Permissions:** Admin / Sales / Finance only.\n\n"
-        "Each uploaded file is stored as `SOW/client/<client_id>/<uuid>_<filename>` in S3. "
-        "If a latest version already exists for the same client, the version counter auto-increments.\n\n"
-        "**Response:** `documents[]` — list of uploaded doc objects, each with `download_url` and `can_manage`."
+        "S3 path: `Document/Client/<client_id>/<uuid>_<filename>`\n\n"
+        "**Response:** `documents[]` with `download_url` and `can_manage`."
     ),
+    request=DocumentUploadSerializer,
     parameters=[
         OpenApiParameter("client_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
     ],
@@ -175,34 +154,30 @@ def _serialize_doc_list(docs_raw: list, can_manage: bool) -> list:
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def upload_client_document(request, client_id):
-    if not _can_write(request.user):
-        _permission_denied()
+    _require_write(request.user)
 
-    client, org_id = _get_client_and_org(client_id)
-    files          = request.FILES.getlist("file")
-    change_note    = request.POST.get("change_note") or None
+    serializer = DocumentUploadSerializer(data=request.POST)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
 
+    files = request.FILES.getlist("file")
     _raise_if(not files, DocumentCodes.Validation.NO_FILE_PROVIDED)
 
-    logger.info("upload_client_document client=%s org=%s by=%s count=%d",
-                client_id, org_id, request.user.id, len(files))
+    client, org_id = _get_client_and_org(client_id)
+    change_note    = serializer.validated_data.get("change_note")
 
-    uploaded = []
-    for file_obj in files:
-        _validate_file(file_obj)
-        doc = S3DocumentService.upload_document(
-            file_obj=file_obj,
-            filename=file_obj.name,
-            content_type=file_obj.content_type or "application/octet-stream",
-            category=Document.CATEGORY_CLIENT,
-            org_id=org_id,
-            context_id=str(client_id),
-            uploaded_by=request.user,
-            client=client,
-            change_note=change_note,
-        )
-        uploaded.append(_doc_to_dict(doc, can_manage=True))
+    logger.info("upload_client_document client=%s by=%s count=%d",
+                client_id, request.user.id, len(files))
 
+    uploaded = _upload_files(
+        files=files,
+        change_note=change_note,
+        category=Document.CATEGORY_CLIENT,
+        org_id=org_id,
+        context_id=str(client_id),
+        uploaded_by=request.user,
+        client=client,
+    )
     return success_response(
         DocumentCodes.Success.DOCUMENT_UPLOADED_SUCCESSFULLY,
         data={"documents": uploaded},
@@ -210,21 +185,18 @@ def upload_client_document(request, client_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# CLIENT SOW — LIST (VIEW PAGE)
+# CLIENT SOW — LIST
 # GET /api/v1/clients/<client_id>/documents
-# Returns latest version of each SOW doc — used to populate the View page
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="List Client SOW Documents",
     tags=["Documents - Client SOW"],
     description=(
-        "Fetch the latest SOW documents for a client. "
-        "Used to populate the **View page** document section.\n\n"
+        "Fetch the **latest version** of each SOW document for a client.\n\n"
         "Each document includes:\n"
-        "- `download_url` — pre-signed S3 URL; pass directly to the **Download button**\n"
-        "- `can_manage` — `true` for Admin/Sales/Finance → show Edit/Delete buttons; "
-        "`false` for other roles → show Download button only\n"
+        "- `download_url` — pre-signed S3 URL (1 hr expiry)\n"
+        "- `can_manage` — `true` for Admin/Sales/Finance\n"
         "- `doc_type` — always `SOW`\n\n"
         "**Permissions:** All authenticated users."
     ),
@@ -237,17 +209,19 @@ def upload_client_document(request, client_id):
 def list_client_documents(request, client_id):
     client, org_id = _get_client_and_org(client_id)
 
-    logger.info("list_client_documents client=%s org=%s by=%s", client_id, org_id, request.user.id)
+    logger.info("list_client_documents client=%s by=%s", client_id, request.user.id)
 
-    raw = S3DocumentService.list_documents(
+    raw  = S3DocumentService.list_documents(
         category=Document.CATEGORY_CLIENT,
         org_id=org_id,
         context_id_field="client_id",
         context_id=client_id,
     )
+    docs = [enrich_doc_dict(d, can_manage=_can_write(request.user)) for d in raw]
+
     return success_response(
         DocumentCodes.Success.DOCUMENT_LISTED_SUCCESSFULLY,
-        data={"documents": _serialize_doc_list(raw, can_manage=_can_write(request.user))},
+        data={"total": len(docs), "documents": docs},
     )
 
 
@@ -260,9 +234,9 @@ def list_client_documents(request, client_id):
     summary="Client SOW Version History",
     tags=["Documents - Client SOW"],
     description=(
-        "Fetch all versions of SOW documents for a client (full audit trail).\n\n"
+        "Fetch **all versions** of SOW documents for a client.\n\n"
         "Older versions have `is_latest: false`. "
-        "Each version still has a `download_url` so historical versions can be downloaded.\n\n"
+        "Every version includes a `download_url`.\n\n"
         "**Permissions:** All authenticated users."
     ),
     parameters=[
@@ -274,27 +248,25 @@ def list_client_documents(request, client_id):
 def list_client_document_versions(request, client_id):
     client, org_id = _get_client_and_org(client_id)
 
-    logger.info("list_client_document_versions client=%s org=%s", client_id, org_id)
+    logger.info("list_client_document_versions client=%s by=%s", client_id, request.user.id)
 
-    raw = S3DocumentService.list_versions(
+    raw  = S3DocumentService.list_versions(
         category=Document.CATEGORY_CLIENT,
         org_id=org_id,
         context_id_field="client_id",
         context_id=client_id,
     )
+    docs = [enrich_doc_dict(d, can_manage=_can_write(request.user)) for d in raw]
+
     return success_response(
         DocumentCodes.Success.DOCUMENT_VERSION_LISTED,
-        data={"documents": _serialize_doc_list(raw, can_manage=_can_write(request.user))},
+        data={"total": len(docs), "documents": docs},
     )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # PROJECT SOW — UPLOAD
 # POST /api/v1/projects/<project_id>/documents/upload
-# Content-Type: multipart/form-data
-# Form fields:
-#   file        — File  (required, repeat key for multiple files)
-#   change_note — Text  (optional)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
@@ -302,13 +274,14 @@ def list_client_document_versions(request, client_id):
     tags=["Documents - Project SOW"],
     description=(
         "Upload one or more SOW documents for a project.\n\n"
-        "**Body:** `multipart/form-data`\n"
-        "- `file` — File *(repeat this key for multiple files)*\n"
-        "- `change_note` — Text *(optional)*\n\n"
+        "**Content-Type:** `multipart/form-data`\n\n"
+        "**Form fields:**\n"
+        "- `file` *(required, repeatable)*\n"
+        "- `change_note` *(optional)*\n\n"
         "**Permissions:** Admin / Sales / Finance only.\n\n"
-        "S3 path: `SOW/project/<project_id>/<uuid>_<filename>`\n\n"
-        "**Response:** `documents[]` with `download_url` and `can_manage`."
+        "S3 path: `SOW/project/<project_id>/<uuid>_<filename>`"
     ),
+    request=DocumentUploadSerializer,
     parameters=[
         OpenApiParameter("project_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
     ],
@@ -316,34 +289,30 @@ def list_client_document_versions(request, client_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def upload_project_document(request, project_id):
-    if not _can_write(request.user):
-        _permission_denied()
+    _require_write(request.user)
 
-    project, org_id = _get_project_and_org(project_id)
-    files           = request.FILES.getlist("file")
-    change_note     = request.POST.get("change_note") or None
+    serializer = DocumentUploadSerializer(data=request.POST)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
 
+    files = request.FILES.getlist("file")
     _raise_if(not files, DocumentCodes.Validation.NO_FILE_PROVIDED)
 
-    logger.info("upload_project_document project=%s org=%s by=%s count=%d",
-                project_id, org_id, request.user.id, len(files))
+    project, org_id = _get_project_and_org(project_id)
+    change_note     = serializer.validated_data.get("change_note")
 
-    uploaded = []
-    for file_obj in files:
-        _validate_file(file_obj)
-        doc = S3DocumentService.upload_document(
-            file_obj=file_obj,
-            filename=file_obj.name,
-            content_type=file_obj.content_type or "application/octet-stream",
-            category=Document.CATEGORY_PROJECT,
-            org_id=org_id,
-            context_id=str(project_id),
-            uploaded_by=request.user,
-            project=project,
-            change_note=change_note,
-        )
-        uploaded.append(_doc_to_dict(doc, can_manage=True))
+    logger.info("upload_project_document project=%s by=%s count=%d",
+                project_id, request.user.id, len(files))
 
+    uploaded = _upload_files(
+        files=files,
+        change_note=change_note,
+        category=Document.CATEGORY_PROJECT,
+        org_id=org_id,
+        context_id=str(project_id),
+        uploaded_by=request.user,
+        project=project,
+    )
     return success_response(
         DocumentCodes.Success.DOCUMENT_UPLOADED_SUCCESSFULLY,
         data={"documents": uploaded},
@@ -351,7 +320,7 @@ def upload_project_document(request, project_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# PROJECT SOW — LIST (VIEW PAGE)
+# PROJECT SOW — LIST
 # GET /api/v1/projects/<project_id>/documents
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -359,9 +328,8 @@ def upload_project_document(request, project_id):
     summary="List Project SOW Documents",
     tags=["Documents - Project SOW"],
     description=(
-        "Fetch the latest SOW documents for a project. "
-        "Used to populate the **View page** document section.\n\n"
-        "Each document includes `download_url`, `can_manage`, and `doc_type: SOW`.\n\n"
+        "Fetch the **latest version** of each SOW document for a project.\n\n"
+        "Includes `download_url`, `can_manage`, `doc_type: SOW`.\n\n"
         "**Permissions:** All authenticated users."
     ),
     parameters=[
@@ -373,17 +341,19 @@ def upload_project_document(request, project_id):
 def list_project_documents(request, project_id):
     project, org_id = _get_project_and_org(project_id)
 
-    logger.info("list_project_documents project=%s org=%s by=%s", project_id, org_id, request.user.id)
+    logger.info("list_project_documents project=%s by=%s", project_id, request.user.id)
 
-    raw = S3DocumentService.list_documents(
+    raw  = S3DocumentService.list_documents(
         category=Document.CATEGORY_PROJECT,
         org_id=org_id,
         context_id_field="project_id",
         context_id=project_id,
     )
+    docs = [enrich_doc_dict(d, can_manage=_can_write(request.user)) for d in raw]
+
     return success_response(
         DocumentCodes.Success.DOCUMENT_LISTED_SUCCESSFULLY,
-        data={"documents": _serialize_doc_list(raw, can_manage=_can_write(request.user))},
+        data={"total": len(docs), "documents": docs},
     )
 
 
@@ -396,8 +366,8 @@ def list_project_documents(request, project_id):
     summary="Project SOW Version History",
     tags=["Documents - Project SOW"],
     description=(
-        "Fetch all versions of SOW documents for a project.\n\n"
-        "Each version has a `download_url` so any version can be downloaded.\n\n"
+        "Fetch **all versions** of SOW documents for a project.\n\n"
+        "Every version includes a `download_url`.\n\n"
         "**Permissions:** All authenticated users."
     ),
     parameters=[
@@ -409,46 +379,41 @@ def list_project_documents(request, project_id):
 def list_project_document_versions(request, project_id):
     project, org_id = _get_project_and_org(project_id)
 
-    logger.info("list_project_document_versions project=%s org=%s", project_id, org_id)
+    logger.info("list_project_document_versions project=%s by=%s", project_id, request.user.id)
 
-    raw = S3DocumentService.list_versions(
+    raw  = S3DocumentService.list_versions(
         category=Document.CATEGORY_PROJECT,
         org_id=org_id,
         context_id_field="project_id",
         context_id=project_id,
     )
+    docs = [enrich_doc_dict(d, can_manage=_can_write(request.user)) for d in raw]
+
     return success_response(
         DocumentCodes.Success.DOCUMENT_VERSION_LISTED,
-        data={"documents": _serialize_doc_list(raw, can_manage=_can_write(request.user))},
+        data={"total": len(docs), "documents": docs},
     )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SHARED — UPDATE (EDIT PAGE)
+# SHARED — UPDATE (new version)
 # PUT /api/v1/documents/<doc_id>/update
-# Content-Type: multipart/form-data
-# Form fields:
-#   file        — File  (required — the new version of the document)
-#   change_note — Text  (optional — describe what changed)
-#
-# Works for BOTH client and project documents.
-# Previous version is preserved in DB with is_latest=False for audit trail.
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Update SOW Document (New Version)",
     tags=["Documents - Shared"],
     description=(
-        "Replace an existing SOW document with a new version. Works for **both** "
-        "client and project documents.\n\n"
-        "**Body:** `multipart/form-data`\n"
-        "- `file` — File *(required — the new file)*\n"
-        "- `change_note` — Text *(optional — describe what changed, e.g. 'Revised pricing')*\n\n"
-        "The previous version is **preserved** in the database with `is_latest: false` "
-        "so the full audit trail is maintained. Version number auto-increments.\n\n"
-        "**Permissions:** Admin / Sales / Finance only.\n\n"
-        "**Response:** Updated document object with new `version`, `download_url`, and `can_manage`."
+        "Replace an existing SOW document with a new version. "
+        "Works for **both** client and project documents.\n\n"
+        "**Content-Type:** `multipart/form-data`\n\n"
+        "**Form fields:**\n"
+        "- `file` *(required)*\n"
+        "- `change_note` *(optional)*\n\n"
+        "Previous version is preserved with `is_latest: false`.\n\n"
+        "**Permissions:** Admin / Sales / Finance only."
     ),
+    request=DocumentUpdateSerializer,
     parameters=[
         OpenApiParameter("doc_id", OpenApiTypes.UUID, location=OpenApiParameter.PATH),
     ],
@@ -456,12 +421,16 @@ def list_project_document_versions(request, project_id):
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def update_document(request, doc_id):
-    if not _can_write(request.user):
-        _permission_denied()
+    _require_write(request.user)
 
-    file_obj    = request.FILES.get("file")
+    serializer = DocumentUpdateSerializer(data=request.POST)
+    if not serializer.is_valid():
+        return validation_error_response(serializer.errors)
+
+    file_obj = request.FILES.get("file")
     _validate_file(file_obj)
-    change_note = request.POST.get("change_note") or None
+
+    change_note = serializer.validated_data.get("change_note")
 
     logger.info("update_document doc=%s by=%s", doc_id, request.user.id)
 
@@ -475,30 +444,23 @@ def update_document(request, doc_id):
     )
     return success_response(
         DocumentCodes.Success.DOCUMENT_UPDATED_SUCCESSFULLY,
-        data=_doc_to_dict(updated_doc, can_manage=True),
+        data=DocumentResponseSerializer(updated_doc, context={"can_manage": True}).data,
     )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SHARED — DOWNLOAD (VIEW PAGE — Download button)
+# SHARED — DOWNLOAD
 # GET /api/v1/documents/<doc_id>/download
-#
-# Works for BOTH client and project documents.
-# Returns a fresh pre-signed S3 URL valid for 1 hour.
-# Frontend: on Download button click, call this endpoint → open the returned URL.
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Download SOW Document",
     tags=["Documents - Shared"],
     description=(
-        "Generate a fresh pre-signed download URL for a SOW document. "
-        "Works for **both** client and project documents.\n\n"
-        "**Frontend usage (Download button):**\n"
-        "1. User clicks Download\n"
-        "2. Call `GET /documents/<doc_id>/download`\n"
-        "3. Open `response.data.download_url` in a new browser tab\n\n"
-        "The URL is valid for **1 hour**. After that, call this endpoint again.\n\n"
+        "Get a fresh pre-signed download URL for any SOW document "
+        "(client or project).\n\n"
+        "**Frontend:** on Download button click → call this → open `download_url` "
+        "in a new tab. URL valid for **1 hour**.\n\n"
         "**Permissions:** All authenticated users."
     ),
     parameters=[
@@ -510,11 +472,9 @@ def update_document(request, doc_id):
 def download_document(request, doc_id):
     logger.info("download_document doc=%s by=%s", doc_id, request.user.id)
 
-    result = S3DocumentService.get_download_url(doc_id)
-
-    # Rename url → download_url for consistency
-    if "url" in result and "download_url" not in result:
-        result["download_url"] = result.pop("url")
+    result     = S3DocumentService.get_download_url(doc_id)
+    serializer = DocumentDownloadResponseSerializer(data=result)
+    serializer.is_valid()   # plain dict — always valid
 
     return success_response(
         DocumentCodes.Success.DOCUMENT_DOWNLOADED,
@@ -523,23 +483,18 @@ def download_document(request, doc_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SHARED — DELETE (EDIT PAGE)
+# SHARED — DELETE
 # DELETE /api/v1/documents/<doc_id>/delete
-#
-# Works for BOTH client and project documents.
-# Soft-deletes DB record + hard-deletes from S3.
-# If deleted doc was is_latest, previous version is promoted to is_latest=True.
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Delete SOW Document",
     tags=["Documents - Shared"],
     description=(
-        "Delete a SOW document. Works for **both** client and project documents.\n\n"
-        "- DB record is soft-deleted (`is_deleted=True`)\n"
-        "- File is **hard-deleted** from S3\n"
-        "- If the deleted document was the latest version, the previous version "
-        "is automatically promoted to `is_latest: true`\n\n"
+        "Delete a SOW document (client or project).\n\n"
+        "- DB record soft-deleted\n"
+        "- File hard-deleted from S3\n"
+        "- Previous version auto-promoted to `is_latest: true` if needed\n\n"
         "**Permissions:** Admin / Sales / Finance only."
     ),
     parameters=[
@@ -549,8 +504,7 @@ def download_document(request, doc_id):
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_document(request, doc_id):
-    if not _can_write(request.user):
-        _permission_denied()
+    _require_write(request.user)
 
     logger.info("delete_document doc=%s by=%s", doc_id, request.user.id)
 
@@ -559,28 +513,3 @@ def delete_document(request, doc_id):
         DocumentCodes.Success.DOCUMENT_DELETED_SUCCESSFULLY,
         data={"id": deleted_id},
     )
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# BACKWARD COMPATIBILITY ALIASES
-# The old function names are kept so any existing code that imports them
-# still works without changes.
-# ══════════════════════════════════════════════════════════════════════════════
-
-upload_client_document        = upload_client_document   # noqa — already defined above
-list_client_documents         = list_client_documents    # noqa
-list_client_document_versions = list_client_document_versions  # noqa
-
-upload_project_document        = upload_project_document   # noqa
-list_project_documents         = list_project_documents    # noqa
-list_project_document_versions = list_project_document_versions  # noqa
-
-# Shared — replaces update_client_document, update_project_document,
-#           download_client_document, download_project_document,
-#           delete_client_document, delete_project_document
-update_client_document   = update_document   # noqa
-update_project_document  = update_document   # noqa
-download_client_document = download_document  # noqa
-download_project_document = download_document  # noqa
-delete_client_document   = delete_document   # noqa
-delete_project_document  = delete_document   # noqa
