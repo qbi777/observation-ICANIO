@@ -12,16 +12,16 @@ class ClientListSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "name",
-            "industry",        # ✅ added
-            "contact_email",   # ✅ added
-            "contact_person",  # ✅ added
-            "phone",           # ✅ added
-            "locality",        # ✅ added
+            "industry",        
+            "contact_email",   
+            "contact_person",  
+            "phone",           
+            "locality",        
             "managed_by",
             "region",
             "project_count",
-            "created_at",      # ✅ added
-            "updated_at",      # ✅ added
+            "created_at",      
+            "updated_at",      
         ]
 
     def get_managed_by(self, obj):
