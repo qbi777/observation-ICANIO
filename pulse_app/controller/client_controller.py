@@ -55,7 +55,7 @@ from pulse_app.constants.client_codes import ClientCodes
 logger = logging.getLogger(__name__)
 
 MAX_FILE_SIZE = 20 * 1024 * 1024       # 20 MB
-_WRITE_ROLES  = {"admin", "sales", "finance"}
+_WRITE_ROLES = {"admin", "sales", "finance", "super", "delivery manager"}
 
 
 # ── Helpers: mixed JSON + multipart parsing ───────────────────────────────────
