@@ -20,8 +20,7 @@ from pulse_app.controller.resource_allocation_controller import (
     save_resource_allocation,
     extend_resource_allocation,
 )
-from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees, \
-    set_password_api as user_set_password_api
+from pulse_app.controller.user_controller import seed_delivery_managers, seed_employees, set_password_api as user_set_password_api
 
 # ── Dropdowns ─────────────────────────────────────────────────────────────────
 from .dropdown_controller import (
