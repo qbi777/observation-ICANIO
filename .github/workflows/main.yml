@@ -1,0 +1,154 @@
+name: Pulse API Deployment
+
+on:
+  push:
+    branches: [ dev ]
+  # pull_request:
+  #   branches: [ dev ]
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Notify Start
+        run: |
+          curl -X POST "${{ secrets.GOOGLE_CHAT_WEBHOOK }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "cards": [{
+                "header": {
+                  "title": "🚀 Deployment Started For API",
+                  "subtitle": "Pulse 🫀",
+                  "imageUrl": "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
+                },
+                "sections": [{
+                  "widgets": [
+                    {
+                      "keyValue": {
+                        "topLabel": "Branch",
+                        "content": "dev"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Workflow",
+                        "content": "Development"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Triggered By",
+                        "content": "${{ github.actor }}"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Commit",
+                        "content": "${{ github.sha }}",
+                        "contentMultiline": false
+                      }
+                    }
+                  ]
+                }]
+              }]
+            }'
+    
+
+      - name: Deploy Containers
+        run: |
+         cd /home/admin/pulse/code/Pulse-API
+         git pull && git checkout dev
+         cd /home/admin/pulse
+         docker compose up -d --build api
+      
+      - name: Notify Success
+        if: success()
+        run: |
+          curl -X POST "${{ secrets.GOOGLE_CHAT_WEBHOOK }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "cards": [{
+                "header": {
+                  "title": "✅ Deployment Succeeded for API",
+                  "subtitle": "Pulse 🫀",
+                  "imageUrl": "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
+                },
+                "sections": [{
+                  "widgets": [
+                    {
+                      "keyValue": {
+                        "topLabel": "Branch",
+                        "content": "dev"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Workflow",
+                        "content": "Development"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Triggered By",
+                        "content": "${{ github.actor }}"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Status",
+                        "content": "🎉 Successfully deployed"
+                      }
+                    }
+                  ]
+                }]
+              }]
+            }'
+      
+      - name: Notify Failure
+        if: failure()
+        run: |
+          curl -X POST "${{ secrets.GOOGLE_CHAT_WEBHOOK }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "cards": [{
+                "header": {
+                  "title": "❌ Deployment Failed for API",
+                  "subtitle": "Pulse 🫀",
+                  "imageUrl": "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
+                },
+                "sections": [{
+                  "widgets": [
+                    {
+                      "keyValue": {
+                        "topLabel": "Branch",
+                        "content": "dev"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Workflow",
+                        "content": "Development"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Triggered By",
+                        "content": "${{ github.actor }}"
+                      }
+                    },
+                    {
+                      "keyValue": {
+                        "topLabel": "Status",
+                        "content": "⚠️ Deployment failed - check logs"
+                      }
+                    }
+                  ]
+                }]
+              }]
+            }'
+
+
+
