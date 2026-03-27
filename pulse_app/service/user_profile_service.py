@@ -328,3 +328,5 @@ class UserProfileService:
                 "name": f"{profile_user.first_name} {profile_user.last_name}",
             }
         }
+        
+    
