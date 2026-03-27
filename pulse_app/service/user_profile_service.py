@@ -92,7 +92,6 @@ class UserProfileService:
         ).select_related("skillset", "role") \
         .prefetch_related("personal_profile__designation", "experiences")
 
-        # ✅ SEARCH
         if search:
             parts = search.strip().split()
             search_query = Q()
@@ -105,13 +104,10 @@ class UserProfileService:
                 )
             queryset = queryset.filter(search_query)
 
-        # ✅ DESIGNATION FILTER
         if designation_id:
             queryset = queryset.filter(
                 personal_profile__designation_id=designation_id
             )
-
-        # ✅ EXPERIENCE
         queryset = queryset.annotate(
             total_exp=Coalesce(
                 Sum("experiences__years_exp"),
@@ -123,7 +119,6 @@ class UserProfileService:
         if experience not in [None, ""]:
             queryset = queryset.filter(total_exp=float(experience))
 
-        # ✅ SUBQUERIES
         queryset = queryset.annotate(
             school_name=Subquery(
                 EducationProfileSchool.objects.filter(user=OuterRef("pk"))
@@ -142,8 +137,6 @@ class UserProfileService:
                 .values("degree__name")[:1]
             ),
         )
-
-        # ✅ SORTING
         allowed_sort_fields = [
             "first_name", "last_name", "role__name", "created_at",
             "personal_profile__designation__name",
