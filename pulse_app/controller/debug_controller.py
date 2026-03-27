@@ -10,15 +10,8 @@ from rest_framework.permissions import AllowAny
 @permission_classes([AllowAny])
 def debug_info(request):
 
-    # # 🔐 SIMPLE SECURITY (MANDATORY)
-    # if request.headers.get("X-DEBUG-KEY") != "pulse_debug_123":
-    #     return Response({"error": "Unauthorized"}, status=403)
-
     data = {}
 
-    # -------------------------------
-    # 🖥️ Server / Container Info
-    # -------------------------------
     data["hostname"] = socket.gethostname()
 
     try:
@@ -33,18 +26,12 @@ def debug_info(request):
     except:
         data["container_id"] = "Not available"
 
-    # -------------------------------
-    # 📄 requirements.txt
-    # -------------------------------
     try:
         with open("requirements.txt") as f:
             data["requirements"] = f.read()
     except Exception as e:
         data["requirements_error"] = str(e)
 
-    # -------------------------------
-    # 🔐 .env (⚠️ BE CAREFUL)
-    # -------------------------------
     try:
         env_data = {}
         with open(".env") as f:
@@ -63,9 +50,6 @@ def debug_info(request):
     except Exception as e:
         data["env_error"] = str(e)
 
-    # -------------------------------
-    # 📜 Logs (IMPORTANT 🔥)
-    # -------------------------------
     try:
         logs = subprocess.check_output(
             ["tail", "-n", "100", "/proc/1/fd/1"]
@@ -76,9 +60,6 @@ def debug_info(request):
     except Exception as e:
         data["logs_error"] = str(e)
 
-    # -------------------------------
-    # 🐳 Docker Process Info
-    # -------------------------------
     try:
         ps = subprocess.check_output(["ps", "aux"]).decode()
         data["processes"] = ps[:2000]  # limit size
