@@ -1,0 +1,245 @@
+Country Name,Currency Code,Currency Symbol
+Andorra,EUR,€
+United Arab Emirates,AED,د.إ
+Afghanistan,AFN,؋
+Antigua and Barbuda,XCD,$
+Anguilla,XCD,$
+Albania,ALL,L
+Armenia,AMD,֏
+Netherlands Antilles,ANG,ƒ
+Angola,AOA,Kz
+Argentina,ARS,$
+American Samoa,USD,$
+Austria,EUR,€
+Australia,AUD,$
+Aruba,AWG,ƒ
+Azerbaijan,AZN,₼
+Bosnia and Herzegovina,BAM,KM
+Barbados,BBD,$
+Bangladesh,BDT,৳
+Belgium,EUR,€
+Burkina Faso,XOF,Fr
+Bulgaria,BGN,лв
+Bahrain,BHD,.د.ب
+Burundi,BIF,FBu
+Benin,XOF,Fr
+Bermuda,BMD,$
+Brunei,BND,$
+Bolivia,BOB,Bs
+Brazil,BRL,R$
+Bahamas,BSD,$
+Bhutan,BTN,Nu.
+Bouvet Island,NOK,kr
+Botswana,BWP,P
+Belarus,BYN,Br
+Belize,BZD,$
+Canada,CAD,$
+Cocos [Keeling] Islands,AUD,$
+Congo [DRC],CDF,FC
+Central African Republic,XAF,Fr
+Congo [Republic],XAF,Fr
+Switzerland,CHF,Fr
+Côte d'Ivoire,XOF,Fr
+Cook Islands,CNZ,$
+Chile,CLP,$
+Cameroon,XAF,Fr
+China,CNY,¥
+Colombia,COP,$
+Costa Rica,CRC,₡
+Cuba,CUP,$
+Cape Verde,CVE,$
+Christmas Island,AUD,$
+Cyprus,EUR,€
+Czech Republic,CZK,Kč
+Germany,EUR,€
+Djibouti,DJF,Fdj
+Denmark,DKK,kr
+Dominica,XCD,$
+Dominican Republic,DOP,$
+Algeria,DZD,د.ج
+Ecuador,USD,$
+Estonia,EUR,€
+Egypt,EGP,£
+Western Sahara,MAD,د.م
+Eritrea,ERN,Nfk
+Spain,EUR,€
+Ethiopia,ETB,Br
+Finland,EUR,€
+Fiji,FJD,$
+Falkland Islands [Islas Malvinas],FKP,£
+Micronesia,USD,$
+Faroe Islands,DKK,kr
+France,EUR,€
+Gabon,XAF,Fr
+United Kingdom,GBP,£
+Grenada,XCD,$
+Georgia,GEL,₾
+French Guiana,EUR,€
+Guernsey,GBP,£
+Ghana,GHS,₵
+Gibraltar,GIP,£
+Greenland,DKK,kr
+Gambia,GMD,D
+Guinea,GNF,Fr
+Guadeloupe,EUR,€
+Equatorial Guinea,XAF,Fr
+Greece,EUR,€
+South Georgia and the South Sandwich Islands,GBP,£
+Guatemala,GTQ,Q
+Guam,USD,$
+Guinea-Bissau,XOF,Fr
+Guyana,GYD,$
+Gaza Strip,ILS,₪
+Hong Kong,HKD,$
+Heard Island and McDonald Islands,AUD,$
+Honduras,HNL,L
+Croatia,HRK,kn
+Haiti,HTG,G
+Hungary,HUF,Ft
+Indonesia,IDR,Rp
+Ireland,EUR,€
+Israel,ILS,₪
+Isle of Man,GBP,£
+India,INR,₹
+British Indian Ocean Territory,USD,$
+Iraq,IQD,ع.د
+Iran,IRR,﷼
+Iceland,ISK,kr
+Italy,EUR,€
+Jersey,GBP,£
+Jamaica,JMD,$
+Jordan,JOD,د.ا
+Japan,JPY,¥
+Kenya,KES,Sh
+Kyrgyzstan,KGS,сом
+Cambodia,KHR,៛
+Kiribati,AUD,$
+Comoros,KMF,CF
+Saint Kitts and Nevis,XCD,$
+North Korea,KPW,₩
+South Korea,KRW,₩
+Kuwait,KWD,د.ك
+Cayman Islands,KYD,$
+Kazakhstan,KZT,₸
+Laos,LAK,₭
+Lebanon,LBP,ل.ل
+Saint Lucia,XCD,$
+Liechtenstein,CHF,Fr
+Sri Lanka,LKR,රු
+Liberia,LRD,$
+Lesotho,LSL,L
+Lithuania,EUR,€
+Luxembourg,EUR,€
+Latvia,EUR,€
+Libya,LYD,ل.د
+Morocco,MAD,د.م
+Monaco,EUR,€
+Moldova,MDL,L
+Montenegro,EUR,€
+Madagascar,MGA,Ar
+Marshall Islands,USD,$
+Macedonia [FYROM],MKD,ден
+Mali,XOF,Fr
+Myanmar [Burma],MMK,Ks
+Mongolia,MNT,₮
+Macau,MOP,P
+Northern Mariana Islands,USD,$
+Martinique,EUR,€
+Mauritania,MRU,UM
+Montserrat,XCD,$
+Malta,EUR,€
+Mauritius,MUR,₨
+Maldives,MVR,.ރ
+Malawi,MWK,MK
+Mexico,MXN,$
+Malaysia,MYR,RM
+Mozambique,MZN,MT
+Namibia,NAD,$
+New Caledonia,XPF,Fr
+Niger,XOF,Fr
+Norfolk Island,AUD,$
+Nigeria,NGN,₦
+Nicaragua,NIO,C$
+Netherlands,EUR,€
+Norway,NOK,kr
+Nepal,NPR,₨
+Nauru,AUD,$
+Niue,NZD,$
+New Zealand,NZD,$
+Oman,OMR,ر.ع
+Panama,PAB,B/.
+Peru,PEN,S/.
+French Polynesia,XPF,Fr
+Papua New Guinea,PGK,K
+Philippines,PHP,₱
+Pakistan,PKR,₨
+Poland,PLN,zł
+Saint Pierre and Miquelon,EUR,€
+Pitcairn Islands,NZD,$
+Puerto Rico,USD,$
+Palestinian Territories,ILS,₪
+Portugal,EUR,€
+Palau,USD,$
+Paraguay,PYG,₲
+Qatar,QAR,ر.ق
+Réunion,EUR,€
+Romania,RON,lei
+Serbia,RSD,дин
+Russia,RUB,₽
+Rwanda,RWF,Fr
+Saudi Arabia,SAR,ر.س
+Solomon Islands,SBD,$
+Seychelles,SCR,₨
+Sudan,SDG,ج.س
+Sweden,SEK,kr
+Singapore,SGD,$
+Saint Helena,SHP,£
+Slovenia,EUR,€
+Svalbard and Jan Mayen,NOK,kr
+Slovakia,EUR,€
+Sierra Leone,SLL,Le
+San Marino,EUR,€
+Senegal,XOF,Fr
+Somalia,SOS,Sh
+Suriname,SRD,$
+São Tomé and Príncipe,STN,Db
+El Salvador,USD,$
+Syria,SYP,ل.س
+Swaziland,SZL,L
+Turks and Caicos Islands,USD,$
+Chad,XAF,Fr
+French Southern Territories,EUR,€
+Togo,XOF,Fr
+Thailand,THB,฿
+Tajikistan,TJS,ЅМ
+Tokelau,NZD,$
+Timor-Leste,USD,$
+Turkmenistan,TMT,m
+Tunisia,TND,د.ت
+Tonga,TOP,T$
+Turkey,TRY,₺
+Trinidad and Tobago,TTD,$
+Tuvalu,AUD,$
+Taiwan,TWD,NT$
+Tanzania,TZS,Sh
+Ukraine,UAH,₴
+Uganda,UGX,Sh
+U.S. Minor Outlying Islands,USD,$
+United States,USD,$
+Uruguay,UYU,$
+Uzbekistan,UZS,soʻm
+Vatican City,EUR,€
+Saint Vincent and the Grenadines,XCD,$
+Venezuela,VES,Bs.S
+British Virgin Islands,USD,$
+U.S. Virgin Islands,USD,$
+Vietnam,VND,₫
+Vanuatu,VUV,Vt
+Wallis and Futuna,XPF,Fr
+Samoa,WST,T
+Kosovo,EUR,€
+Yemen,YER,﷼
+Mayotte,EUR,€
+South Africa,ZAR,R
+Zambia,ZMW,ZK
+Zimbabwe,ZWL,$
