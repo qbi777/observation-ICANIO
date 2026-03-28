@@ -120,7 +120,6 @@ CORS_ALLOWED_ORIGINS = os.getenv(
 ).split(",")
 CORS_ALLOW_CREDENTIALS = True
 
-
 # ── Email ─────────────────────────────────────────────────────────────────────
 # Emails are sent via Django threads (pulse_app/tasks.py — AsyncTask).
 # No Celery, no Redis required. Just python manage.py runserver.
@@ -135,10 +134,6 @@ EMAIL_BACKEND       = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST          = os.getenv("EMAIL_HOST")
 EMAIL_PORT          = int(os.getenv("EMAIL_PORT", 587))
 EMAIL_HOST_USER     = os.getenv("EMAIL_HOST_USER")
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = os.getenv("EMAIL_HOST")
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", 587))
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS") == "True"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
