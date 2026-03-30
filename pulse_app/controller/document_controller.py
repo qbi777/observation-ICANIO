@@ -1,26 +1,53 @@
 # pulse_app/controller/document_controller.py
 """
 Shared SOW document endpoints — work for BOTH client and project documents.
-The doc_id is globally unique so no scoping needed.
+doc_id is globally unique so no scoping needed.
 
 ROUTES (registered in base_controller.py):
-  Client SOW:
-    POST  /clients/<client_id>/documents/upload    → upload_client_document
-    GET   /clients/<client_id>/documents           → list_client_documents
-    GET   /clients/<client_id>/documents/versions  → list_client_document_versions
 
-  Project SOW:
-    POST  /projects/<project_id>/documents/upload    → upload_project_document
-    GET   /projects/<project_id>/documents           → list_project_documents
-    GET   /projects/<project_id>/documents/versions  → list_project_document_versions
+  Client SOW — scoped:
+    POST   /clients/<client_id>/documents/upload    → upload_client_document
+    GET    /clients/<client_id>/documents           → list_client_documents
+    GET    /clients/<client_id>/documents/versions  → list_client_document_versions
 
-  Shared (works for both):
-    PUT   /documents/<doc_id>/update    → update_document   (new version)
-    GET   /documents/<doc_id>/download  → download_document (pre-signed URL)
-    DELETE /documents/<doc_id>/delete   → delete_document   (soft-delete + S3)
+  Project SOW — scoped:
+    POST   /projects/<project_id>/documents/upload    → upload_project_document
+    GET    /projects/<project_id>/documents           → list_project_documents
+    GET    /projects/<project_id>/documents/versions  → list_project_document_versions
+
+  Shared (works for BOTH client and project docs):
+    PUT    /documents/<doc_id>/update    → update_document   (new version)
+    GET    /documents/<doc_id>/download  → download_document (force-download response)
+    DELETE /documents/<doc_id>/delete    → delete_document   (soft-delete + S3)
+
+─────────────────────────────────────────────────────────
+FORCE DOWNLOAD — HOW IT WORKS:
+─────────────────────────────────────────────────────────
+  Backend  : GET /documents/<doc_id>/download
+             Returns JSON:
+             {
+               "url":          "<pre-signed S3 URL>",
+               "filename":     "Hubert_Spencer_I.pdf",
+               "content_type": "application/pdf"
+             }
+
+  Frontend (React/JS):
+             const { url, filename } = response.data;
+             const res = await fetch(url);
+             const blob = await res.blob();
+             const link = document.createElement('a');
+             link.href = URL.createObjectURL(blob);
+             link.download = filename;     // forces save-to-disk
+             link.click();
+             URL.revokeObjectURL(link.href);
+
+  Why fetch+blob instead of window.open(url)?
+    - window.open opens the file in a new browser tab (PDFs render inline).
+    - fetch+blob triggers the browser's "Save As" dialog — file downloads to disk.
+─────────────────────────────────────────────────────────
 
 PERMISSIONS:
-  Upload / Update / Download / Delete → Admin, Sales, Finance only
+  Upload / Update / Delete / Download → Admin, Sales, Finance only
   List / Version history              → all authenticated users
                                         (can_manage=false hides action buttons)
 
@@ -28,7 +55,7 @@ S3 STRUCTURE:
   SOW/client/<client_id>/<uuid>_<filename>
   SOW/project/<project_id>/<uuid>_<filename>
 
-doc_type is always set to Document.DOC_TYPE_SOW ("SOW").
+doc_type: always Document.DOC_TYPE_SOW ("SOW")
 """
 import logging
 
@@ -70,17 +97,18 @@ def _assert_write(user):
 # ── File helpers ──────────────────────────────────────────────────────────────
 
 def _get_files(request):
+    """All files uploaded under the sow_file key (supports multiple)."""
     return request.FILES.getlist("sow_file")
 
 
-def _get_note(request) -> str | None:
+def _get_note(request):
     return request.POST.get("sow_note") or request.POST.get("change_note") or None
 
 
 def _doc_to_dict(doc: Document, can_manage: bool = True) -> dict:
     return {
         "id":           str(doc.id),
-        "doc_type":     doc.doc_type,
+        "doc_type":     doc.doc_type,       # always "SOW"
         "file_name":    doc.file_name,
         "url":          doc.s3_url,
         "s3_key":       doc.s3_key,
@@ -130,9 +158,8 @@ def _build_doc_list(raw_docs: list, user) -> list:
         "Upload one or more SOW documents to an existing client.\n\n"
         "**Body:** multipart/form-data\n"
         "- `sow_file` — File (repeat for multiple; PDF/DOC/DOCX ≤ 20 MB)\n"
-        "- `sow_note` — Text (optional change note)\n\n"
-        "S3 path: `SOW/client/<client_id>/<filename>`\n"
-        "doc_type is always set to **SOW**.\n\n"
+        "- `sow_note` — Text (optional)\n\n"
+        "S3 path: `SOW/client/<client_id>/<filename>`  |  doc_type: **SOW**\n\n"
         "**Allowed:** Admin, Sales, Finance only."
     ),
 )
@@ -168,7 +195,6 @@ def upload_client_document(request, client_id):
             uploaded_by=request.user,
             client=client,
             change_note=sow_note,
-            folder_prefix=f"SOW/client/{client_id}",
         )
         uploaded.append(_doc_to_dict(doc, can_manage=True))
 
@@ -187,9 +213,9 @@ def upload_client_document(request, client_id):
     summary="List Client SOW Documents (Latest)",
     tags=["Documents - Client SOW"],
     description=(
-        "Returns latest version of each SOW document for the client.\n\n"
-        "`can_manage=true` → Admin/Sales/Finance → UI shows Download & Delete buttons.\n"
-        "`can_manage=false` → all other roles → view only (eye icon).\n\n"
+        "Returns latest version of each SOW document for the client.\n"
+        "`can_manage=true` → Admin/Sales/Finance → show Download, Remove, Replace.\n"
+        "`can_manage=false` → all other roles → View (eye icon) only.\n\n"
         "All authenticated users can call this."
     ),
 )
@@ -250,9 +276,8 @@ def list_client_document_versions(request, client_id):
         "Upload one or more SOW documents to an existing project.\n\n"
         "**Body:** multipart/form-data\n"
         "- `sow_file` — File (repeat for multiple; PDF/DOC/DOCX ≤ 20 MB)\n"
-        "- `sow_note` — Text (optional change note)\n\n"
-        "S3 path: `SOW/project/<project_id>/<filename>`\n"
-        "doc_type is always set to **SOW**.\n\n"
+        "- `sow_note` — Text (optional)\n\n"
+        "S3 path: `SOW/project/<project_id>/<filename>`  |  doc_type: **SOW**\n\n"
         "**Allowed:** Admin, Sales, Finance only."
     ),
 )
@@ -288,7 +313,6 @@ def upload_project_document(request, project_id):
             uploaded_by=request.user,
             project=project,
             change_note=sow_note,
-            folder_prefix=f"SOW/project/{project_id}",
         )
         uploaded.append(_doc_to_dict(doc, can_manage=True))
 
@@ -307,10 +331,9 @@ def upload_project_document(request, project_id):
     summary="List Project SOW Documents (Latest)",
     tags=["Documents - Project SOW"],
     description=(
-        "Returns latest version of each SOW document for the project.\n\n"
-        "`can_manage=true` → Admin/Sales/Finance → UI shows Download & Delete buttons.\n"
-        "`can_manage=false` → all other roles → view only (eye icon).\n\n"
-        "All authenticated users can call this."
+        "Returns latest version of each SOW document for the project.\n"
+        "`can_manage=true` → Admin/Sales/Finance → show Download, Remove, Replace.\n"
+        "`can_manage=false` → all other roles → View only."
     ),
 )
 @api_view(["GET"])
@@ -361,7 +384,6 @@ def list_project_document_versions(request, project_id):
 # ══════════════════════════════════════════════════════════════════════════════
 # SHARED — Update (new version)
 # PUT /api/v1/documents/<doc_id>/update
-# Works for BOTH client and project documents
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
@@ -369,10 +391,10 @@ def list_project_document_versions(request, project_id):
     tags=["Documents - Shared"],
     description=(
         "Upload a new version of any SOW document (client or project).\n"
-        "Old version is preserved for audit trail.\n\n"
+        "Old version preserved for audit trail.\n\n"
         "**Body:** multipart/form-data\n"
         "- `sow_file` — File (required, single file)\n"
-        "- `sow_note` — Text (optional change note)\n\n"
+        "- `sow_note` — Text (optional)\n\n"
         "**Allowed:** Admin, Sales, Finance only."
     ),
     parameters=[
@@ -392,8 +414,7 @@ def update_document(request, doc_id):
     if file_obj.size > MAX_FILE_SIZE:
         raise AppException(DocumentCodes.Validation.FILE_TOO_LARGE)
 
-    logger.info("update_document: doc=%s by=%s role=%s",
-                doc_id, request.user.id, _role_name(request.user))
+    logger.info("update_document: doc=%s by=%s", doc_id, request.user.id)
 
     doc = S3DocumentService.update_document(
         document_id=doc_id,
@@ -410,18 +431,36 @@ def update_document(request, doc_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SHARED — Download
+# SHARED — Download (force download, NOT open in tab)
 # GET /api/v1/documents/<doc_id>/download
-# Works for BOTH client and project documents
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
-    summary="Download SOW Document",
+    summary="Download SOW Document (Force Download)",
     tags=["Documents - Shared"],
     description=(
-        "Generate a fresh pre-signed S3 URL for downloading any SOW document "
-        "(client or project).\n\n"
-        "URL expires in 3600 seconds (1 hour).\n\n"
+        "Get a fresh pre-signed S3 URL for downloading any SOW document.\n\n"
+        "**Response:**\n"
+        "```json\n"
+        "{\n"
+        '  "url": "<pre-signed S3 URL>",\n'
+        '  "filename": "Hubert_Spencer_I.pdf",\n'
+        '  "content_type": "application/pdf",\n'
+        '  "version": 1,\n'
+        '  "expires_in": "3600 seconds"\n'
+        "}\n"
+        "```\n\n"
+        "**Frontend force-download pattern (saves to disk, NOT open in tab):**\n"
+        "```js\n"
+        "const { url, filename } = response.data;\n"
+        "fetch(url).then(r => r.blob()).then(blob => {\n"
+        "  const link = document.createElement('a');\n"
+        "  link.href = URL.createObjectURL(blob);\n"
+        "  link.download = filename;\n"
+        "  link.click();\n"
+        "  URL.revokeObjectURL(link.href);\n"
+        "});\n"
+        "```\n\n"
         "**Allowed:** Admin, Sales, Finance only."
     ),
     parameters=[
@@ -433,26 +472,31 @@ def update_document(request, doc_id):
 def download_document(request, doc_id):
     _assert_write(request.user)
 
-    logger.info("download_document: doc=%s by=%s role=%s",
-                doc_id, request.user.id, _role_name(request.user))
+    logger.info("download_document: doc=%s by=%s", doc_id, request.user.id)
+
+    download_data = S3DocumentService.get_download_url(doc_id)
+
+    doc = Document.objects.filter(id=doc_id, is_deleted=False).first()
+    if doc:
+        download_data["filename"]     = doc.file_name
+        download_data["content_type"] = doc.content_type or "application/octet-stream"
 
     return success_response(
         DocumentCodes.Success.DOCUMENT_DOWNLOADED,
-        data=S3DocumentService.get_download_url(doc_id),
+        data=download_data,
     )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SHARED — Delete
 # DELETE /api/v1/documents/<doc_id>/delete
-# Works for BOTH client and project documents
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Delete SOW Document",
     tags=["Documents - Shared"],
     description=(
-        "Soft-delete a SOW document (client or project) and remove it from S3.\n\n"
+        "Soft-delete a SOW document and remove it from S3.\n\n"
         "If the deleted doc was the latest version, the previous version "
         "is automatically promoted to `is_latest=True`.\n\n"
         "**Allowed:** Admin, Sales, Finance only."
@@ -466,8 +510,7 @@ def download_document(request, doc_id):
 def delete_document(request, doc_id):
     _assert_write(request.user)
 
-    logger.info("delete_document: doc=%s by=%s role=%s",
-                doc_id, request.user.id, _role_name(request.user))
+    logger.info("delete_document: doc=%s by=%s", doc_id, request.user.id)
 
     deleted_id = S3DocumentService.delete_document(doc_id, request.user)
     return success_response(
