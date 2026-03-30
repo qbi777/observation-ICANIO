@@ -86,18 +86,13 @@ class ClientService:
         if search:
             search = search.strip()
             parts = [p for p in search.split() if p]
-            search_filter = (
-                    Q(name__icontains=search)
-                    | Q(managed_by__first_name__icontains=search)
-                    | Q(managed_by__last_name__icontains=search)
-                    | Q(region__name__icontains=search)
-            )
 
-            if len(parts) >= 2:
-                search_filter |= Q(
-                    managed_by__first_name__icontains=parts[0],
-                    managed_by__last_name__icontains=parts[-1]
-                )
+            # Match full or partial name
+            search_filter = Q(name__icontains=search)
+
+            # If user types multiple words → match each part
+            for part in parts:
+                search_filter &= Q(name__icontains=part)
 
             queryset = queryset.filter(search_filter)
         if client_id:
