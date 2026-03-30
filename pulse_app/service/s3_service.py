@@ -7,10 +7,10 @@ S3 Folder Structure:
   SOW/project/{project_id}/{uuid}_{filename}
 
 Version History:
-  - First upload  → version=1, is_latest=True
-  - Every update  → old record is_latest=False, new record version+1, is_latest=True
-  - Delete latest → previous version promoted to is_latest=True
-  - Full history  → never physically deleted from DB
+  - First upload  -> version=1, is_latest=True
+  - Every update  -> old record is_latest=False, new record version+1, is_latest=True
+  - Delete latest -> previous version promoted to is_latest=True
+  - Full history  -> never physically deleted from DB
 """
 
 import logging
@@ -28,7 +28,7 @@ from pulse_app.constants.document_codes import DocumentCodes
 logger = logging.getLogger(__name__)
 
 
-# ── Private Helpers ───────────────────────────────────────────────────────────
+# -- Private Helpers -----------------------------------------------------------
 
 def _raise_if(condition: bool, code: str):
     """Raise AppException when condition is True."""
@@ -85,8 +85,8 @@ def _build_s3_key(category: str, context_id, filename: str) -> str:
     """
     Build S3 object key based on category.
 
-    client_document  → Document/Client/{client_id}/{uuid}_{filename}
-    project_document → SOW/project/{project_id}/{uuid}_{filename}
+    client_document  -> Document/Client/{client_id}/{uuid}_{filename}
+    project_document -> SOW/project/{project_id}/{uuid}_{filename}
     """
     unique_id = uuid.uuid4().hex[:8]
     safe_name = filename.replace(" ", "_")
@@ -135,7 +135,7 @@ def _serialize_doc(doc: Document, url: str) -> dict:
     """Serialize a Document instance to a response dict."""
     return {
         "id":           str(doc.id),
-        "doc_type":     doc.doc_type,       # "SOW", "NDA", etc.
+        "doc_type":     doc.doc_type,
         "file_name":    doc.file_name,
         "url":          url,
         "s3_key":       doc.s3_key,
@@ -159,11 +159,11 @@ def _refresh_and_serialize(doc: Document) -> dict:
     return _serialize_doc(doc, fresh_url)
 
 
-# ── Main Service ──────────────────────────────────────────────────────────────
+# -- Main Service --------------------------------------------------------------
 
 class S3DocumentService:
 
-    # ── Upload ────────────────────────────────────────────────────────────────
+    # -- Upload ----------------------------------------------------------------
 
     @staticmethod
     def upload_document(
@@ -177,12 +177,12 @@ class S3DocumentService:
         project=None,
         client=None,
         change_note=None,
-        doc_type: str = None,       # e.g. "SOW", "NDA", "Invoice" — defaults to Document.DOC_TYPE_SOW
+        doc_type: str = None,
     ) -> Document:
         """
         Upload a new document.
         Auto-increments version if a latest version already exists.
-        doc_type defaults to "SOW" if not provided.
+        doc_type defaults to Document.DOC_TYPE_SOW if not provided.
         """
         s3_key = _build_s3_key(category, context_id, filename)
         _upload_to_s3(s3_key, file_obj, content_type)
@@ -203,7 +203,7 @@ class S3DocumentService:
             doc = Document.objects.create(
                 org_id=org_id,
                 category=category,
-                doc_type=doc_type or Document.DOC_TYPE_SOW,   # always SOW unless explicitly passed
+                doc_type=doc_type or Document.DOC_TYPE_SOW,
                 project=project,
                 client=client,
                 file_name=filename,
@@ -221,7 +221,7 @@ class S3DocumentService:
         logger.info("Document created id=%s version=%s key=%s", doc.id, doc.version, s3_key)
         return doc
 
-    # ── Update (New Version) ──────────────────────────────────────────────────
+    # -- Update (New Version) --------------------------------------------------
 
     @staticmethod
     def update_document(
@@ -233,7 +233,7 @@ class S3DocumentService:
         change_note: str = None,
     ) -> Document:
         """
-        Upload a new version of an existing SOW document.
+        Upload a new version of an existing document.
         Old version kept in DB with is_latest=False for full audit trail.
         """
         old_doc    = _get_document_or_raise(document_id)
@@ -251,7 +251,7 @@ class S3DocumentService:
             new_doc = Document.objects.create(
                 org_id=old_doc.org_id,
                 category=old_doc.category,
-                doc_type=old_doc.doc_type,             # inherit doc_type from old version
+                doc_type=old_doc.doc_type,
                 project=old_doc.project,
                 client=old_doc.client,
                 file_name=filename,
@@ -269,7 +269,7 @@ class S3DocumentService:
         logger.info("Document updated id=%s new_version=%s", new_doc.id, new_doc.version)
         return new_doc
 
-    # ── Delete ────────────────────────────────────────────────────────────────
+    # -- Delete ----------------------------------------------------------------
 
     @staticmethod
     def delete_document(document_id, deleted_by) -> str:
@@ -287,25 +287,26 @@ class S3DocumentService:
             doc.updated_by = deleted_by
             doc.save(update_fields=["is_deleted", "is_latest", "updated_by", "updated_at"])
 
-            prev = (
-                Document.objects
-                .filter(**_build_context_filter(doc))
-                .order_by("-version")
-                .first()
-            )
-
-            was_latest and prev and prev.__setattr__("is_latest", True) or None
-            was_latest and prev and prev.save(update_fields=["is_latest"])
-            was_latest and logger.info("Promoted version %s as latest", getattr(prev, "version", "none"))
+            if was_latest:
+                prev = (
+                    Document.objects
+                    .filter(**_build_context_filter(doc))
+                    .order_by("-version")
+                    .first()
+                )
+                if prev:
+                    prev.is_latest = True
+                    prev.save(update_fields=["is_latest"])
+                    logger.info("Promoted version %s as latest", prev.version)
 
         logger.info("Document soft-deleted id=%s", document_id)
         return str(doc.id)
 
-    # ── List (latest only) ────────────────────────────────────────────────────
+    # -- List (latest only) ----------------------------------------------------
 
     @staticmethod
     def list_documents(category: str, org_id, context_id_field: str, context_id) -> list:
-        """List only the latest version of SOW documents for a given context."""
+        """List only the latest version of documents for a given context."""
         docs = Document.objects.filter(
             category=category,
             org_id=org_id,
@@ -316,11 +317,11 @@ class S3DocumentService:
 
         return [_refresh_and_serialize(doc) for doc in docs]
 
-    # ── Version History ───────────────────────────────────────────────────────
+    # -- Version History -------------------------------------------------------
 
     @staticmethod
     def list_versions(category: str, org_id, context_id_field: str, context_id) -> list:
-        """List ALL versions of SOW documents for a context (full audit trail)."""
+        """List ALL versions of documents for a context (full audit trail)."""
         docs = Document.objects.filter(
             category=category,
             org_id=org_id,
@@ -330,11 +331,11 @@ class S3DocumentService:
 
         return [_refresh_and_serialize(doc) for doc in docs]
 
-    # ── Download ──────────────────────────────────────────────────────────────
+    # -- Download --------------------------------------------------------------
 
     @staticmethod
     def get_download_url(document_id) -> dict:
-        """Generate a fresh pre-signed download URL for a SOW document."""
+        """Generate a fresh pre-signed download URL for a document."""
         doc       = _get_document_or_raise(document_id)
         fresh_url = generate_presigned_url(doc.s3_key)
 

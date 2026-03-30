@@ -1,17 +1,4 @@
 # pulse_app/utils/document_permissions.py
-"""
-Document permission helpers.
-
-Permission matrix:
-  Role              Upload  Update  Delete  Download  List  Versions
-  ──────────────────────────────────────────────────────────────────
-  Admin             ✓       ✓       ✓       ✓         ✓     ✓
-  Sales             ✓       ✓       ✓       ✓         ✓     ✓
-  Finance           ✓       ✓       ✓       ✓         ✓     ✓
-  All other roles   ✗       ✗       ✗       ✗         ✓     ✓
-
-Role names are matched case-insensitively against user.role.name.
-"""
 
 _WRITE_ROLES = {"admin", "sales", "finance"}
 
