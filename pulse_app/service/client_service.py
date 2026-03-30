@@ -113,10 +113,10 @@ class ClientService:
         )
 
         SORT_FIELD_MAP = {
-            "clientName": "name",
+            "name": "name",
             "region": "region__name",
             "managed_by": "manager_full_name",
-            "projects": "project_count",
+            "project_count": "project_count",
             "score": "score",
             "created_at": "created_at",
         }
