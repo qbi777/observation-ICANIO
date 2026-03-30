@@ -135,6 +135,7 @@ def _serialize_doc(doc: Document, url: str) -> dict:
     """Serialize a Document instance to a response dict."""
     return {
         "id":           str(doc.id),
+        "doc_type":     doc.doc_type,       # "SOW", "NDA", etc.
         "file_name":    doc.file_name,
         "url":          url,
         "s3_key":       doc.s3_key,
@@ -176,10 +177,12 @@ class S3DocumentService:
         project=None,
         client=None,
         change_note=None,
+        doc_type: str = None,       # e.g. "SOW", "NDA", "Invoice" — defaults to Document.DOC_TYPE_SOW
     ) -> Document:
         """
-        Upload a new SOW document.
+        Upload a new document.
         Auto-increments version if a latest version already exists.
+        doc_type defaults to "SOW" if not provided.
         """
         s3_key = _build_s3_key(category, context_id, filename)
         _upload_to_s3(s3_key, file_obj, content_type)
@@ -200,6 +203,7 @@ class S3DocumentService:
             doc = Document.objects.create(
                 org_id=org_id,
                 category=category,
+                doc_type=doc_type or Document.DOC_TYPE_SOW,   # always SOW unless explicitly passed
                 project=project,
                 client=client,
                 file_name=filename,
@@ -247,6 +251,7 @@ class S3DocumentService:
             new_doc = Document.objects.create(
                 org_id=old_doc.org_id,
                 category=old_doc.category,
+                doc_type=old_doc.doc_type,             # inherit doc_type from old version
                 project=old_doc.project,
                 client=old_doc.client,
                 file_name=filename,
@@ -338,6 +343,7 @@ class S3DocumentService:
 
         return {
             "id":         str(doc.id),
+            "doc_type":   doc.doc_type,
             "file_name":  doc.file_name,
             "url":        fresh_url,
             "version":    doc.version,

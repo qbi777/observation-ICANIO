@@ -85,16 +85,19 @@ from .organisation_controller import organisations, org_detail
 from pulse_app.controller.user_controller import create_user, user_detail, list_users
 
 # ── Document (SOW) ────────────────────────────────────────────────────────────
+# Client-scoped upload/list/versions live here.
+# Project-scoped upload/list/versions live here.
+# update / download / delete are SHARED — work for both client & project docs.
 from pulse_app.controller.document_controller import (
-    # Client SOW — scoped endpoints
+    # Client SOW — scoped
     upload_client_document,
     list_client_documents,
     list_client_document_versions,
-    # Project SOW — scoped endpoints
+    # Project SOW — scoped
     upload_project_document,
     list_project_documents,
     list_project_document_versions,
-    # Shared — update / download / delete work for both client + project docs
+    # Shared — doc_id is globally unique, works for both
     update_document,
     download_document,
     delete_document,
@@ -110,6 +113,7 @@ from pulse_app.controller.resource_request_controller import (
 
 # =============================================================================
 # URL PATTERNS
+# REST: URLs identify resources. HTTP method expresses the action.
 # =============================================================================
 urlpatterns = [
 
@@ -154,6 +158,11 @@ urlpatterns = [
     path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/dropdown",                           get_billing_type_dropdown, name="billing-type-dropdown"),
 
     # ── Client ────────────────────────────────────────────────────────────────
+    # POST   /clients                                              → create (+ optional SOW upload)
+    # POST   /org/:id/clients                                      → list
+    # GET    /clients/:id                                          → view  (+ documents[] with eye icon)
+    # PUT    /org/:id/clients/:id/users/:id                        → update (+ SOW upload/delete)
+    # DELETE /client/:id                                           → delete (+ all SOW docs deleted)
     path("clients",                                                                create_client, name="client-create"),
     path("org/<uuid:org_id>/clients",                                              list_clients,  name="client-list"),
     path("clients/<uuid:client_id>",                                               view_client,   name="client-detail"),
@@ -161,9 +170,9 @@ urlpatterns = [
     path("client/<uuid:client_id>",                                                delete_client, name="client-delete"),
 
     # ── Client SOW Documents ───────────────────────────────────────────────────
-    # VIEW PAGE  → GET  /clients/<id>/documents           (list with download_url)
-    # EDIT PAGE  → POST /clients/<id>/documents/upload    (upload single or multiple)
-    #              GET  /clients/<id>/documents/versions  (version history)
+    # POST /clients/<id>/documents/upload    → upload (Admin/Sales/Finance only)
+    # GET  /clients/<id>/documents           → list latest (all roles, can_manage flag)
+    # GET  /clients/<id>/documents/versions  → version history (all roles)
     path("clients/<uuid:client_id>/documents/upload",   upload_client_document,        name="client-doc-upload"),
     path("clients/<uuid:client_id>/documents",          list_client_documents,         name="client-doc-list"),
     path("clients/<uuid:client_id>/documents/versions", list_client_document_versions, name="client-doc-versions"),
@@ -174,6 +183,10 @@ urlpatterns = [
     path("users/<uuid:org_id>",                    list_users,   name="user-list"),
 
     # ── Project ───────────────────────────────────────────────────────────────
+    # POST   /org/:id/clients/:id/users/:id/projects            → create (+ optional SOW upload)
+    # GET    /org/:id/projects/:id                              → detail (+ documents[])
+    # PUT    /org/:id/clients/:id/users/:id/projects/:id        → update (+ SOW upload/delete)
+    # DELETE /org/:id/clients/:id/users/:id/project/:id         → delete (+ all SOW docs deleted)
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects",                          create_project,           name="project-create"),
     path("org/<uuid:org_id>/projects/<uuid:project_id>",                                                       get_project_detail,        name="project-detail"),
     path("org/<uuid:org_id>/clients/<uuid:client_id>/users/<uuid:user_id>/projects/<uuid:project_id>",         update_project,           name="project-update"),
@@ -184,18 +197,20 @@ urlpatterns = [
     path("org/<uuid:org_id>/client/<uuid:client_id>/delivery-manager",                                        get_client_delivery_manager, name="client-delivery-manager"),
 
     # ── Project SOW Documents ──────────────────────────────────────────────────
-    # VIEW PAGE  → GET  /projects/<id>/documents           (list with download_url)
-    # EDIT PAGE  → POST /projects/<id>/documents/upload    (upload single or multiple)
-    #              GET  /projects/<id>/documents/versions  (version history)
+    # POST /projects/<id>/documents/upload    → upload (Admin/Sales/Finance only)
+    # GET  /projects/<id>/documents           → list latest (all roles, can_manage flag)
+    # GET  /projects/<id>/documents/versions  → version history (all roles)
     path("projects/<uuid:project_id>/documents/upload",   upload_project_document,        name="project-doc-upload"),
     path("projects/<uuid:project_id>/documents",          list_project_documents,         name="project-doc-list"),
     path("projects/<uuid:project_id>/documents/versions", list_project_document_versions, name="project-doc-versions"),
 
     # ── Shared Document Actions ────────────────────────────────────────────────
-    # Works for BOTH client and project documents — doc_id is globally unique
-    # PUT    /documents/<doc_id>/update    → upload new version      (EDIT PAGE)
-    # GET    /documents/<doc_id>/download  → fresh pre-signed URL    (VIEW PAGE — Download button)
-    # DELETE /documents/<doc_id>/delete    → soft-delete             (EDIT PAGE)
+    # These work for BOTH client and project documents.
+    # doc_id is globally unique — no need to know whether it's client or project.
+    #
+    # PUT    /documents/<doc_id>/update    → upload new version   (Admin/Sales/Finance only)
+    # GET    /documents/<doc_id>/download  → pre-signed URL       (Admin/Sales/Finance only)
+    # DELETE /documents/<doc_id>/delete    → soft-delete + S3     (Admin/Sales/Finance only)
     path("documents/<uuid:doc_id>/update",   update_document,   name="doc-update"),
     path("documents/<uuid:doc_id>/download", download_document, name="doc-download"),
     path("documents/<uuid:doc_id>/delete",   delete_document,   name="doc-delete"),
