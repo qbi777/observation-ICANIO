@@ -104,7 +104,7 @@ class ClientService:
 
         queryset = queryset.annotate(
             project_count=Count("projects"),
-            score=Count("projects") * 10,  # 🔥 replace with real logic if needed
+            score=Count("projects") * 10,  
             manager_full_name=Concat(
                 "managed_by__first_name",
                 Value(" "),
