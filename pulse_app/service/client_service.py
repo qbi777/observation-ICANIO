@@ -6,7 +6,8 @@ import re
 import logging
 from math import ceil
 
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Value
+from django.db.models.functions import Concat
 
 from pulse_app.model.client import Client
 from pulse_app.model.user import User
@@ -63,18 +64,17 @@ class ClientService:
 
         return Client.objects.create(**validated_data)
 
+
+
     @staticmethod
     def list_clients(org_id, filter_params, page_size, page_number):
-        """
-        List clients with filters and pagination.
-        Returns dict: queryset, total_records, total_page, page_size, page_number.
-        """
         validate_org(org_id)
+
         search     = filter_params.get("search", "")
         client_id  = filter_params.get("client_id", "")
         region_id  = filter_params.get("region_id", "")
         managed_id = filter_params.get("managed_id", "")
-        sort_by = filter_params.get("sort_by", "created_at")
+        sort_by    = filter_params.get("sort_by", "created_at")
         sort_order = filter_params.get("sort_order", "desc")
 
         queryset = Client.objects.filter(
@@ -87,44 +87,59 @@ class ClientService:
             search = search.strip()
             parts = [p for p in search.split() if p]
 
-            # Match full or partial name
-            search_filter = Q(name__icontains=search)
-
-            # If user types multiple words → match each part
+            search_filter = Q()
             for part in parts:
                 search_filter &= Q(name__icontains=part)
 
             queryset = queryset.filter(search_filter)
+
         if client_id:
             queryset = queryset.filter(id=client_id)
+
         if region_id:
             queryset = queryset.filter(region_id=region_id)
+
         if managed_id:
             queryset = queryset.filter(managed_by_id=managed_id)
+
+        queryset = queryset.annotate(
+            project_count=Count("projects"),
+            score=Count("projects") * 10,  # 🔥 replace with real logic if needed
+            manager_full_name=Concat(
+                "managed_by__first_name",
+                Value(" "),
+                "managed_by__last_name"
+            )
+        )
 
         SORT_FIELD_MAP = {
             "clientName": "name",
             "region": "region__name",
-            "managed_by": "managed_by__first_name",
+            "managed_by": "manager_full_name",
+            "projects": "project_count",
+            "score": "score",
             "created_at": "created_at",
         }
+
         order_field = SORT_FIELD_MAP.get(sort_by, "created_at")
+
         if sort_order == "desc":
             order_field = f"-{order_field}"
 
-        queryset      = queryset.distinct().annotate(project_count=Count("projects"))
+        queryset = queryset.order_by(order_field).distinct()
+
         total_records = queryset.count()
-        total_page    = ceil(total_records / page_size) if page_size else 1
-        queryset = queryset.order_by(order_field)
-        start         = (page_number - 1) * page_size
-        page_queryset = queryset[start : start + page_size]
+        total_page = ceil(total_records / page_size) if page_size else 1
+
+        start = (page_number - 1) * page_size
+        page_queryset = queryset[start: start + page_size]
 
         return {
-            "queryset":      page_queryset,
+            "queryset": page_queryset,
             "total_records": total_records,
-            "total_page":    total_page,
-            "page_size":     page_size,
-            "page_number":   page_number,
+            "total_page": total_page,
+            "page_size": page_size,
+            "page_number": page_number,
         }
 
     @staticmethod
