@@ -13,6 +13,11 @@ class ClientListSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "name",
+            "industry",        
+            "contact_email",   
+            "contact_person",  
+            "phone",           
+            "locality",        
             "managed_by",
             "region",
             "project_count",

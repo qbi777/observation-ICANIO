@@ -1,0 +1,67 @@
+{
+    "RA-FETCHED-200": {
+        "httpStatus": 200,
+        "type": "SUCCESS",
+        "message": "Resource allocation data fetched successfully"
+    },
+    "RA-SAVED-201": {
+        "httpStatus": 201,
+        "type": "SUCCESS",
+        "message": "Resource allocated successfully"
+    },
+    "RA-EXTENDED-200": {
+        "httpStatus": 200,
+        "type": "SUCCESS",
+        "message": "Extension dates saved successfully"
+    },
+    "RA-PROJECT-404": {
+        "httpStatus": 404,
+        "type": "ERROR",
+        "message": "Project not found"
+    },
+    "RA-ASSIGNMENT-404": {
+        "httpStatus": 404,
+        "type": "ERROR",
+        "message": "Assignment not found"
+    },
+    "RA-EMPLOYEE-404": {
+        "httpStatus": 404,
+        "type": "ERROR",
+        "message": "Employee not found"
+    },
+    "RA-DESIGNATION-404": {
+        "httpStatus": 404,
+        "type": "ERROR",
+        "message": "Designation not found"
+    },
+    "RA-PAST-START-DATE-400": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "Start date must be today or a future date"
+    },
+    "RA-INVALID-DATE-RANGE-400": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "End date must be after start date"
+    },
+    "RA-EXTENSION-TOO-EARLY-400": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "Extension not allowed yet. Only allowed within 1 week before end date"
+    },
+    "RA-EXT-START-INVALID-400": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "Extension start date must be after current end date"
+    },
+    "RA-EXT-END-INVALID-400": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "Extension end date must be after extension start date"
+    },
+    "RA-NO-DATES-400": {
+        "httpStatus": 400,
+        "type": "ERROR",
+        "message": "Allocation dates are required"
+    }
+}
