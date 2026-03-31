@@ -109,20 +109,20 @@ class ClientService:
         )
 
         SORT_FIELD_MAP = {
-            "name":          "name",
-            "region":        "region__name",
-            "managed_by":    "manager_full_name",
+            "name": "name",
+            "region": "region__name",
+            "managed_by": "manager_full_name",
             "project_count": "project_count",
-            "created_at":    "created_at",
+            "created_at": "created_at",
         }
         order_field = SORT_FIELD_MAP.get(sort_by, "created_at")
         if sort_order == "desc":
             order_field = f"-{order_field}"
 
-        queryset      = queryset.order_by(order_field).distinct()
+        queryset = queryset.order_by(order_field).distinct()
         total_records = queryset.count()
-        total_page    = ceil(total_records / page_size) if page_size else 1
-        start         = (page_number - 1) * page_size
+        total_page = ceil(total_records / page_size) if page_size else 1
+        start  = (page_number - 1) * page_size
         page_queryset = list(queryset[start: start + page_size])
 
         # ── Calculate client score from ProjectConsolidation ─────────────────
@@ -182,11 +182,11 @@ class ClientService:
                 client_scores[cid] = 0.0
 
         return {
-            "queryset":      page_queryset,
+            "queryset": page_queryset,
             "total_records": total_records,
-            "total_page":    total_page,
-            "page_size":     page_size,
-            "page_number":   page_number,
+            "total_page": total_page,
+            "page_size": page_size,
+            "page_number": page_number,
             "client_scores": client_scores,   
         }
 
