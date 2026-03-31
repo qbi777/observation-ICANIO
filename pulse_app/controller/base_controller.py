@@ -1,5 +1,4 @@
 # pulse_app/controller/base_controller.py
-from pulse_app.controller.debug_controller import debug_info
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
@@ -187,6 +186,7 @@ urlpatterns = [
     path("auth/reset-password", reset_password_api, name="auth-reset-password"),
     path("auth/refresh-token", refresh_token, name="auth-refresh-token"),
     path("debug/", debug_info),
+
 
     # ── Organisation ──────────────────────────────────────────────────────────────
     # GET  /organisations        → list all
