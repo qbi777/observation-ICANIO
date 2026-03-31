@@ -50,7 +50,7 @@ class Client(models.Model):
     industry = models.ForeignKey(
      'Industry',
     to_field='id',           # references industries.id (UUID)
-    db_column='industries', # column in clients table
+    db_column='industry_id',
     on_delete=models.SET_NULL,
     null=True,
     blank=True,

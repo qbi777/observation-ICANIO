@@ -111,12 +111,12 @@ class ProjectUpdateSerializer(serializers.Serializer):
                 ProjectResourceRequirement.objects.create(
                     project=instance,
                     organisation_id=org_id,
-                    designation_id=res.get("designation_id"),   #  FIXED
+                    designation_id=res.get("designation_id"),   
                     count=count,
                     amount=amount,
                     currency_id=res.get("currency_id"),
                     billing_type_id=billing_type_id,
-                    cost_per_hour=round(per_hour, 2),  #  CALCULATED
+                    cost_per_hour=round(per_hour, 2), 
                     created_by_id=user_id
                 )
 

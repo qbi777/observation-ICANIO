@@ -34,7 +34,7 @@ class ClientService:
         """
         validate_org(organisation_id)
         region_id    = validated_data.pop("region", None)
-        industry_id  = validated_data.pop("industry", None)
+        industry_id  = validated_data.pop("industry_id", None)
         managed_by_id = validated_data.pop("managed_by", None)
         user_id      = validated_data.pop("user_id", None)
 
