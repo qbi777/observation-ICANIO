@@ -17,47 +17,53 @@ ROUTES (registered in base_controller.py):
 
   Shared (works for BOTH client and project docs):
     PUT    /documents/<doc_id>/update    → update_document   (new version)
-    GET    /documents/<doc_id>/download  → download_document (force-download response)
+    GET    /documents/<doc_id>/download  → download_document (secure S3 stream to disk)
     DELETE /documents/<doc_id>/delete    → delete_document   (soft-delete + S3)
 
 ─────────────────────────────────────────────────────────
-FORCE DOWNLOAD — HOW IT WORKS:
+SECURE DOWNLOAD — HOW IT WORKS:
 ─────────────────────────────────────────────────────────
   Backend  : GET /documents/<doc_id>/download
-             Returns JSON:
-             {
-               "url":          "<pre-signed S3 URL>",
-               "filename":     "Hubert_Spencer_I.pdf",
-               "content_type": "application/pdf"
-             }
+             Streams the file bytes directly from S3.
+             Header: Content-Disposition: attachment; filename="..."
+             → Browser MUST save to disk. Cannot open inline. No presigned URL exposed.
 
   Frontend (React/JS):
-             const { url, filename } = response.data;
-             const res = await fetch(url);
-             const blob = await res.blob();
+             const response = await axios.get(
+               `/documents/${docId}/download`,
+               { responseType: 'blob', headers: { Authorization: `Bearer ${token}` } }
+             );
+             const blob = new Blob([response.data]);
+             const url  = URL.createObjectURL(blob);
              const link = document.createElement('a');
-             link.href = URL.createObjectURL(blob);
-             link.download = filename;     // forces save-to-disk
+             link.href     = url;
+             link.download = filename;   // filename from doc.file_name
              link.click();
-             URL.revokeObjectURL(link.href);
+             URL.revokeObjectURL(url);
 
-  Why fetch+blob instead of window.open(url)?
-    - window.open opens the file in a new browser tab (PDFs render inline).
-    - fetch+blob triggers the browser's "Save As" dialog — file downloads to disk.
+  Why stream instead of presigned URL?
+    - Presigned URLs can be copied and shared — bypass auth entirely.
+    - Streaming through backend enforces auth on every download.
+    - Content-Disposition: attachment prevents opening in browser tab.
 ─────────────────────────────────────────────────────────
 
 PERMISSIONS:
   Upload / Update / Delete / Download → Admin, Sales, Finance only
   List / Version history              → all authenticated users
-                                        (can_manage=false hides action buttons)
+                                        (can_manage=False hides action buttons)
 
 S3 STRUCTURE:
-  SOW/client/<client_id>/<uuid>_<filename>
+  Document/Client/<client_id>/<uuid>_<filename>
   SOW/project/<project_id>/<uuid>_<filename>
 
 doc_type: always Document.DOC_TYPE_SOW ("SOW")
 """
 import logging
+
+import boto3
+from botocore.exceptions import ClientError
+from django.conf import settings
+from django.http import StreamingHttpResponse
 
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from rest_framework.decorators import api_view, permission_classes
@@ -110,7 +116,7 @@ def _doc_to_dict(doc: Document, can_manage: bool = True) -> dict:
         "id":           str(doc.id),
         "doc_type":     doc.doc_type,       # always "SOW"
         "file_name":    doc.file_name,
-        "url":          doc.s3_url,
+        "url":          None,               # SECURITY: never expose S3 URL — use /download endpoint
         "s3_key":       doc.s3_key,
         "file_size":    doc.file_size,
         "content_type": doc.content_type,
@@ -146,6 +152,61 @@ def _build_doc_list(raw_docs: list, user) -> list:
     return raw_docs
 
 
+# ── Secure S3 streaming helper ────────────────────────────────────────────────
+
+def _stream_from_s3(s3_key: str, filename: str, content_type: str) -> StreamingHttpResponse:
+    """
+    Stream file bytes directly from S3 to the client.
+
+    WHY STREAMING INSTEAD OF PRESIGNED URL:
+      - Presigned URLs bypass authentication — anyone with the URL can download.
+      - Streaming through the backend enforces auth token on every request.
+      - Content-Disposition: attachment forces browser to save to disk,
+        NOT open inline (PDFs won't render in browser tab).
+
+    Content-Disposition: attachment; filename="..."
+      → Browser triggers "Save As" dialog / downloads to default folder.
+    """
+    try:
+        s3_client = boto3.client(
+            "s3",
+            region_name=settings.AWS_S3_REGION_NAME,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        )
+        s3_response = s3_client.get_object(
+            Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+            Key=s3_key,
+        )
+    except ClientError as e:
+        logger.error("_stream_from_s3: S3 get_object failed key=%s error=%s", s3_key, e)
+        raise AppException(DocumentCodes.Error.S3_UPLOAD_FAILED)
+
+    def _chunked_iterator(body, chunk_size=8192):
+        """Yield file in chunks to avoid loading entire file into memory."""
+        while True:
+            chunk = body.read(chunk_size)
+            if not chunk:
+                break
+            yield chunk
+
+    response = StreamingHttpResponse(
+        _chunked_iterator(s3_response["Body"]),
+        content_type=content_type,
+    )
+
+    # attachment → browser MUST save file to disk, cannot open inline
+    safe_filename = filename.replace('"', '\\"')
+    response["Content-Disposition"] = f'attachment; filename="{safe_filename}"'
+    response["Content-Length"]      = s3_response["ContentLength"]
+
+    # Prevent caching of sensitive documents
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response["Pragma"]        = "no-cache"
+
+    return response
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # CLIENT SOW — Upload
 # POST /api/v1/clients/<client_id>/documents/upload
@@ -159,7 +220,7 @@ def _build_doc_list(raw_docs: list, user) -> list:
         "**Body:** multipart/form-data\n"
         "- `sow_file` — File (repeat for multiple; PDF/DOC/DOCX ≤ 20 MB)\n"
         "- `sow_note` — Text (optional)\n\n"
-        "S3 path: `SOW/client/<client_id>/<filename>`  |  doc_type: **SOW**\n\n"
+        "S3 path: `Document/Client/<client_id>/<filename>`  |  doc_type: **SOW**\n\n"
         "**Allowed:** Admin, Sales, Finance only."
     ),
 )
@@ -181,8 +242,10 @@ def upload_client_document(request, client_id):
             logger.warning("upload_client_document: %s too large — skipped", file_obj.name)
             continue
 
-        logger.info("upload_client_document: client=%s file=%s by=%s",
-                    client_id, file_obj.name, request.user.id)
+        logger.info(
+            "upload_client_document: client=%s file=%s by=%s",
+            client_id, file_obj.name, request.user.id,
+        )
 
         doc = S3DocumentService.upload_document(
             file_obj=file_obj,
@@ -214,9 +277,11 @@ def upload_client_document(request, client_id):
     tags=["Documents - Client SOW"],
     description=(
         "Returns latest version of each SOW document for the client.\n"
-        "`can_manage=true` → Admin/Sales/Finance → show Download, Remove, Replace.\n"
-        "`can_manage=false` → all other roles → View (eye icon) only.\n\n"
-        "All authenticated users can call this."
+        "Multiple uploaded files each appear as separate entries.\n"
+        "`can_manage=true`  → Admin/Sales/Finance → show Download + Remove + Replace buttons.\n"
+        "`can_manage=false` → all other roles     → no action buttons.\n\n"
+        "All authenticated users can call this.\n"
+        "url is always null — use GET /documents/<id>/download to download."
     ),
 )
 @api_view(["GET"])
@@ -299,8 +364,10 @@ def upload_project_document(request, project_id):
             logger.warning("upload_project_document: %s too large — skipped", file_obj.name)
             continue
 
-        logger.info("upload_project_document: project=%s file=%s by=%s",
-                    project_id, file_obj.name, request.user.id)
+        logger.info(
+            "upload_project_document: project=%s file=%s by=%s",
+            project_id, file_obj.name, request.user.id,
+        )
 
         doc = S3DocumentService.upload_document(
             file_obj=file_obj,
@@ -332,8 +399,10 @@ def upload_project_document(request, project_id):
     tags=["Documents - Project SOW"],
     description=(
         "Returns latest version of each SOW document for the project.\n"
-        "`can_manage=true` → Admin/Sales/Finance → show Download, Remove, Replace.\n"
-        "`can_manage=false` → all other roles → View only."
+        "Multiple uploaded files each appear as separate entries.\n"
+        "`can_manage=true`  → Admin/Sales/Finance → show Download + Remove + Replace buttons.\n"
+        "`can_manage=false` → all other roles     → no action buttons.\n\n"
+        "url is always null — use GET /documents/<id>/download to download."
     ),
 )
 @api_view(["GET"])
@@ -391,10 +460,10 @@ def list_project_document_versions(request, project_id):
     tags=["Documents - Shared"],
     description=(
         "Upload a new version of any SOW document (client or project).\n"
-        "Old version preserved for audit trail.\n\n"
+        "Old version preserved in DB for full audit trail.\n\n"
         "**Body:** multipart/form-data\n"
-        "- `sow_file` — File (required, single file)\n"
-        "- `sow_note` — Text (optional)\n\n"
+        "- `sow_file`   — File (required, single file)\n"
+        "- `change_note` — Text (optional)\n\n"
         "**Allowed:** Admin, Sales, Finance only."
     ),
     parameters=[
@@ -431,35 +500,31 @@ def update_document(request, doc_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SHARED — Download (force download, NOT open in tab)
+# SHARED — Download (secure S3 stream — NOT a presigned URL)
 # GET /api/v1/documents/<doc_id>/download
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
-    summary="Download SOW Document (Force Download)",
+    summary="Download SOW Document (Secure Stream)",
     tags=["Documents - Shared"],
     description=(
-        "Get a fresh pre-signed S3 URL for downloading any SOW document.\n\n"
-        "**Response:**\n"
-        "```json\n"
-        "{\n"
-        '  "url": "<pre-signed S3 URL>",\n'
-        '  "filename": "Hubert_Spencer_I.pdf",\n'
-        '  "content_type": "application/pdf",\n'
-        '  "version": 1,\n'
-        '  "expires_in": "3600 seconds"\n'
-        "}\n"
-        "```\n\n"
-        "**Frontend force-download pattern (saves to disk, NOT open in tab):**\n"
+        "Streams the document bytes directly from S3 through the backend.\n\n"
+        "**Security:** No presigned URL is generated or exposed. "
+        "Auth token is required on every download request.\n\n"
+        "**Content-Disposition: attachment** → browser saves file to disk. "
+        "PDF will NOT open in a browser tab.\n\n"
+        "**Frontend usage:**\n"
         "```js\n"
-        "const { url, filename } = response.data;\n"
-        "fetch(url).then(r => r.blob()).then(blob => {\n"
-        "  const link = document.createElement('a');\n"
-        "  link.href = URL.createObjectURL(blob);\n"
-        "  link.download = filename;\n"
-        "  link.click();\n"
-        "  URL.revokeObjectURL(link.href);\n"
+        "const res = await axios.get(`/documents/${docId}/download`, {\n"
+        "  responseType: 'blob',\n"
+        "  headers: { Authorization: `Bearer ${token}` }\n"
         "});\n"
+        "const url  = URL.createObjectURL(new Blob([res.data]));\n"
+        "const link = document.createElement('a');\n"
+        "link.href     = url;\n"
+        "link.download = doc.file_name;\n"
+        "link.click();\n"
+        "URL.revokeObjectURL(url);\n"
         "```\n\n"
         "**Allowed:** Admin, Sales, Finance only."
     ),
@@ -470,20 +535,24 @@ def update_document(request, doc_id):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def download_document(request, doc_id):
+    # 1. Permission check — only Admin, Sales, Finance
     _assert_write(request.user)
 
-    logger.info("download_document: doc=%s by=%s", doc_id, request.user.id)
-
-    download_data = S3DocumentService.get_download_url(doc_id)
-
+    # 2. Fetch document record
     doc = Document.objects.filter(id=doc_id, is_deleted=False).first()
-    if doc:
-        download_data["filename"]     = doc.file_name
-        download_data["content_type"] = doc.content_type or "application/octet-stream"
+    if not doc:
+        raise AppException(DocumentCodes.NotFound.DOCUMENT_NOT_FOUND)
 
-    return success_response(
-        DocumentCodes.Success.DOCUMENT_DOWNLOADED,
-        data=download_data,
+    logger.info(
+        "download_document: doc=%s file=%s by=%s role=%s",
+        doc_id, doc.file_name, request.user.id, _role_name(request.user),
+    )
+
+    # 3. Stream directly from S3 — no presigned URL generated or exposed
+    return _stream_from_s3(
+        s3_key=doc.s3_key,
+        filename=doc.file_name,
+        content_type=doc.content_type or "application/octet-stream",
     )
 
 
