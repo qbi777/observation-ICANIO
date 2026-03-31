@@ -65,20 +65,13 @@ class ResourceAllocationService:
 
             designation_id = req.designation.id
 
-            employee_filter = dict(
+            all_employees_qs = User.objects.filter(
                 organization_id=org_id,
                 is_active=True,
                 is_deleted=False,
                 reporting_to_id=dm_user_id,
                 personal_profile__designation_id=designation_id,
                 personal_profile__is_active=True,
-            )
-
-            if req.experience:
-                employee_filter['skillset__total_experience__gte'] = req.experience
-
-            all_employees_qs = User.objects.filter(
-                **employee_filter
             ).select_related('skillset').distinct()
 
             employees = [
@@ -130,7 +123,7 @@ class ResourceAllocationService:
                 'percentage': req.percentage,
                 'experience': float(req.experience) if req.experience else None,
                 'billing_type':'billable' if is_billable else 'non-billable',
-                'billing_based': req.billing_type.billing_type if req.billing_type else None,
+                'billing_based': req.billing_type.name if req.billing_type else None,
                 'amount': amount,
                 'allocated_count': allocated_count,
                 'remaining_count': remaining_count,

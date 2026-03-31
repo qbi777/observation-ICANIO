@@ -188,7 +188,9 @@ def seed_delivery_managers(request):
     if not is_valid:
         return error_response_obj
 
-    organization_id = request.data.get("organization_id") or None
+    serializer = SeedRequestSerializer(data=request.data or {})
+    serializer.is_valid()
+    organization_id = serializer.validated_data.get("organization_id")
 
     logger.info("seed_delivery_managers started org=%s", organization_id or "default")
     result = UserSeedService.seed_delivery_managers(organization_id=organization_id)
@@ -213,7 +215,9 @@ def seed_employees(request):
     if not is_valid:
         return error_response_obj
 
-    organization_id = request.data.get("organization_id") or None
+    serializer = SeedRequestSerializer(data=request.data or {})
+    serializer.is_valid()
+    organization_id = serializer.validated_data.get("organization_id")
 
     logger.info("seed_employees started org=%s", organization_id or "default")
     result = EmployeeSeedService.seed_employees(organization_id=organization_id)

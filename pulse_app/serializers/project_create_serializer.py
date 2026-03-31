@@ -62,26 +62,6 @@ class ProjectCreateSerializer(serializers.Serializer):
                     f"Invalid billing_type_id at index {idx}"
                 )
 
-            if "experience" in res and res["experience"] is not None:
-                try:
-                    float(res["experience"])
-                except (TypeError, ValueError):
-                    raise serializers.ValidationError(
-                        f"experience at index {idx} must be a number"
-                    )
-
-            if "percentage" in res and res["percentage"] is not None:
-                try:
-                    val = float(res["percentage"])
-                    if val < 0 or val > 100:
-                        raise serializers.ValidationError(
-                            f"percentage at index {idx} must be between 0 and 100"
-                        )
-                except (TypeError, ValueError):
-                    raise serializers.ValidationError(
-                        f"percentage at index {idx} must be a number"
-                    )
-
         return value
 
     # ------------------------------
