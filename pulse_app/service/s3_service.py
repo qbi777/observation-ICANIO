@@ -2,35 +2,30 @@
 """
 S3 operations for SOW documents.
 
-KEY CONCEPTS:
-─────────────────────────────────────────────────────────────
-UPLOAD vs UPDATE — they are different operations:
+KEY RULES:
+──────────────────────────────────────────────────────────────
+upload_document()  → creates a BRAND NEW independent document
+                     version=1, is_latest=True
+                     does NOT touch any other existing documents
+                     3 uploads = 3 independent docs all showing in list
 
-  upload_document()  → creates a BRAND NEW independent document
-                       version starts at 1, is_latest=True always
-                       uploading 3 files = 3 independent documents
-                       each document has its own version history
+update_document()  → creates a NEW VERSION of ONE specific existing doc
+                     old doc: is_latest=False (kept for audit)
+                     new doc: version = old+1, is_latest=True
+                     used for "Replace Document" flow only
 
-  update_document()  → creates a NEW VERSION of an EXISTING document
-                       old record's is_latest → False
-                       new record's version = old version + 1
-                       use this for "Replace Document" flow only
+delete_document()  → soft-deletes DB record + hard-deletes from S3
+                     does NOT promote any other doc
+                     each doc is independent — no version chain to promote
 
-This fixes the bug where uploading 3 files only showed 1 (the last one)
-because upload_document was incorrectly demoting all previous docs to
-is_latest=False, treating them as old versions instead of independent docs.
+delete_client/project → fetch all docs for that client/project
+                         call delete_document() on each one
 
-─────────────────────────────────────────────────────────────
-S3 FOLDER STRUCTURE:
-  SOW/client/<client_id>/<uuid8>_<filename>
-  SOW/project/<project_id>/<uuid8>_<filename>
-
-─────────────────────────────────────────────────────────────
-DOWNLOAD SECURITY:
-  get_download_url() still exists for internal use.
-  The controller uses boto3 directly to stream file bytes through Django
-  so no pre-signed URL is ever sent to the frontend.
-─────────────────────────────────────────────────────────────
+SECURE DOWNLOAD:
+  stream_s3_file() streams bytes through Django.
+  S3 URL never sent to frontend.
+  JWT token required — no token = 401.
+──────────────────────────────────────────────────────────────
 """
 
 import logging
@@ -48,7 +43,7 @@ from pulse_app.constants.document_codes import DocumentCodes
 logger = logging.getLogger(__name__)
 
 
-# ── Private helpers ───────────────────────────────────────────────────────────
+# ── Private helpers ────────────────────────────────────────────────────────
 
 def _raise_if(condition: bool, code: str):
     if condition:
@@ -96,21 +91,19 @@ def _delete_from_s3(s3_key: str):
         raise AppException(DocumentCodes.Error.S3_DELETE_FAILED)
 
 
-def _build_s3_key(folder_prefix: str, filename: str) -> str:
-    """
-    Build S3 key using the provided folder prefix.
-    folder_prefix should be:
-      SOW/client/<client_id>   or   SOW/project/<project_id>
-
-    Result: SOW/client/<client_id>/<uuid8>_<filename>
-    """
+def _build_s3_key(category: str, context_id, filename: str) -> str:
     unique_id = uuid.uuid4().hex[:8]
     safe_name = filename.replace(" ", "_")
-    return f"{folder_prefix.rstrip('/')}/{unique_id}_{safe_name}"
+    key_map = {
+        Document.CATEGORY_CLIENT:  f"Document/Client/{context_id}/{unique_id}_{safe_name}",
+        Document.CATEGORY_PROJECT: f"SOW/project/{context_id}/{unique_id}_{safe_name}",
+    }
+    _raise_if(category not in key_map, DocumentCodes.Validation.INVALID_CATEGORY)
+    return key_map[category]
 
 
 def generate_presigned_url(s3_key: str, expiry: int = 3600) -> str:
-    """Generate a pre-signed GET URL (used for View/eye icon only, not Download)."""
+    """Internal use only — stored in doc.s3_url. Never sent to frontend for download."""
     try:
         return _get_s3_client().generate_presigned_url(
             "get_object",
@@ -118,8 +111,25 @@ def generate_presigned_url(s3_key: str, expiry: int = 3600) -> str:
             ExpiresIn=expiry,
         )
     except ClientError as e:
-        logger.error("Pre-signed URL failed key=%s: %s", s3_key, e)
+        logger.error("Presigned URL failed key=%s: %s", s3_key, e)
         raise AppException(DocumentCodes.Error.S3_URL_GENERATION_FAILED)
+
+
+def stream_s3_file(s3_key: str):
+    """
+    Fetch file bytes from S3 and return StreamingBody.
+    Used by download_document view — streams bytes through Django.
+    S3 URL is never exposed to the client.
+    """
+    try:
+        response = _get_s3_client().get_object(
+            Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+            Key=s3_key,
+        )
+        return response["Body"]
+    except ClientError as e:
+        logger.error("S3 stream failed key=%s: %s", s3_key, e)
+        raise AppException(DocumentCodes.Error.S3_UPLOAD_FAILED)
 
 
 def _serialize_doc(doc: Document, url: str) -> dict:
@@ -142,28 +152,10 @@ def _serialize_doc(doc: Document, url: str) -> dict:
 
 
 def _refresh_and_serialize(doc: Document) -> dict:
-    """Refresh pre-signed URL for View (eye icon), save, serialize."""
     fresh_url  = generate_presigned_url(doc.s3_key)
     doc.s3_url = fresh_url
     doc.save(update_fields=["s3_url"])
     return _serialize_doc(doc, fresh_url)
-
-
-def _build_version_filter(doc: Document) -> dict:
-    """
-    Build filter dict scoped to the specific document's version group.
-    A version group = same file uploaded then replaced (same client/project + same original filename pattern).
-    We scope by: category + org_id + context FK + is_deleted=False.
-    """
-    base = {
-        "category":   doc.category,
-        "org_id":     doc.org_id,
-        "is_deleted": False,
-    }
-    if doc.project_id:
-        return {**base, "project_id": doc.project_id, "id": doc.id}
-    else:
-        return {**base, "client_id": doc.client_id, "id": doc.id}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -172,18 +164,11 @@ def _build_version_filter(doc: Document) -> dict:
 
 class S3DocumentService:
 
-    # ── Upload (NEW independent document) ────────────────────────────────────
-    #
-    # IMPORTANT: upload_document creates a BRAND NEW independent document.
-    # It does NOT touch or demote any existing documents.
-    #
-    # Uploading 3 files → 3 independent documents, each with version=1
-    # Each shows up separately in the list with is_latest=True
-    #
-    # Version history only applies inside update_document() when
-    # the user explicitly replaces one specific document.
+    # ── Upload — INDEPENDENT new document ────────────────────────────────────
+    # Each call creates one brand new document with version=1, is_latest=True.
+    # Does NOT touch or demote any other existing documents.
+    # Uploading 3 files = 3 independent rows, all visible in list.
     # ─────────────────────────────────────────────────────────────────────────
-
     @staticmethod
     def upload_document(
         file_obj,
@@ -197,30 +182,12 @@ class S3DocumentService:
         client=None,
         change_note=None,
         doc_type: str = None,
-        folder_prefix: str = None,
     ) -> Document:
-        """
-        Upload a brand new independent SOW document.
-
-        Every call to this method creates a SEPARATE document with version=1.
-        Uploading 3 files = 3 rows in DB, all with is_latest=True.
-        They are NOT versions of each other — they are independent documents.
-
-        Version history (old → new) is only created by update_document().
-        """
-        # Build S3 key using folder_prefix or fall back to category-based path
-        if folder_prefix:
-            s3_key = _build_s3_key(folder_prefix, filename)
-        elif category == Document.CATEGORY_CLIENT:
-            s3_key = _build_s3_key(f"SOW/client/{context_id}", filename)
-        else:
-            s3_key = _build_s3_key(f"SOW/project/{context_id}", filename)
-
-        # Upload to S3
+        s3_key = _build_s3_key(category, context_id, filename)
         _upload_to_s3(s3_key, file_obj, content_type)
 
-        # Create DB record — version=1, is_latest=True, INDEPENDENT
-        # We do NOT touch any existing documents
+        # Create independent document — version=1, is_latest=True always
+        # DO NOT touch any other existing documents
         doc = Document.objects.create(
             org_id=org_id,
             category=category,
@@ -232,30 +199,26 @@ class S3DocumentService:
             s3_url=generate_presigned_url(s3_key),
             file_size=getattr(file_obj, "size", None),
             content_type=content_type,
-            version=1,          # always 1 for a brand new upload
-            is_latest=True,     # always True for a brand new upload
+            version=1,        # always 1 — independent upload
+            is_latest=True,   # always True — independent upload
             change_note=change_note,
             uploaded_by=uploaded_by,
             updated_by=uploaded_by,
         )
 
         logger.info(
-            "upload_document: created doc id=%s file=%s version=1 client=%s project=%s",
-            doc.id, filename, client.id if client else None,
+            "upload_document: new independent doc id=%s file=%s client=%s project=%s",
+            doc.id, filename,
+            client.id if client else None,
             project.id if project else None,
         )
         return doc
 
-    # ── Update (NEW VERSION of an existing document) ──────────────────────────
-    #
-    # This is the "Replace Document" flow.
-    # Old doc: is_latest → False (kept for audit)
-    # New doc: version = old.version + 1, is_latest = True
-    #
-    # Called when user clicks "Replace Document" on the edit page.
-    # They pass the old doc_id + new file.
+    # ── Update — NEW VERSION of one specific existing document ────────────────
+    # Only used for "Replace Document" flow.
+    # Old doc: is_latest=False (kept for audit trail).
+    # New doc: version = old.version + 1, is_latest=True.
     # ─────────────────────────────────────────────────────────────────────────
-
     @staticmethod
     def update_document(
         document_id,
@@ -265,21 +228,16 @@ class S3DocumentService:
         updated_by,
         change_note: str = None,
     ) -> Document:
-        """
-        Create a new version of a specific existing document.
-        Old record: is_latest=False (preserved for audit trail).
-        New record: version = old.version + 1, is_latest=True.
-        """
         old_doc = _get_document_or_raise(document_id)
 
-        # Build S3 key in same folder as old doc
-        folder = "/".join(old_doc.s3_key.split("/")[:-1])  # strip filename
-        new_key = _build_s3_key(folder, filename)
+        # Build S3 key in same folder as the old doc
+        folder  = "/".join(old_doc.s3_key.split("/")[:-1])
+        new_key = f"{folder}/{uuid.uuid4().hex[:8]}_{filename.replace(' ', '_')}"
 
         _upload_to_s3(new_key, file_obj, content_type)
 
         with transaction.atomic():
-            # Demote old version only
+            # Demote only this specific old doc
             old_doc.is_latest = False
             old_doc.save(update_fields=["is_latest"])
 
@@ -307,70 +265,32 @@ class S3DocumentService:
         )
         return new_doc
 
-    # ── Delete ────────────────────────────────────────────────────────────────
-
+    # ── Delete — soft-delete DB + hard-delete S3 ──────────────────────────────
+    # Each doc is independent — no version promotion needed.
+    # Just mark is_deleted=True in DB and delete from S3.
+    # ─────────────────────────────────────────────────────────────────────────
     @staticmethod
     def delete_document(document_id, deleted_by) -> str:
-        """
-        Soft-delete DB record + hard-delete from S3.
-        If this was is_latest, promote the previous version of the SAME doc group.
-        """
         doc = _get_document_or_raise(document_id)
+
+        # Hard-delete from S3
         _delete_from_s3(doc.s3_key)
 
-        with transaction.atomic():
-            was_latest     = doc.is_latest
-            doc.is_deleted = True
-            doc.is_latest  = False
-            doc.updated_by = deleted_by
-            doc.save(update_fields=["is_deleted", "is_latest", "updated_by", "updated_at"])
+        # Soft-delete in DB — no version promotion needed
+        doc.is_deleted = True
+        doc.is_latest  = False
+        doc.updated_by = deleted_by
+        doc.save(update_fields=["is_deleted", "is_latest", "updated_by", "updated_at"])
 
-            # If this was the latest version of its group, promote previous version.
-            # A "group" = same client/project + same original doc (matched by s3_key prefix).
-            # We look for other non-deleted records with the same client/project
-            # that are NOT this doc, and pick the most recent is_latest=False one.
-            if was_latest:
-                context_filter = {
-                    "category":   doc.category,
-                    "org_id":     doc.org_id,
-                    "is_deleted": False,
-                    "is_latest":  False,
-                }
-                if doc.project_id:
-                    context_filter["project_id"] = doc.project_id
-                else:
-                    context_filter["client_id"] = doc.client_id
-
-                # Only promote if there's a previous version (same file group)
-                # We identify the group by looking for docs with matching prefix
-                # in s3_key (same folder + similar filename)
-                key_prefix = "/".join(doc.s3_key.split("/")[:-1])  # folder path
-                prev = (
-                    Document.objects
-                    .filter(**context_filter, s3_key__startswith=key_prefix + "/")
-                    .order_by("-version")
-                    .first()
-                )
-                if prev:
-                    prev.is_latest = True
-                    prev.save(update_fields=["is_latest"])
-                    logger.info(
-                        "delete_document: promoted v%s id=%s as latest",
-                        prev.version, prev.id,
-                    )
-
-        logger.info("delete_document: soft-deleted id=%s", document_id)
+        logger.info(
+            "delete_document: soft-deleted id=%s file=%s from S3 key=%s",
+            doc.id, doc.file_name, doc.s3_key,
+        )
         return str(doc.id)
 
-    # ── List (latest docs — one per independent upload) ───────────────────────
-
+    # ── List latest docs ───────────────────────────────────────────────────────
     @staticmethod
     def list_documents(category: str, org_id, context_id_field: str, context_id) -> list:
-        """
-        List all LATEST documents for a client or project.
-        Each independent upload appears as a separate row.
-        Results ordered by created_at descending (newest first).
-        """
         docs = Document.objects.filter(
             category=category,
             org_id=org_id,
@@ -378,42 +298,25 @@ class S3DocumentService:
             is_latest=True,
             **{context_id_field: context_id},
         ).order_by("-created_at")
-
         return [_refresh_and_serialize(doc) for doc in docs]
 
-    # ── Version history ───────────────────────────────────────────────────────
-
+    # ── Version history ────────────────────────────────────────────────────────
     @staticmethod
     def list_versions(category: str, org_id, context_id_field: str, context_id) -> list:
-        """All versions (including replaced ones) for audit trail."""
         docs = Document.objects.filter(
             category=category,
             org_id=org_id,
             is_deleted=False,
             **{context_id_field: context_id},
         ).order_by("-created_at", "-version")
-
         return [_refresh_and_serialize(doc) for doc in docs]
 
-    # ── Download URL (internal use — for View/eye icon only) ─────────────────
-
+    # ── Get document for streaming download ───────────────────────────────────
     @staticmethod
-    def get_download_url(document_id) -> dict:
+    def get_document_for_streaming(document_id) -> Document:
         """
-        Generate a fresh pre-signed URL.
-        Used internally for the View (eye icon) feature only.
-        NOT used for the Download button — that streams through Django.
+        Fetch Document metadata for the download view.
+        View calls stream_s3_file(doc.s3_key) to stream bytes through Django.
+        S3 URL is never sent to the client.
         """
-        doc       = _get_document_or_raise(document_id)
-        fresh_url = generate_presigned_url(doc.s3_key)
-        doc.s3_url = fresh_url
-        doc.save(update_fields=["s3_url"])
-
-        return {
-            "id":         str(doc.id),
-            "doc_type":   doc.doc_type,
-            "file_name":  doc.file_name,
-            "url":        fresh_url,
-            "version":    doc.version,
-            "expires_in": "3600 seconds",
-        }
+        return _get_document_or_raise(document_id)

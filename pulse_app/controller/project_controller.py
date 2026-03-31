@@ -1,29 +1,11 @@
 """
 pulse_app/controller/project_controller.py
 
-DOCUMENT BEHAVIOUR PER ENDPOINT:
-  POST   /org/.../projects                 → create_project
-         Upload SOW files in same request. Response includes documents[].
-
-  GET    /org/<org_id>/projects/<id>       → get_project_detail
-         Returns project detail + documents[] with can_manage flag.
-         can_manage=true  → Admin/Sales/Finance → eye icon + Download + Delete
-         can_manage=false → all other roles     → eye icon only
-
-  PUT    /org/.../projects/<id>            → update_project
-         Upload new SOW files + delete existing docs in same request.
-         delete_doc_ids: comma-separated (flat field) or array inside data JSON.
-         Response includes updated documents[].
-
-  DELETE /org/.../project/<id>             → delete_project
-         Soft-deletes the project AND deletes ALL its SOW documents from S3.
-
-PERMISSIONS:
-  Admin, Sales, Finance  → upload / update / download / delete docs
-  All other roles        → view only (can_manage=false)
-
-S3 PATH  : SOW/project/<project_id>/<uuid>_<filename>
-doc_type : always Document.DOC_TYPE_SOW ("SOW")
+FILE SIZE VALIDATION — same as client_controller:
+  Max 20 MB per file.
+  Files over 20 MB → rejected with clear error.
+  Valid files in same request → still uploaded.
+  rejected_files[] in response → frontend shows per-file error.
 """
 import json
 import logging
@@ -44,10 +26,16 @@ from pulse_app.utils.exception_handler import (
     success_response,
     validation_error_response,
 )
+from pulse_app.utils.document_upload_helper import (
+    upload_sow_files_from_request,
+    delete_sow_docs_from_request,
+    fetch_documents_for_response,
+)
 
 from pulse_app.model import Project
 from pulse_app.model.document import Document
 from pulse_app.model.user import User
+from pulse_app.service.s3_service import S3DocumentService
 
 from pulse_app.serializers.project_create_serializer import ProjectCreateSerializer
 from pulse_app.serializers.project_detail_serializer import ProjectDetailSerializer
@@ -65,27 +53,9 @@ from pulse_app.service.dropdown_service import (
     get_org_project_dropdown_service,
 )
 from pulse_app.service.resource_allocation_service import ResourceAllocationService
-from pulse_app.service.s3_service import S3DocumentService
-
 from pulse_app.utils.review_cycle_validator import validate_review_period
 
 logger = logging.getLogger(__name__)
-
-MAX_FILE_SIZE = 20 * 1024 * 1024
-_WRITE_ROLES  = {"admin", "sales", "finance"}
-
-
-# ── Permission helpers ────────────────────────────────────────────────────────
-
-def _role_name(user) -> str:
-    try:
-        return (user.role.name or "").strip().lower()
-    except AttributeError:
-        return ""
-
-
-def _can_write_doc(user) -> bool:
-    return _role_name(user) in _WRITE_ROLES
 
 
 # ── Mixed content-type parsing ────────────────────────────────────────────────
@@ -103,144 +73,41 @@ def _parse_request_data(request) -> dict:
     return request.data
 
 
-# ── Document helpers ──────────────────────────────────────────────────────────
-
-def _doc_to_dict(doc: Document, can_manage: bool) -> dict:
-    return {
-        "id":           str(doc.id),
-        "doc_type":     doc.doc_type,        # always "SOW"
-        "file_name":    doc.file_name,
-        "url":          doc.s3_url,
-        "file_size":    doc.file_size,
-        "content_type": doc.content_type,
-        "version":      doc.version,
-        "is_latest":    doc.is_latest,
-        "change_note":  doc.change_note,
-        "uploaded_by":  str(doc.uploaded_by_id) if doc.uploaded_by_id else None,
-        "can_manage":   can_manage,
-        "created_at":   doc.created_at.isoformat(),
-        "updated_at":   doc.updated_at.isoformat(),
-    }
-
-
-def _fetch_project_documents(project_id: str, org_id: str, user) -> list:
-    raw_docs   = S3DocumentService.list_documents(
-        category=Document.CATEGORY_PROJECT,
-        org_id=org_id,
-        context_id_field="project_id",
-        context_id=project_id,
-    )
-    can_manage = _can_write_doc(user)
-    for doc in raw_docs:
-        doc["can_manage"] = can_manage
-    return raw_docs
-
-
-def _upload_sow_files(request, project_obj: Project, org_id: str) -> list:
-    """
-    Upload every sow_file from multipart request.
-    S3 path: SOW/project/<project_id>/<filename>
-    doc_type: SOW always.
-    """
-    files = request.FILES.getlist("sow_file")
-    if not files or not _can_write_doc(request.user):
-        return []
-
-    parsed   = _parse_request_data(request)
-    sow_note = (
-        request.POST.get("sow_note")
-        or request.POST.get("change_note")
-        or parsed.get("sow_note")
-        or parsed.get("change_note")
-        or None
-    )
-
-    uploaded = []
-    for file_obj in files:
-        if file_obj.size > MAX_FILE_SIZE:
-            logger.warning("_upload_sow_files: %s too large — skipped", file_obj.name)
-            continue
-
-        logger.info("_upload_sow_files: project=%s file=%s by=%s",
-                    project_obj.id, file_obj.name, request.user.id)
-
-        doc = S3DocumentService.upload_document(
-            file_obj=file_obj,
-            filename=file_obj.name,
-            content_type=file_obj.content_type or "application/octet-stream",
-            category=Document.CATEGORY_PROJECT,
-            doc_type=Document.DOC_TYPE_SOW,       # always SOW
-            org_id=org_id,
-            context_id=str(project_obj.id),
-            uploaded_by=request.user,
-            project=project_obj,
-            change_note=sow_note,
-            folder_prefix=f"SOW/project/{project_obj.id}",
-        )
-        uploaded.append(_doc_to_dict(doc, can_manage=True))
-
-    return uploaded
-
-
-def _delete_sow_docs(request, user) -> list:
-    if not _can_write_doc(user):
-        return []
-
-    raw = request.POST.get("delete_doc_ids", "").strip()
-    if raw:
-        doc_ids = [d.strip() for d in raw.split(",") if d.strip()]
-    else:
-        val = _parse_request_data(request).get("delete_doc_ids")
-        if isinstance(val, list):
-            doc_ids = [str(v).strip() for v in val if v]
-        elif isinstance(val, str):
-            doc_ids = [d.strip() for d in val.split(",") if d.strip()]
-        else:
-            doc_ids = []
-
-    deleted = []
-    for doc_id in doc_ids:
-        try:
-            S3DocumentService.delete_document(doc_id, user)
-            deleted.append(doc_id)
-            logger.info("_delete_sow_docs: doc=%s deleted by user=%s", doc_id, user.id)
-        except Exception as exc:
-            logger.warning("_delete_sow_docs: failed doc=%s — %s", doc_id, exc)
-    return deleted
-
+# ── Delete all project docs (cascade on project delete) ───────────────────────
 
 def _delete_all_project_docs(project_id: str, org_id: str, user):
-    """Delete ALL SOW documents for a project. Called when project is deleted."""
     docs = Document.objects.filter(
         category=Document.CATEGORY_PROJECT,
         org_id=org_id,
         project_id=project_id,
         is_deleted=False,
     )
+    count = 0
     for doc in docs:
         try:
             S3DocumentService.delete_document(str(doc.id), user)
-            logger.info("_delete_all_project_docs: deleted doc=%s for project=%s",
-                        doc.id, project_id)
+            count += 1
         except Exception as exc:
             logger.warning("_delete_all_project_docs: failed doc=%s — %s", doc.id, exc)
+    logger.info("_delete_all_project_docs: deleted %s docs for project=%s", count, project_id)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CREATE PROJECT
+# POST /api/v1/org/<org_id>/clients/<client_id>/users/<user_id>/projects
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Create Project",
     description=(
-        "Create a project. Supports two content types:\n\n"
-        "**`application/json`** — project fields as JSON. No file upload.\n\n"
-        "**`multipart/form-data`** — send fields as JSON string in `data` key "
-        "+ `sow_file` (repeatable) + `sow_note`.\n\n"
-        "doc_type is always set to **SOW**.\n"
-        "S3 path: `SOW/project/<project_id>/<filename>`\n\n"
-        "Doc upload: Admin/Sales/Finance only.\n"
-        "**Response includes `documents[]`.**"
+        "Create a project with optional SOW document upload.\n\n"
+        "**Content-Type: multipart/form-data**\n"
+        "- `data` — JSON string with all project fields\n"
+        "- `sow_file` — File, repeat for multiple (PDF/DOC/DOCX)\n"
+        "- `sow_note` — Text (optional)\n\n"
+        "**File size limit: 20 MB per file.**\n"
+        "Files over 20 MB are rejected — others still upload.\n"
+        "Check `rejected_files[]` in response for per-file errors."
     ),
     tags=["Project"],
 )
@@ -261,35 +128,42 @@ def create_project(request, org_id, client_id, user_id):
             user_id=user_id,
         )
 
-    documents = _upload_sow_files(request, project, str(org_id))
+    uploaded, rejected = upload_sow_files_from_request(
+        request=request,
+        owner_obj=project,
+        org_id=str(org_id),
+        category=Document.CATEGORY_PROJECT,
+        folder_prefix=f"SOW/project/{project.id}",
+    )
+
+    if rejected:
+        logger.warning(
+            "create_project: %s files rejected for project=%s",
+            len(rejected), project.id,
+        )
 
     return success_response(
         ProjectCodes.Success.PROJECT_CREATED_SUCCESSFULLY,
         data={
-            "projectId":   str(project.id),
-            "projectName": project.name,
-            "documents":   documents,
+            "projectId":      str(project.id),
+            "projectName":    project.name,
+            "documents":      uploaded,
+            "rejected_files": rejected,
         },
     )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # GET PROJECT DETAIL
+# GET /api/v1/org/<org_id>/projects/<project_id>
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Get Project Detail",
     description=(
         "Fetch full project details including SOW documents.\n\n"
-        "**`documents[]` fields:**\n"
-        "- `id` — use as `doc_id` for download/delete\n"
-        "- `doc_type` — always `SOW`\n"
-        "- `file_name`, `url` (pre-signed for eye icon), `version`, "
-        "`change_note`, `created_at`\n"
-        "- `can_manage`:\n"
-        "  - `true` → Admin/Sales/Finance → show **eye icon + Download + Delete**\n"
-        "  - `false` → all other roles → show **eye icon only**\n\n"
-        "All authenticated users can call this."
+        "`can_manage=true` → Admin/Sales/Finance → show Download, Remove, Replace.\n"
+        "`can_manage=false` → other roles → View only."
     ),
     tags=["Project"],
 )
@@ -302,30 +176,33 @@ def get_project_detail(request, org_id, project_id):
     serializer = ProjectDetailSerializer(project)
     data       = dict(serializer.data)
 
-    data["documents"] = _fetch_project_documents(str(project_id), str(org_id), request.user)
+    data["documents"] = fetch_documents_for_response(
+        context_id=str(project_id),
+        org_id=str(org_id),
+        category=Document.CATEGORY_PROJECT,
+        context_id_field="project_id",
+        user=request.user,
+    )
 
     return success_response(ProjectCodes.Success.PROJECT_FETCHED_SUCCESSFULLY, data=data)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # UPDATE PROJECT
+# PUT /api/v1/org/<org_id>/clients/<client_id>/users/<user_id>/projects/<project_id>
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Update Project",
     description=(
-        "Update project fields and manage SOW documents in **one request**.\n\n"
-        "**`application/json`:**\n"
-        "```json\n"
-        '{ "project_name": "...", "delete_doc_ids": ["uuid1"] }\n'
-        "```\n\n"
-        "**`multipart/form-data`:**\n"
-        "- `data` — JSON string with updated fields + optional `delete_doc_ids`\n"
-        "- `sow_file` *(repeatable)* — new files to upload\n"
-        "- `sow_note` *(optional)*\n"
-        "- `delete_doc_ids` *(optional)* — comma-separated IDs to delete\n\n"
-        "**Response includes `documents[]`** — full list after update.\n\n"
-        "Doc actions: Admin/Sales/Finance only."
+        "Update project fields and manage SOW documents in one request.\n\n"
+        "**multipart/form-data keys:**\n"
+        "- `data` — JSON string with updated fields\n"
+        "- `sow_file` — new File(s) (repeat for multiple)\n"
+        "- `sow_note` — change note\n"
+        "- `delete_doc_ids` — comma-separated IDs to delete\n\n"
+        "**File size limit: 20 MB per file.**\n"
+        "Check `rejected_files[]` in response for per-file errors."
     ),
     tags=["Project"],
 )
@@ -346,9 +223,29 @@ def update_project(request, org_id, client_id, user_id, project_id):
     logger.info("update_project project=%s org=%s", project_id, org_id)
     serializer.save()
 
-    deleted_ids    = _delete_sow_docs(request, request.user)
-    newly_uploaded = _upload_sow_files(request, project, str(org_id))
-    all_documents  = _fetch_project_documents(str(project_id), str(org_id), request.user)
+    deleted_ids = delete_sow_docs_from_request(request, request.user)
+
+    newly_uploaded, rejected = upload_sow_files_from_request(
+        request=request,
+        owner_obj=project,
+        org_id=str(org_id),
+        category=Document.CATEGORY_PROJECT,
+        folder_prefix=f"SOW/project/{project_id}",
+    )
+
+    if rejected:
+        logger.warning(
+            "update_project: %s files rejected for project=%s",
+            len(rejected), project_id,
+        )
+
+    all_documents = fetch_documents_for_response(
+        context_id=str(project_id),
+        org_id=str(org_id),
+        category=Document.CATEGORY_PROJECT,
+        context_id_field="project_id",
+        user=request.user,
+    )
 
     return success_response(
         ProjectCodes.Success.PROJECT_UPDATED_SUCCESSFULLY,
@@ -357,19 +254,19 @@ def update_project(request, org_id, client_id, user_id, project_id):
             "deleted_doc_ids": deleted_ids,
             "new_documents":   newly_uploaded,
             "documents":       all_documents,
+            "rejected_files":  rejected,
         },
     )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # DELETE PROJECT
+# DELETE /api/v1/org/.../project/<project_id>
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Delete Project",
-    description=(
-        "Soft-delete a project and **permanently delete all its SOW documents** from S3."
-    ),
+    description="Soft-delete project and permanently delete all its SOW documents from S3.",
     tags=["Project"],
 )
 @api_view(["DELETE"])
@@ -377,10 +274,9 @@ def update_project(request, org_id, client_id, user_id, project_id):
 def delete_project(request, org_id, client_id, user_id, project_id):
     logger.info("delete_project project=%s org=%s by user=%s", project_id, org_id, user_id)
 
-    # Delete all SOW docs from S3 before soft-deleting the project
     _delete_all_project_docs(str(project_id), str(org_id), request.user)
-
     project = ProjectService.delete_project(project_id, org_id, client_id, user_id)
+
     return success_response(
         ProjectCodes.Success.PROJECT_DELETED_SUCCESSFULLY,
         data={"projectId": str(project.id)},
@@ -388,7 +284,7 @@ def delete_project(request, org_id, client_id, user_id, project_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# PROJECTS HUB & DROPDOWNS
+# PROJECTS HUB & DROPDOWNS (unchanged)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(summary="Projects Hub", request=ListProjectsHubRequestSerializer, tags=["Project"])
@@ -423,7 +319,7 @@ def get_org_project_dropdown(request, org_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# REVIEWER
+# REVIEWER (unchanged)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(summary="Add or Update Reviewer", tags=["Project"])
@@ -451,7 +347,7 @@ def get_add_reviewer(request, project_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# RESOURCE ALLOCATION
+# RESOURCE ALLOCATION (unchanged)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(summary="Get Resource Allocation Detail", tags=["Project"])
@@ -519,7 +415,7 @@ def extend_resource_allocation(request, org_id, project_id, user_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# CONSOLIDATION
+# CONSOLIDATION (unchanged)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(

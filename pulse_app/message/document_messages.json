@@ -32,8 +32,8 @@
   "DOC-006": {
     "httpStatus": 200,
     "type": "SUCCESS",
-    "message": "Download URL generated successfully",
-    "description": "Pre-signed URL generated for SOW file download."
+    "message": "Download started",
+    "description": "File is being streamed securely through Django."
   },
   "DOC-NOT-FOUND": {
     "httpStatus": 404,
@@ -63,7 +63,7 @@
     "httpStatus": 400,
     "type": "ERROR",
     "message": "No file provided",
-    "description": "Request must include a file in the 'sow_file' field."
+    "description": "Request must include at least one file in the sow_file field."
   },
   "DOC-VAL-002": {
     "httpStatus": 400,
@@ -80,8 +80,8 @@
   "DOC-VAL-004": {
     "httpStatus": 400,
     "type": "ERROR",
-    "message": "File too large",
-    "description": "Maximum allowed file size is 20 MB."
+    "message": "File size exceeds the 20 MB limit",
+    "description": "One or more uploaded files exceed the maximum allowed size of 20 MB. Please reduce the file size and try again."
   },
   "DOC-VAL-005": {
     "httpStatus": 400,
@@ -93,6 +93,6 @@
     "httpStatus": 400,
     "type": "ERROR",
     "message": "Invalid JSON in request field",
-    "description": "The 'request' field must contain valid JSON or be left empty."
+    "description": "The request field must contain valid JSON or be left empty."
   }
 }
