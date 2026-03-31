@@ -241,16 +241,11 @@ class ProjectService:
         response_data = []
 
         for project in queryset[start:start + page_size]:
-            technical, execution, devops, consolidated = ProjectHubSerializer.generate_scores()
             response_data.append({
                 "project_id":    project.id,
                 "project_name":  project.name,
                 "client_id":     project.client.id   if project.client   else None,
                 "client_name":   project.client.name if project.client   else None,
-                "technical":     technical,
-                "execution":     execution,
-                "devops":        devops,
-                "consolidated":  consolidated,
                 "status_id":     project.project_status.id   if project.project_status else None,
                 "status_name":   project.project_status.name if project.project_status else None,
             })
