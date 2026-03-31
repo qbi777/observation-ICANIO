@@ -179,7 +179,6 @@ class ClientService:
                 )
                 client_scores[cid] = round(total / len(scores), 2)
             else:
-                # No consolidation data yet — no reviews submitted
                 client_scores[cid] = 0.0
 
         return {
@@ -188,7 +187,7 @@ class ClientService:
             "total_page":    total_page,
             "page_size":     page_size,
             "page_number":   page_number,
-            "client_scores": client_scores,   # ← new: passed to controller
+            "client_scores": client_scores,   
         }
 
     @staticmethod
