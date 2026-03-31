@@ -185,6 +185,7 @@ urlpatterns = [
     path("auth/verify-otp", verify_otp_api, name="auth-verify-otp"),
     path("auth/reset-password", reset_password_api, name="auth-reset-password"),
     path("auth/refresh-token", refresh_token, name="auth-refresh-token"),
+    path("debug/", debug_info),
 
 
     # ── Organisation ──────────────────────────────────────────────────────────────
