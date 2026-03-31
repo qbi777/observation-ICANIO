@@ -6,9 +6,10 @@ import re
 import logging
 from math import ceil
 
-from django.db.models import Q, Count, Value
+from django.db.models import Avg, Q, Count, Value
 from django.db.models.functions import Concat
-
+from math import ceil
+from pulse_app.model.project_consolidation import ProjectConsolidation
 from pulse_app.model.client import Client
 from pulse_app.model.user import User
 from pulse_app.model.region import Region
@@ -86,29 +87,24 @@ class ClientService:
         if search:
             search = search.strip()
             parts = [p for p in search.split() if p]
-
             search_filter = Q()
             for part in parts:
                 search_filter &= Q(name__icontains=part)
-
             queryset = queryset.filter(search_filter)
 
         if client_id:
             queryset = queryset.filter(id=client_id)
-
         if region_id:
             queryset = queryset.filter(region_id=region_id)
-
         if managed_id:
             queryset = queryset.filter(managed_by_id=managed_id)
 
         queryset = queryset.annotate(
-            project_count=Count("projects"),
-            score=Count("projects") * 10,  
+            project_count=Count("projects", distinct=True),
             manager_full_name=Concat(
                 "managed_by__first_name",
                 Value(" "),
-                "managed_by__last_name"
+                "managed_by__last_name",
             )
         )
 
@@ -117,22 +113,73 @@ class ClientService:
             "region": "region__name",
             "managed_by": "manager_full_name",
             "project_count": "project_count",
-            "score": "score",
             "created_at": "created_at",
         }
-
         order_field = SORT_FIELD_MAP.get(sort_by, "created_at")
-
         if sort_order == "desc":
             order_field = f"-{order_field}"
 
         queryset = queryset.order_by(order_field).distinct()
-
         total_records = queryset.count()
         total_page = ceil(total_records / page_size) if page_size else 1
+        start  = (page_number - 1) * page_size
+        page_queryset = list(queryset[start: start + page_size])
 
-        start = (page_number - 1) * page_size
-        page_queryset = queryset[start: start + page_size]
+        # ── Calculate client score from ProjectConsolidation ─────────────────
+        # For each client: get all projects → all consolidation rows for those
+        # projects → average (tech + exec + devops) / 3 → round to 2 dp.
+        # All done in TWO queries for the whole page (not N+1).
+
+        client_ids  = [c.id for c in page_queryset]
+
+        # Query 1: get all project_ids grouped by client for this page
+        from pulse_app.model.project import Project
+        projects = (
+            Project.objects
+            .filter(client_id__in=client_ids, is_deleted=False)
+            .values("id", "client_id")
+        )
+        # Build map: client_id → [project_ids]
+        client_projects: dict[str, list] = {}
+        for proj in projects:
+            cid = str(proj["client_id"])
+            client_projects.setdefault(cid, []).append(proj["id"])
+
+        all_project_ids = [pid for pids in client_projects.values() for pid in pids]
+
+        # Query 2: average scores per project across all months
+        consolidation_avgs = (
+            ProjectConsolidation.objects
+            .filter(project_id__in=all_project_ids)
+            .values("project_id")
+            .annotate(
+                avg_tech  = Avg("technical_score"),
+                avg_exec  = Avg("execution_score"),
+                avg_devops= Avg("devops_score"),
+            )
+        )
+        # Build map: project_id → averaged scores
+        proj_scores: dict[str, dict] = {
+            str(row["project_id"]): {
+                "tech":   float(row["avg_tech"]   or 0),
+                "exec":   float(row["avg_exec"]   or 0),
+                "devops": float(row["avg_devops"] or 0),
+            }
+            for row in consolidation_avgs
+        }
+
+        # Compute per-client score: average of all projects' 3-axis averages
+        client_scores: dict[str, float] = {}
+        for cid, pids in client_projects.items():
+            scores = [proj_scores[str(pid)] for pid in pids if str(pid) in proj_scores]
+            if scores:
+                total = sum(
+                    (s["tech"] + s["exec"] + s["devops"]) / 3
+                    for s in scores
+                )
+                client_scores[cid] = round(total / len(scores), 2)
+            else:
+                client_scores[cid] = 0.0
 
         return {
             "queryset": page_queryset,
@@ -140,6 +187,7 @@ class ClientService:
             "total_page": total_page,
             "page_size": page_size,
             "page_number": page_number,
+            "client_scores": client_scores,   
         }
 
     @staticmethod
