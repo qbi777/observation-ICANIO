@@ -35,6 +35,22 @@ class EmployeeSeedService:
         return system_user
 
     @classmethod
+    def _parse_experience(cls, value, row_num=None):
+        """
+        Safely parse experience string to float.
+        Returns 0.0 for empty / invalid / 'NA' values.
+        CSV header is 'Experience' (capital E).
+        """
+        if not value or str(value).strip().lower() in ('na', '', 'none'):
+            return 0.0
+        try:
+            return float(str(value).strip())
+        except ValueError:
+            if row_num:
+                logger.warning(f"Row {row_num}: Invalid experience value '{value}', defaulting to 0.0")
+            return 0.0
+
+    @classmethod
     def seed_employees(cls, organization_id=None):
         """
         Seed Employee users from employee.csv
@@ -51,8 +67,20 @@ class EmployeeSeedService:
 
         Returns:
             dict: Contains success status, inserted/skipped counts, and errors
+
+        Seed Employee users from employee.csv
+
+        CSV columns:
+            email, password, first_name, last_name,
+            designation, reporting_to, department, Experience
+
+        What gets stored where:
+            users table          → email, password, first_name, last_name,
+                                   organization_id, role_id, reporting_to_id
+            personal_profiles    → designation_id, department_id,
+                                   employee_id, hire_date
+            skillsets            → total_experience  ← from Experience column
         """
-        validate_org(organization_id)
         file_path = os.path.join(cls.SEEDS_DIR, 'employee.csv')
         inserted_count = 0
         skipped_count = 0
@@ -139,7 +167,7 @@ class EmployeeSeedService:
                     'designation',
                     'reporting_to',
                     'department',
-                    'experience',
+                    'Experience',
                 ]
 
                 if not all(field in reader.fieldnames for field in required_fields):
@@ -159,9 +187,12 @@ class EmployeeSeedService:
                         designation_name = row.get('designation', '').strip()
                         reporting_to_name = row.get('reporting_to', '').strip()
                         department_name = row.get('department', '').strip()
-                        experience = row.get('experience', '').strip()
 
-                        if not email or not password or not first_name or not last_name:
+                        experience = (
+                                row.get('Experience') or row.get('experience') or ''
+                        ).strip()
+
+                        if not email or not password or not first_name :
                             error_msg = f"Row {row_num}: Missing required fields (email, password, first_name, last_name)"
                             errors.append(error_msg)
                             logger.warning(error_msg)
@@ -271,7 +302,6 @@ class EmployeeSeedService:
                             f"Department: {department_name} (ID: {department.id if department else 'None'}) | "
                             f"Reporting To: {reporting_to_name} (ID: {reporting_to_user.id if reporting_to_user else 'None'}) | "
                             f"User ID: {user.id} | "
-                            f"✓ Created Employee: {email} | "
                             f"Experience: {experience} yrs | "
                         )
 
@@ -296,6 +326,90 @@ class EmployeeSeedService:
             'success': True,
             'file': 'employee.csv',
             'inserted': inserted_count,
+            'skipped': skipped_count,
+            'errors': errors if errors else []
+        }
+
+    @classmethod
+    def update_employee_experience(cls, organization_id=None):
+        """
+        One-time backfill — already seeded users-க்கு experience update பண்ண.
+        Django shell-ல ஒரு தடவை மட்டும் run பண்ணு.
+        """
+        file_path = os.path.join(cls.SEEDS_DIR, 'employee.csv')
+        updated_count = 0
+        skipped_count = 0
+        errors = []
+
+        if not os.path.exists(file_path):
+            return {'success': False, 'errors': ['employee.csv not found']}
+
+        system_user = cls.get_system_user()
+
+        try:
+            with open(file_path, 'r', encoding='utf-8') as csvfile:
+                reader = csv.DictReader(csvfile)
+
+                for row_num, row in enumerate(reader, start=2):
+                    try:
+                        email = row.get('email', '').strip()
+                        experience_raw = (
+                                row.get('Experience') or row.get('experience') or '0'
+                        ).strip()
+
+                        if not email:
+                            skipped_count += 1
+                            continue
+
+                        exp_value = cls._parse_experience(experience_raw, row_num)
+
+                        user = User.objects.filter(
+                            email=email,
+                            is_active=True,
+                            is_deleted=False,
+                        ).first()
+
+                        if not user:
+                            logger.warning(f"Row {row_num}: {email} not found")
+                            skipped_count += 1
+                            continue
+
+                        skillset, created = SkillSet.objects.get_or_create(
+                            user=user,
+                            defaults={
+                                'total_experience': exp_value,
+                                'created_by': system_user,
+                                'updated_by': system_user,
+                            }
+                        )
+
+                        if not created:
+                            skillset.total_experience = exp_value
+                            skillset.updated_by = system_user
+                            skillset.save(update_fields=[
+                                'total_experience', 'updated_by', 'updated_at'
+                            ])
+
+                        updated_count += 1
+                        logger.info(
+                            f"✓ {'Created' if created else 'Updated'} SkillSet | "
+                            f"{email} → {exp_value} yrs"
+                        )
+
+                    except Exception as e:
+                        errors.append(f"Row {row_num}: {str(e)}")
+                        skipped_count += 1
+
+        except Exception as e:
+            return {'success': False, 'errors': [str(e)]}
+
+        logger.info(
+            f"update_employee_experience done — "
+            f"updated={updated_count}, skipped={skipped_count}"
+        )
+        return {
+            'success': True,
+            'updated': updated_count,
             'skipped': skipped_count,
             'errors': errors if errors else []
         }
