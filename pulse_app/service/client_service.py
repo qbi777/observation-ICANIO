@@ -10,6 +10,7 @@ from django.db.models import Avg, Q, Count, Value
 from django.db.models.functions import Concat
 from math import ceil
 from pulse_app.model.project_consolidation import ProjectConsolidation
+from pulse_app.model.project import Project
 from pulse_app.model.client import Client
 from pulse_app.model.user import User
 from pulse_app.model.region import Region
@@ -133,7 +134,6 @@ class ClientService:
         client_ids  = [c.id for c in page_queryset]
 
         # Query 1: get all project_ids grouped by client for this page
-        from pulse_app.model.project import Project
         projects = (
             Project.objects
             .filter(client_id__in=client_ids, is_deleted=False)
