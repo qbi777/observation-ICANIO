@@ -69,7 +69,7 @@ class ProjectConsolidation(models.Model):
         ),
         models.Index(
             fields=["project", "month"],
-            name="idx_pc_project_month",  # ✅ 22 chars — OK
+            name="idx_pc_project_month",
         ),
         models.Index(
             fields=["org_id"],
