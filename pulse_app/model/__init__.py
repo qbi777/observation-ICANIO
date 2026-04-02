@@ -45,6 +45,4 @@ from .project_execution_models import (
 )
 
 from .devops_models import Checklist, DevOpsReview
-
 from .project_consolidation import ProjectConsolidation
-from .industry import Industry
