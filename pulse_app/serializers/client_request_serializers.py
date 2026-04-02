@@ -23,6 +23,7 @@ class ListClientsRequestSerializer(serializers.Serializer):
             "client_id": f.get("client_id", ""),
             "region_id": f.get("region_id", ""),
             "managed_id": f.get("managed_id", ""),
+            "industry_id": f.get("industry_id", ""),
             "sort_by": f.get("sort_by") or self.validated_data.get("sort_by", "created_at"),
             "sort_order": f.get("sort_order") or self.validated_data.get("sort_order", "desc"),
         }
@@ -40,6 +41,6 @@ class UpdateClientRequestSerializer(serializers.Serializer):
     contact_person = serializers.CharField(required=False, allow_blank=True)
     phone = serializers.CharField(required=False, allow_blank=True)
     locality = serializers.CharField(required=False, allow_blank=True)
-    industry = serializers.CharField(required=False, allow_blank=True)
+    industry = serializers.UUIDField(required=False, allow_null=True)
     region = serializers.UUIDField(required=False)
     managed_by = serializers.UUIDField(required=False)

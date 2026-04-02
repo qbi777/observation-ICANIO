@@ -11,7 +11,6 @@ class Client(models.Model):
 
     # Basic Info
     name = models.CharField(max_length=200, help_text="Client legal name")
-    industry = models.CharField(max_length=100, help_text="e.g., IT, Finance")
     contact_email = models.EmailField(max_length=255)
     locality = models.CharField(max_length=200, help_text="City / Address")
     contact_person = models.CharField(max_length=100, help_text="Primary contact name")
@@ -46,6 +45,20 @@ class Client(models.Model):
         related_name="managed_clients",
         help_text="Delivery Manager"
     )
+
+    
+    industry = models.ForeignKey(
+     'Industry',
+    to_field='id',           # references industries.id (UUID)
+    db_column='industry_id',
+    on_delete=models.SET_NULL,
+    null=True,
+    blank=True,
+    related_name='clients'
+    
+    )
+
+
 
     # Status / Flags
     is_active = models.BooleanField(default=True)
