@@ -45,9 +45,9 @@ from .dropdown_controller import (
     billing_type_detail,
     get_billing_type_dropdown,
     industry_dropdown,
-    create_industry,                                                             # ← NEW
-    update_industry,                                                             # ← NEW
-    delete_industry,                                                             # ← NEW
+    create_industry,                                                            
+    update_industry,                                                            
+    delete_industry,                                                            
 )
 
 # ── Client ────────────────────────────────────────────────────────────────────
@@ -215,9 +215,9 @@ urlpatterns = [
     # PUT     industries/<id>/                 → update name
     # DELETE  industries/<id>/                 → soft-delete
     path("industries/dropdown",                       industry_dropdown, name="industry-dropdown"),
-    path("industries/",                               create_industry,   name="industry-create"),   # ← NEW
-    path("industries/<uuid:industry_id>/",            update_industry,   name="industry-update"),   # ← NEW
-    path("industries/<uuid:industry_id>/",            delete_industry,   name="industry-delete"),   # ← NEW
+    path("industries/",                               create_industry,   name="industry-create"),  
+    path("industries/<uuid:industry_id>/",            update_industry,   name="industry-update"),   
+    path("industries/<uuid:industry_id>/",            delete_industry,   name="industry-delete"),   
 
     path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type", create_billing_type),
     path("org/<uuid:org_id>/users/<uuid:user_id>/billing-type/<uuid:billing_type_id>", billing_type_detail),
