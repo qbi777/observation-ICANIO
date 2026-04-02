@@ -65,23 +65,23 @@ class ProjectConsolidation(models.Model):
     indexes = [
         models.Index(
             fields=["project"],
-            name="idx_pc_project",
+            name="pc_project_idx",
         ),
         models.Index(
             fields=["project", "month"],
-            name="idx_pc_project_month",
+            name="pc_project_month_idx",
         ),
         models.Index(
             fields=["org_id"],
-            name="idx_pc_org",
+            name="pc_org_idx",
         ),
         models.Index(
             fields=["org_id", "month"],
-            name="idx_pc_org_month",
+            name="pc_org_month_idx",
         ),
         models.Index(
             fields=["is_deleted"],
-            name="idx_pc_deleted",
+            name="pc_deleted_idx",
         ),
     ]
 

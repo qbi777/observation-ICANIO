@@ -49,7 +49,7 @@ class Role(models.Model):
         indexes = [
             models.Index(
                 fields=["name", "is_deleted"],
-                name="idx_role_name_deleted",
+                name="role_name_deleted_idx",
             ),
         ]
 

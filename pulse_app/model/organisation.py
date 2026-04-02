@@ -71,7 +71,7 @@ class Organisation(models.Model):
         indexes = [
             models.Index(
                 fields=["is_deleted", "is_active"],
-                name="idx_org_deleted_active",
+                name="org_deleted_active_idx",
             ),
         ]
 
