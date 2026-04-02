@@ -123,7 +123,7 @@ class ResourceAllocationService:
                 'percentage': req.percentage,
                 'experience': float(req.experience) if req.experience else None,
                 'billing_type':'billable' if is_billable else 'non-billable',
-                'billing_based': req.billing_type.name if req.billing_type else None,
+                'billing_based': req.billing_type.billing_type if req.billing_type else None,
                 'amount': amount,
                 'allocated_count': allocated_count,
                 'remaining_count': remaining_count,
