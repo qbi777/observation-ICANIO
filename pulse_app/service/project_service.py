@@ -132,7 +132,9 @@ class ProjectService:
                     currency_id=res["currency_id"],
 
                     is_billable=res["is_billable"],                
-                    billing_type_id=res["billing_type_id"],        
+                    billing_type_id=res["billing_type_id"],
+                    experience=res.get("experience"),
+                    percentage=res.get("percentage"),
 
                     created_by_id=user_id
                 )
