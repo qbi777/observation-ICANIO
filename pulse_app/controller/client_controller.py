@@ -1,31 +1,29 @@
 """
 pulse_app/controller/client_controller.py
 
-Accepts BOTH:
-  1. application/json         — client fields as JSON, no file upload
-  2. multipart/form-data      — client fields as JSON string in a `data` key
-                                + sow_file (File, repeatable)
-                                + sow_note (Text)
+FILE SIZE VALIDATION:
+  Max: 20 MB per file.
+  If a file exceeds 20 MB:
+    - That file is rejected with a clear error message.
+    - Other valid files in the same request ARE still uploaded.
+    - Response includes rejected_files[] so frontend can show per-file errors.
 
-multipart body example:
-  data        = '{"name":"Acme", "contact_email":"a@b.com", ...}'  ← JSON string
-  sow_file    = <binary>                                            ← File (repeat for multiple)
-  sow_note    = "Initial SOW"                                       ← Text (optional)
-
-JSON body example (no files):
-  { "name": "Acme", "contact_email": "a@b.com", ... }
-
-Endpoints
-─────────
-POST   /clients                                           → create_client
-POST   /org/<org_id>/clients                              → list_clients
-GET    /clients/<client_id>                               → view_client
-PUT    /org/<org_id>/clients/<client_id>/users/<user_id>  → update_client
-DELETE /client/<client_id>                                → delete_client
-
-Document permissions:
-  Admin, Sales, Finance  → upload / delete / download
-  All other roles        → view only (can_manage=false)
+  Example response when one file is too large:
+  {
+    "success": true,
+    "data": {
+      "client_id": "...",
+      "documents": [...],          ← successfully uploaded docs
+      "rejected_files": [          ← files that failed
+        {
+          "filename": "big_file.pdf",
+          "size_mb": 45.3,
+          "error": "File 'big_file.pdf' is 45.30 MB — exceeds the 20 MB limit.",
+          "code": "DOC-VAL-004"
+        }
+      ]
+    }
+  }
 """
 import json
 import logging
@@ -42,7 +40,6 @@ from pulse_app.serializers.client_request_serializers import (
     UpdateClientRequestSerializer,
 )
 from pulse_app.service.client_service import ClientService
-from pulse_app.service.s3_service import S3DocumentService
 from pulse_app.model.document import Document
 from pulse_app.model.client import Client
 from pulse_app.utils.exception_handler import (
@@ -50,209 +47,69 @@ from pulse_app.utils.exception_handler import (
     success_response,
     validation_error_response,
 )
+from pulse_app.utils.document_upload_helper import (
+    upload_sow_files_from_request,
+    delete_sow_docs_from_request,
+    fetch_documents_for_response,
+)
 from pulse_app.constants.client_codes import ClientCodes
+from pulse_app.constants.document_codes import DocumentCodes
+from pulse_app.service.s3_service import S3DocumentService
 
 logger = logging.getLogger(__name__)
 
-MAX_FILE_SIZE = 20 * 1024 * 1024       # 20 MB
-_WRITE_ROLES = {"admin", "sales", "finance", "super", "delivery manager"}
 
-
-# ── Helpers: mixed JSON + multipart parsing ───────────────────────────────────
+# ── Mixed content-type parsing ────────────────────────────────────────────────
 
 def _parse_request_data(request) -> dict:
-    """
-    Unified data extractor that works for both:
-      - application/json      → request.data is already a parsed dict
-      - multipart/form-data   → client fields are in a `data` JSON string key
-                                inside request.POST; files are in request.FILES
-
-    Returns a plain dict of client fields (no files).
-    """
     content_type = request.content_type or ""
-
     if "multipart" in content_type or "form-data" in content_type:
         raw = request.POST.get("data", "").strip()
-        if not raw:
-            # Fallback: fields sent as flat form keys
-            return request.POST.dict()
-        try:
-            return json.loads(raw)
-        except json.JSONDecodeError:
-            return {}
-    else:
-        return request.data
+        if raw:
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError:
+                pass
+        return request.POST.dict()
+    return request.data
 
 
-# ── Permission helpers ────────────────────────────────────────────────────────
+# ── Delete all docs for a client (cascade on client delete) ──────────────────
 
-def _role_name(user) -> str:
-    try:
-        return (user.role.name or "").strip().lower()
-    except AttributeError:
-        return ""
-
-
-def _can_write_doc(user) -> bool:
-    return _role_name(user) in _WRITE_ROLES
-
-
-# ── Document helpers ──────────────────────────────────────────────────────────
-
-def _doc_to_dict(doc: Document, can_manage: bool) -> dict:
-    return {
-        "id":           str(doc.id),
-        "file_name":    doc.file_name,
-        "url":          doc.s3_url,
-        "file_size":    doc.file_size,
-        "content_type": doc.content_type,
-        "version":      doc.version,
-        "is_latest":    doc.is_latest,
-        "change_note":  doc.change_note,
-        "uploaded_by":  str(doc.uploaded_by_id) if doc.uploaded_by_id else None,
-        "can_manage":   can_manage,
-        "created_at":   doc.created_at.isoformat(),
-        "updated_at":   doc.updated_at.isoformat(),
-    }
-
-
-def _fetch_client_documents(client_id: str, org_id: str, user) -> list:
-    """Return latest SOW docs for a client with can_manage flag per user role."""
-    raw_docs   = S3DocumentService.list_documents(
+def _delete_all_client_docs(client_id: str, org_id: str, user):
+    docs = Document.objects.filter(
         category=Document.CATEGORY_CLIENT,
         org_id=org_id,
-        context_id_field="client_id",
-        context_id=client_id,
+        client_id=client_id,
+        is_deleted=False,
     )
-    can_manage = _can_write_doc(user)
-    for doc in raw_docs:
-        doc["can_manage"] = can_manage
-    return raw_docs
-
-
-def _upload_sow_files(request, client_obj: Client, org_id: str) -> list:
-    """
-    Upload every sow_file from the multipart request for this client.
-    sow_note may come from a flat POST field OR from inside the `data` JSON.
-    S3 path: SOW/client/<client_id>/<filename>
-    Returns list of doc dicts. Empty list if no files or no permission.
-    """
-    files = request.FILES.getlist("sow_file")
-
-    if not files:
-        return []
-
-    if not _can_write_doc(request.user):
-        logger.warning(
-            "_upload_sow_files: user=%s role=%s — no doc-write permission, skipping",
-            request.user.id, _role_name(request.user),
-        )
-        return []
-
-    parsed = _parse_request_data(request)
-    sow_note = (
-        request.POST.get("sow_note")
-        or request.POST.get("change_note")
-        or parsed.get("sow_note")
-        or parsed.get("change_note")
-        or None
-    )
-
-    uploaded = []
-    for file_obj in files:
-        if file_obj.size > MAX_FILE_SIZE:
-            logger.warning("_upload_sow_files: %s too large (%s bytes) — skipped",
-                           file_obj.name, file_obj.size)
-            continue
-
-        logger.info("_upload_sow_files: client=%s file=%s by=%s",
-                    client_obj.id, file_obj.name, request.user.id)
-
-        doc = S3DocumentService.upload_document(
-            file_obj=file_obj,
-            filename=file_obj.name,
-            content_type=file_obj.content_type or "application/octet-stream",
-            category=Document.CATEGORY_CLIENT,
-            org_id=org_id,
-            context_id=str(client_obj.id),
-            uploaded_by=request.user,
-            client=client_obj,
-            change_note=sow_note,
-        )
-        uploaded.append(_doc_to_dict(doc, can_manage=True))
-
-    return uploaded
-
-
-def _delete_sow_docs(request, user) -> list:
-    """
-    Delete docs whose IDs are in:
-      - delete_doc_ids flat multipart field (comma-separated string)
-      - OR delete_doc_ids inside the `data` JSON string (array or string)
-      - OR delete_doc_ids list in JSON body
-
-    Only runs if user has write permission.
-    Returns list of successfully deleted doc IDs.
-    """
-    if not _can_write_doc(user):
-        return []
-
-    # Try flat form field first
-    raw = request.POST.get("delete_doc_ids", "").strip()
-    if raw:
-        doc_ids = [d.strip() for d in raw.split(",") if d.strip()]
-    else:
-        val = _parse_request_data(request).get("delete_doc_ids")
-        if isinstance(val, list):
-            doc_ids = [str(v).strip() for v in val if v]
-        elif isinstance(val, str):
-            doc_ids = [d.strip() for d in val.split(",") if d.strip()]
-        else:
-            doc_ids = []
-
-    deleted = []
-    for doc_id in doc_ids:
+    count = 0
+    for doc in docs:
         try:
-            S3DocumentService.delete_document(doc_id, user)
-            deleted.append(doc_id)
-            logger.info("_delete_sow_docs: doc=%s deleted by user=%s", doc_id, user.id)
+            S3DocumentService.delete_document(str(doc.id), user)
+            count += 1
         except Exception as exc:
-            logger.warning("_delete_sow_docs: failed doc=%s — %s", doc_id, exc)
-    return deleted
+            logger.warning("_delete_all_client_docs: failed doc=%s — %s", doc.id, exc)
+    logger.info("_delete_all_client_docs: deleted %s docs for client=%s", count, client_id)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CREATE CLIENT
 # POST /api/v1/clients
-#
-# Accepts:
-#   Content-Type: application/json
-#     { "name": "Acme", "contact_email": "...", ... }
-#
-#   Content-Type: multipart/form-data
-#     data     = '{"name":"Acme", "contact_email":"...", ...}'
-#     sow_file = <binary>          (repeat for multiple)
-#     sow_note = "Initial SOW"     (optional)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Create Client",
     description=(
-        "Create a client. Supports **two content types**:\n\n"
-        "**1. `application/json`** — client fields as a normal JSON body. "
-        "No file upload in this mode.\n\n"
-        "**2. `multipart/form-data`** — send client fields as a JSON string "
-        "in the `data` key, and attach SOW files with the `sow_file` key "
-        "(repeat the key for multiple files).\n\n"
-        "**multipart body keys:**\n"
-        "- `data` *(required)* — JSON string of client fields\n"
-        "- `sow_file` *(optional, repeatable)* — PDF/DOC/DOCX ≤ 20 MB\n"
-        "- `sow_note` *(optional)* — change note for uploaded files\n\n"
-        "**JSON fields inside `data`:**\n"
-        "`name`, `contact_email`, `contact_person`, `phone`, `locality`, "
-        "`industry`, `region` (UUID), `managed_by` (UUID), `user_id` (UUID)\n\n"
-        "Document upload is restricted to Admin / Sales / Finance roles.\n\n"
-        "**Response includes `documents[]`.**"
+        "Create a client with optional SOW document upload.\n\n"
+        "**Content-Type: multipart/form-data**\n"
+        "- `data` — JSON string with all client fields\n"
+        "- `sow_file` — File, repeat for multiple (PDF/DOC/DOCX)\n"
+        "- `sow_note` — Text (optional)\n\n"
+        "**File size limit: 20 MB per file.**\n"
+        "Files over 20 MB are rejected — other valid files still upload.\n"
+        "Check `rejected_files[]` in response for per-file errors.\n\n"
+        "**Content-Type: application/json** — client fields only, no file upload."
     ),
     tags=["Client"],
 )
@@ -268,12 +125,28 @@ def create_client(request):
     org_id = str(request.user.organization_id)
     logger.info("create_client by user=%s org=%s", request.user.id, org_id)
 
-    client    = ClientService.create_client(serializer.validated_data, org_id)
-    documents = _upload_sow_files(request, client, org_id)
+    client = ClientService.create_client(serializer.validated_data, org_id)
 
-    result           = dict(ClientListSerializer(client).data)
-    result["score"]     = 100
-    result["documents"] = documents
+    # Upload SOW files — per-file size validation inside helper
+    uploaded, rejected = upload_sow_files_from_request(
+        request=request,
+        owner_obj=client,
+        org_id=org_id,
+        category=Document.CATEGORY_CLIENT,
+        folder_prefix=f"SOW/client/{client.id}",
+    )
+
+    if rejected:
+        logger.warning(
+            "create_client: %s files rejected for client=%s: %s",
+            len(rejected), client.id,
+            [r["filename"] for r in rejected],
+        )
+
+    result = dict(ClientListSerializer(client).data)
+    result["score"]          = 100
+    result["documents"]      = uploaded
+    result["rejected_files"] = rejected   # [] if all files OK
 
     return success_response(ClientCodes.Success.CLIENT_CREATED_SUCCESSFULLY, data=result)
 
@@ -281,7 +154,6 @@ def create_client(request):
 # ══════════════════════════════════════════════════════════════════════════════
 # LIST CLIENTS
 # POST /api/v1/org/<org_id>/clients
-# (JSON only — no files needed for listing)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
@@ -332,11 +204,8 @@ def list_clients(request, org_id):
     summary="Get Client Detail",
     description=(
         "Fetch full client details including SOW documents.\n\n"
-        "Each document in `documents[]` contains:\n"
-        "- `id` — use as `doc_id` for delete/download\n"
-        "- `file_name`, `url`, `version`, `change_note`, `created_at`\n"
-        "- `can_manage` — `true` for Admin/Sales/Finance\n\n"
-        "All authenticated users can call this endpoint."
+        "`can_manage=true` → Admin/Sales/Finance → show Download, Remove, Replace.\n"
+        "`can_manage=false` → other roles → View only."
     ),
     tags=["Client"],
     parameters=[
@@ -350,7 +219,6 @@ def view_client(request, client_id):
 
     data = ClientService.get_client_detail(client_id)
 
-    # Resolve org_id — service returns it if available, otherwise fetch from DB
     org_id = str(data.get("organisation_id") or "")
     if not org_id:
         client_obj = Client.objects.filter(id=client_id, is_deleted=False).first()
@@ -359,7 +227,13 @@ def view_client(request, client_id):
 
     documents = []
     if org_id:
-        documents = _fetch_client_documents(str(client_id), org_id, request.user)
+        documents = fetch_documents_for_response(
+            context_id=str(client_id),
+            org_id=org_id,
+            category=Document.CATEGORY_CLIENT,
+            context_id_field="client_id",
+            user=request.user,
+        )
 
     if isinstance(data, dict):
         data["documents"] = documents
@@ -373,35 +247,21 @@ def view_client(request, client_id):
 # ══════════════════════════════════════════════════════════════════════════════
 # UPDATE CLIENT
 # PUT /api/v1/org/<org_id>/clients/<client_id>/users/<user_id>
-#
-# Accepts:
-#   Content-Type: application/json
-#     { "name": "...", "delete_doc_ids": ["uuid1", "uuid2"], ... }
-#
-#   Content-Type: multipart/form-data
-#     data           = '{"name":"...", "delete_doc_ids":["uuid1"], ...}'
-#     sow_file       = <binary>       (repeat for multiple new uploads)
-#     sow_note       = "v2 SOW"       (optional)
-#     delete_doc_ids = "uuid1,uuid2"  (alternative flat form field)
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Update Client",
     description=(
         "Update client fields and manage SOW documents in one request.\n\n"
-        "**Supports two content types:**\n\n"
-        "**1. `application/json`** — send updated fields + `delete_doc_ids` "
-        "list as a normal JSON body. No file upload.\n\n"
-        "**2. `multipart/form-data`** — send client fields as a JSON string "
-        "in the `data` key, with optional new file uploads and deletions.\n\n"
-        "**multipart body keys:**\n"
-        "- `data` — JSON string of updated client fields + optional "
-        "`delete_doc_ids` array\n"
-        "- `sow_file` *(optional, repeatable)* — new files to upload\n"
-        "- `sow_note` *(optional)* — change note for new uploads\n"
-        "- `delete_doc_ids` *(optional)* — comma-separated IDs to delete "
-        "(alternative to putting them inside `data`)\n\n"
-        "**Response includes `documents[]`** with all currently active docs."
+        "**multipart/form-data keys:**\n"
+        "- `data` — JSON string with updated fields\n"
+        "- `sow_file` — new File(s) to upload (repeat for multiple)\n"
+        "- `sow_note` — change note for new uploads\n"
+        "- `delete_doc_ids` — comma-separated IDs to delete\n\n"
+        "**File size limit: 20 MB per file.**\n"
+        "Files over 20 MB are rejected — others still upload.\n"
+        "Check `rejected_files[]` in response for per-file errors.\n\n"
+        "Response includes `documents[]` — full current list after update."
     ),
     tags=["Client"],
     parameters=[
@@ -421,13 +281,40 @@ def update_client(request, org_id, client_id, user_id):
 
     logger.info("update_client client_id=%s by user=%s", client_id, user_id)
 
+    # 1. Update client fields
     updated_client = ClientService.update_client(
         client_id, org_id, serializer.validated_data, user_id
     )
 
-    deleted_ids    = _delete_sow_docs(request, request.user)
-    newly_uploaded = _upload_sow_files(request, updated_client, str(org_id))
-    all_documents  = _fetch_client_documents(str(client_id), str(org_id), request.user)
+    # 2. Delete docs marked for removal
+    deleted_ids = delete_sow_docs_from_request(request, request.user)
+    if deleted_ids:
+        logger.info("update_client: removed doc_ids=%s for client=%s", deleted_ids, client_id)
+
+    # 3. Upload new files with per-file size validation
+    newly_uploaded, rejected = upload_sow_files_from_request(
+        request=request,
+        owner_obj=updated_client,
+        org_id=str(org_id),
+        category=Document.CATEGORY_CLIENT,
+        folder_prefix=f"SOW/client/{client_id}",
+    )
+
+    if rejected:
+        logger.warning(
+            "update_client: %s files rejected for client=%s: %s",
+            len(rejected), client_id,
+            [r["filename"] for r in rejected],
+        )
+
+    # 4. Full current document list
+    all_documents = fetch_documents_for_response(
+        context_id=str(client_id),
+        org_id=str(org_id),
+        category=Document.CATEGORY_CLIENT,
+        context_id_field="client_id",
+        user=request.user,
+    )
 
     return success_response(
         ClientCodes.Success.CLIENT_UPDATED_SUCCESSFULLY,
@@ -436,6 +323,7 @@ def update_client(request, org_id, client_id, user_id):
             "deleted_doc_ids": deleted_ids,
             "new_documents":   newly_uploaded,
             "documents":       all_documents,
+            "rejected_files":  rejected,   # [] if all files OK
         },
     )
 
@@ -443,11 +331,15 @@ def update_client(request, org_id, client_id, user_id):
 # ══════════════════════════════════════════════════════════════════════════════
 # DELETE CLIENT
 # DELETE /api/v1/client/<client_id>
+# Cascades — deletes ALL SOW docs from S3
 # ══════════════════════════════════════════════════════════════════════════════
 
 @extend_schema(
     summary="Delete Client",
-    description="Soft-delete a client. Requires `user_id` in request body.",
+    description=(
+        "Soft-delete a client and permanently delete all its SOW documents from S3.\n\n"
+        "Order: 1) Delete all S3 files → 2) Soft-delete doc DB records → 3) Soft-delete client."
+    ),
     request=DeleteClientRequestSerializer,
     tags=["Client"],
     parameters=[
@@ -463,5 +355,10 @@ def delete_client(request, client_id, *args, **kwargs):
 
     user_id = serializer.validated_data["user_id"]
     logger.info("delete_client client_id=%s by user=%s", client_id, user_id)
+
+    client_obj = Client.objects.filter(id=client_id, is_deleted=False).first()
+    if client_obj:
+        _delete_all_client_docs(str(client_id), str(client_obj.organization_id), request.user)
+
     ClientService.delete_client(client_id, user_id)
     return success_response(ClientCodes.Success.CLIENT_DELETED_SUCCESSFULLY)

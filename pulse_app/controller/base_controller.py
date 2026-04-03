@@ -1,4 +1,5 @@
 # pulse_app/controller/base_controller.py
+
 from django.urls import path
 
 # ── Auth & Seeds ──────────────────────────────────────────────────────────────
@@ -185,7 +186,6 @@ urlpatterns = [
     path("auth/verify-otp", verify_otp_api, name="auth-verify-otp"),
     path("auth/reset-password", reset_password_api, name="auth-reset-password"),
     path("auth/refresh-token", refresh_token, name="auth-refresh-token"),
-
 
     # ── Organisation ──────────────────────────────────────────────────────────────
     # GET  /organisations        → list all
