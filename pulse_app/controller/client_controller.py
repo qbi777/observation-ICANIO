@@ -181,8 +181,10 @@ def list_clients(request, org_id):
         serializer.validated_data["page_number"],
     )
     data = list(ClientListSerializer(result["queryset"], many=True).data)
+    client_scores = result["client_scores"]
+
     for item in data:
-        item["score"] = 100
+        item["score"] = client_scores.get(str(item["id"]), 0.0)
 
     return success_response(ClientCodes.Success.CLIENT_LIST_FETCHED_SUCCESSFULLY, data={
         "total_records": result["total_records"],

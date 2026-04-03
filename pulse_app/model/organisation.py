@@ -68,6 +68,12 @@ class Organisation(models.Model):
 
     class Meta:
         db_table = "organisations"
+        indexes = [
+            models.Index(
+                fields=["is_deleted", "is_active"],
+                name="org_deleted_active_idx",
+            ),
+        ]
 
     def __str__(self):
         return self.name

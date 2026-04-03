@@ -46,6 +46,12 @@ class Role(models.Model):
         db_table = "roles"
         verbose_name = "Role"
         verbose_name_plural = "Roles"
+        indexes = [
+            models.Index(
+                fields=["name", "is_deleted"],
+                name="role_name_deleted_idx",
+            ),
+        ]
 
     def __str__(self):
         return self.name

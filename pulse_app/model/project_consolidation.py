@@ -62,5 +62,28 @@ class ProjectConsolidation(models.Model):
         unique_together = ("project", "month")
         ordering = ["month"]
 
+    indexes = [
+        models.Index(
+            fields=["project"],
+            name="pc_project_idx",
+        ),
+        models.Index(
+            fields=["project", "month"],
+            name="pc_project_month_idx",
+        ),
+        models.Index(
+            fields=["org_id"],
+            name="pc_org_idx",
+        ),
+        models.Index(
+            fields=["org_id", "month"],
+            name="pc_org_month_idx",
+        ),
+        models.Index(
+            fields=["is_deleted"],
+            name="pc_deleted_idx",
+        ),
+    ]
+
     def __str__(self):
         return f"{self.project.name} | {self.month}"

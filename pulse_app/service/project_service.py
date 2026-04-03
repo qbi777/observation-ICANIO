@@ -132,7 +132,9 @@ class ProjectService:
                     currency_id=res["currency_id"],
 
                     is_billable=res["is_billable"],                
-                    billing_type_id=res["billing_type_id"],        
+                    billing_type_id=res["billing_type_id"],
+                    experience=res.get("experience"),
+                    percentage=res.get("percentage"),
 
                     created_by_id=user_id
                 )
@@ -241,26 +243,21 @@ class ProjectService:
         response_data = []
 
         for project in queryset[start:start + page_size]:
-            technical, execution, devops, consolidated = ProjectHubSerializer.generate_scores()
             response_data.append({
-                "project_id":    project.id,
-                "project_name":  project.name,
-                "client_id":     project.client.id   if project.client   else None,
-                "client_name":   project.client.name if project.client   else None,
-                "technical":     technical,
-                "execution":     execution,
-                "devops":        devops,
-                "consolidated":  consolidated,
-                "status_id":     project.project_status.id   if project.project_status else None,
-                "status_name":   project.project_status.name if project.project_status else None,
+                "project_id": project.id,
+                "project_name": project.name,
+                "client_id": project.client.id   if project.client   else None,
+                "client_name": project.client.name if project.client   else None,
+                "status_id": project.project_status.id   if project.project_status else None,
+                "status_name": project.project_status.name if project.project_status else None,
             })
 
         return {
             "pagination": {
-                "page":          page,
-                "page_size":     page_size,
+                "page": page,
+                "page_size": page_size,
                 "total_records": total_records,
-                "total_pages":   total_pages,
+                "total_pages": total_pages,
             },
             "data": response_data,
         }

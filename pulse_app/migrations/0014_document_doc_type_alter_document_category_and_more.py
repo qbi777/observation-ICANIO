@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('pulse_app', '0011_document'),
+        ('pulse_app', '0013_rename_idx_org_deleted_active_org_deleted_active_idx_and_more.py'),
     ]
 
     operations = [

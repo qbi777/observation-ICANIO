@@ -13,8 +13,6 @@ from pulse_app.model.skill_profile import SkillSet
 
 logger = logging.getLogger(__name__)
 
-from pulse_app.service.organisation_service import validate_org
-
 class EmployeeSeedService:
     """Service class for seeding employees from CSV files"""
 
@@ -34,25 +32,109 @@ class EmployeeSeedService:
             return None
         return system_user
 
+    # SEPARATE VALIDATION FUNCTION
+    @classmethod
+    def _validate_row(cls, row, row_num):
+        """
+                Validate a single CSV row.
+                Returns (is_valid: bool, error_msg: str or None)
+
+                Checks:
+                - email, password, first_name are present
+                - last_name is optional (some employees have empty last_name in CSV)
+                """
+        email = row.get('email', '').strip().strip('"')
+        password = row.get('password', '').strip()
+        first_name = row.get('first_name', '').strip().strip('"')
+
+        if not email:
+            return False, f"Row {row_num}: email is required"
+        if not password:
+            return False, f"Row {row_num}: password is required"
+        if not first_name:
+            return False, f"Row {row_num}: first_name is required"
+
+        return True, None
+
+
+    # SEPARATE ORGANISATION FETCH FUNCTION
+    @classmethod
+    def _get_organisation(cls, organization_id):
+
+        """
+         Fetch organisation by id or return first active org.
+         Returns (organisation, error_dict or None)
+        """
+        if organization_id:
+            try:
+                org = Organisation.objects.get(
+                    id=organization_id,
+                    is_deleted=False,
+                    is_active=True
+                )
+                return org, None
+            except Organisation.DoesNotExist:
+                return None, {
+                'success': False,
+                'file': 'employee.csv',
+                'inserted': 0,
+                'skipped': 0,
+                'errors': [f'Organization {organization_id} not found']
+            }
+        else:
+            org = Organisation.objects.filter(
+                is_deleted=False,
+                is_active=True
+            ).first()
+            if not org:
+                return None, {
+                    'success': False,
+                    'file': 'employee.csv',
+                    'inserted': 0,
+                    'skipped': 0,
+                    'errors': ['No active organization found']
+                }
+            return org, None
+
+    # SEPARATE ROLE FETCH FUNCTION
+    @classmethod
+    def _get_employee_role(cls):
+        """
+                    Fetch Employee role from DB.
+                    Returns (role, error_dict or None)
+                    """
+        try:
+            role = Role.objects.get(name__iexact='employee', is_deleted=False)
+            return role, None
+        except Role.DoesNotExist:
+            return None, {
+                'success': False,
+                'file': 'employee.csv',
+                'inserted': 0,
+                'skipped': 0,
+                'errors': ['Employee role not found. Please seed roles first.']
+            }
+        except Role.MultipleObjectsReturned:
+            role = Role.objects.filter(
+                 name__iexact='employee',
+                 is_deleted=False
+            ).first()
+            logger.warning("Multiple Employee roles found, using first one")
+            return role, None
+
     @classmethod
     def seed_employees(cls, organization_id=None):
         """
         Seed Employee users from employee.csv
+        CSV columns:
+            email, password, first_name, last_name,
+            designation, reporting_to, department, experience
 
-        Mappings:
-        - role_id: Maps to "Employee" role from roles table
-        - organization_id: Maps to provided organization from organisations table
-        - reporting_to: Maps to Delivery Manager user_id based on first name match
-        - designation: Maps to designation from designations table (via PersonalProfile)
-        - department: Maps to department from departments table (via PersonalProfile)
-
-        Args:
-            organization_id: UUID of organization. If None, uses first active org.
-
-        Returns:
-            dict: Contains success status, inserted/skipped counts, and errors
+        What gets stored:
+            users table       → email, password, name, org, role, reporting_to
+            personal_profiles → designation, department, employee_id, hire_date
+            skillsets         → total_experience
         """
-        validate_org(organization_id)
         file_path = os.path.join(cls.SEEDS_DIR, 'employee.csv')
         inserted_count = 0
         skipped_count = 0
@@ -69,60 +151,15 @@ class EmployeeSeedService:
             }
 
         try:
-            # Get organization
-            if organization_id:
-                try:
-                    organization = Organisation.objects.get(
-                        id=organization_id,
-                        is_deleted=False,
-                        is_active=True
-                    )
-                except Organisation.DoesNotExist:
-                    return {
-                        'success': False,
-                        'file': 'employee.csv',
-                        'inserted': 0,
-                        'skipped': 0,
-                        'errors': [f'Organization with ID {organization_id} not found']
-                    }
-            else:
-                organization = Organisation.objects.filter(
-                    is_deleted=False,
-                    is_active=True
-                ).first()
-
-                if not organization:
-                    return {
-                        'success': False,
-                        'file': 'employee.csv',
-                        'inserted': 0,
-                        'skipped': 0,
-                        'errors': ['No active organization found']
-                    }
-
+            organization, org_error = cls._get_organisation(organization_id)
+            if org_error:
+                return org_error
             logger.info(f"Using organization: {organization.name} (ID: {organization.id})")
 
-            # Get Employee role from roles table
-            try:
-                employee_role = Role.objects.get(
-                    name__iexact='employee',
-                    is_deleted=False
-                )
-                logger.info(f"Found Employee role (ID: {employee_role.id})")
-            except Role.DoesNotExist:
-                return {
-                    'success': False,
-                    'file': 'employee.csv',
-                    'inserted': 0,
-                    'skipped': 0,
-                    'errors': ['Employee role not found in roles table. Please seed roles first.']
-                }
-            except Role.MultipleObjectsReturned:
-                employee_role = Role.objects.filter(
-                    name__iexact='employee',
-                    is_deleted=False
-                ).first()
-                logger.warning("Multiple Employee roles found, using first one")
+            employee_role, role_error = cls._get_employee_role()
+            if role_error:
+                return role_error
+            logger.info(f"Found Employee role (ID: {employee_role.id})")
 
             # Get system user for audit fields
             system_user = cls.get_system_user()
@@ -139,7 +176,7 @@ class EmployeeSeedService:
                     'designation',
                     'reporting_to',
                     'department',
-                    'experience',
+                    'Experience',
                 ]
 
                 if not all(field in reader.fieldnames for field in required_fields):
@@ -152,6 +189,13 @@ class EmployeeSeedService:
                 # Process each row
                 for row_num, row in enumerate(reader, start=2):
                     try:
+                        is_valid, error_msg = cls._validate_row(row, row_num)
+                        if not is_valid:
+                            errors.append(error_msg)
+                            logger.warning(error_msg)
+                            skipped_count += 1
+                            continue
+
                         email = row.get('email', '').strip().strip('"')
                         password = row.get('password', '').strip()
                         first_name = row.get('first_name', '').strip().strip('"')
@@ -159,14 +203,7 @@ class EmployeeSeedService:
                         designation_name = row.get('designation', '').strip()
                         reporting_to_name = row.get('reporting_to', '').strip()
                         department_name = row.get('department', '').strip()
-                        experience = row.get('experience', '').strip()
-
-                        if not email or not password or not first_name or not last_name:
-                            error_msg = f"Row {row_num}: Missing required fields (email, password, first_name, last_name)"
-                            errors.append(error_msg)
-                            logger.warning(error_msg)
-                            skipped_count += 1
-                            continue
+                        experience_raw = row.get('experience', '').strip()  # ← FIXED: renamed to experience_raw
 
                         # Check if user already exists
                         if User.objects.filter(email=email).exists():
@@ -218,6 +255,16 @@ class EmployeeSeedService:
                                 errors.append(error_msg)
                                 logger.warning(error_msg)
 
+                        # Parse experience safely
+                        exp_value = 0.0
+                        if experience_raw and experience_raw.lower() not in ('na', '', 'none'):
+                            try:
+                                exp_value = float(experience_raw)  # ← FIXED: use experience_raw
+                            except ValueError:
+                                logger.warning(
+                                    f"Row {row_num}: Invalid experience '{experience_raw}', defaulting to 0.0"
+                                )
+
                         # Create user with proper mappings
                         user = User.objects.create(
                             email=email,
@@ -251,13 +298,10 @@ class EmployeeSeedService:
                             updated_by=system_user
                         )
 
+                        # FIXED: use exp_value instead of re-parsing experience string
                         SkillSet.objects.create(
                             user=user,
-                            total_experience=(
-                                float(experience)
-                                if experience and experience.lower() not in ('na', '', 'none')
-                                else 0.0
-                            ),
+                            total_experience=exp_value,
                             created_by=system_user,
                             updated_by=system_user
                         )
@@ -271,8 +315,7 @@ class EmployeeSeedService:
                             f"Department: {department_name} (ID: {department.id if department else 'None'}) | "
                             f"Reporting To: {reporting_to_name} (ID: {reporting_to_user.id if reporting_to_user else 'None'}) | "
                             f"User ID: {user.id} | "
-                            f"✓ Created Employee: {email} | "
-                            f"Experience: {experience} yrs | "
+                            f"Experience: {exp_value} yrs"
                         )
 
                     except Exception as row_error:

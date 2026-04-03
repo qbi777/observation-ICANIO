@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from pulse_app.model import Project
 from django.db.models import Sum
-
+from pulse_app.model.project_assignment import ProjectAssignment
 
 class ProjectDetailSerializer(serializers.ModelSerializer):
     project_type = serializers.SerializerMethodField()
@@ -72,6 +72,33 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
                 elif billing_name == "monthly":
                     per_hour = r.amount / standard_hours_per_month
 
+            assignments = ProjectAssignment.objects.filter(
+                project=obj,
+                project_requirement=r,
+                is_active=True,
+                is_deleted=False
+            ).select_related(
+                "user",
+                "user__skillset"
+            )
+
+            allocated_employees = []
+
+            for a in assignments:
+                user = a.user
+
+                experience = None
+
+                if hasattr(user, "skillset") and user.skillset:
+                    experience = float(user.skillset.total_experience or 0)
+
+                allocated_employees.append({
+                    "employee_id": str(user.id),
+                    "employee_name": f"{user.first_name} {user.last_name}".strip(),
+                    "designation": r.designation.name if r.designation else None,
+
+                    "experience": experience
+                })
             result.append({
                 "designation": {
                     "id": r.designation.id,
@@ -88,6 +115,10 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
                 } if r.billing_type else None,
 
                 "per_hour": round(per_hour, 2),
+                "experience": float(r.experience) if r.experience else None,
+                "percentage": r.percentage,
+                "allocated_count": len(allocated_employees),
+                "allocated_employees": allocated_employees
             })
 
         return result
